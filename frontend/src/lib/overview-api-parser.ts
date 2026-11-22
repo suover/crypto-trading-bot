@@ -10,6 +10,7 @@ import type {
   Summary,
   Positions,
   Page,
+  OperationalAlert,
 } from '@/types/overview-api';
 
 export class InvalidOverviewData extends Error {
@@ -227,6 +228,26 @@ function page<T extends { id: string }>(
 }
 export const parsePerformance = (raw: string): Page<Performance> =>
   decode(raw, (v) => page(v, performance, 200));
+export const parseOperationalAlerts = (raw: string): Page<OperationalAlert> =>
+  decode(raw, (v) =>
+    page<OperationalAlert>(
+      v,
+      (x) => {
+        const o = object(x);
+        return {
+          id: id(o.id),
+          alertType: choice(o.alertType, ['PIPELINE_FAILURE', 'STALE_LIVE_ORDER']),
+          severity: choice(o.severity, ['WARNING', 'CRITICAL']),
+          message: text(o.message),
+          deliveryStatus: choice(o.deliveryStatus, ['PENDING', 'SENT', 'FAILED']),
+          sentAt: nullable(o.sentAt, timestamp),
+          resolvedAt: nullable(o.resolvedAt, timestamp),
+          createdAt: timestamp(o.createdAt),
+        };
+      },
+      100,
+    ),
+  );
 export const parseRecommendations = (raw: string): Page<Recommendation> =>
   decode(raw, (v) => {
     const result = page(

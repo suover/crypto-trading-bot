@@ -24,7 +24,10 @@ async function get<T>(path: string, read: (raw: string) => T, signal?: AbortSign
 }
 
 export async function readAccountApi<T>(
-  path: `/api/v1/overview${string}` | `/api/v1/portfolio/orders${string}`,
+  path:
+    | `/api/v1/overview${string}`
+    | `/api/v1/portfolio/orders${string}`
+    | `/api/v1/operations/alerts?${string}`,
   read: (raw: string) => T,
   signal?: AbortSignal,
 ): Promise<T> {

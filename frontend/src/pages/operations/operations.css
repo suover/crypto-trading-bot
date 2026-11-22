@@ -1,0 +1,6 @@
+.operations-alert-message {
+  min-width: 16rem;
+  max-width: 28rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

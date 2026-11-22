@@ -1,11 +1,18 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { Activity, Clock3, Info, Layers3, Search, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
 import { EmptyState, MetricCard, Panel, SectionHeading, StatusBadge } from '@/components/common';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
+import { useOverviewSource } from '@/hooks/use-overview-source';
 import { dateTime, shortTime } from '@/lib/format';
 
+const OperationsApiView = lazy(() => import('./OperationsApiView'));
+
 export default function OperationsPage() {
+  return useOverviewSource().source === 'api' ? <OperationsApiView /> : <OperationsDemoView />;
+}
+
+function OperationsDemoView() {
   const { data } = useDashboardData();
   const [workerSearch, setWorkerSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');

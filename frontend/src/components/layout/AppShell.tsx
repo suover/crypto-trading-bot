@@ -108,9 +108,10 @@ export function AppShell() {
   const isResearch = pathname === '/research';
   const isOverview = pathname === '/overview';
   const isPortfolio = pathname === '/portfolio';
+  const isOperations = pathname === '/operations';
   const isApi =
     (isResearch && source === 'api') ||
-    ((isOverview || isPortfolio) && overview.source === 'api') ||
+    ((isOverview || isPortfolio || isOperations) && overview.source === 'api') ||
     (isAnalysis && analysis.source === 'api');
   const isDemo = !session.available || session.status === 'guest';
   const isAuthenticated = session.status === 'authenticated';

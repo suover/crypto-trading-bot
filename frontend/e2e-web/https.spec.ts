@@ -14,13 +14,23 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: 'Strict' });
   await page.reload();
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
-  for (const path of ['/research', '/ai-analysis', '/portfolio']) {
+  for (const path of ['/research', '/ai-analysis', '/portfolio', '/operations']) {
     await page.goto(path);
     await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
     await expect(page.getByText('DEMO', { exact: true })).toHaveCount(0);
   }
+  const alerts = page.getByRole('table', { name: '내 운영 알림' });
+  await expect(alerts).toContainText('Fixture analysis failure');
+  await expect(alerts).toContainText('전송 실패');
+  await expect(alerts).toContainText('Fixture resolved order alert');
+  await expect(alerts).toContainText('전송 완료');
+  await expect(alerts.getByText('Fixture other account alert')).toHaveCount(0);
+  await expect(alerts.getByText('Fixture unassigned alert')).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
+  await expect(alerts).toHaveCount(0);
   expect((await context.request.get('/api/v1/auth/me')).status()).toBe(401);
   expect(errors).toEqual([]);
 });
@@ -32,6 +42,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/overview/summary')).status()).toBe(401);
   expect((await request.get('/api/v1/portfolio/orders')).status()).toBe(401);
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(401);
+  expect((await request.get('/api/v1/operations/alerts')).status()).toBe(401);
   expect((await request.post('/api/v1/auth/login')).status()).toBe(403);
   let csrf = await (await request.get('/api/v1/auth/csrf')).json();
   const before = (await request.storageState()).cookies.find((c) => c.name === 'JSESSIONID');
@@ -51,6 +62,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '/api/v1/research/summary',
     '/api/v1/ai-trade-analysis/recommendations',
     '/api/v1/portfolio/orders',
+    '/api/v1/operations/alerts',
   ]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
@@ -64,6 +76,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '/api/v1/orders',
     '/api/v1/portfolio/orders',
     '/api/v1/portfolio/orders/9701/fills',
+    '/api/v1/operations/alerts',
     '/api/v1/research/candidates',
     '/api/v1/auth/register',
   ]) {

@@ -4,6 +4,16 @@ export interface Scope {
   exchange: string;
   quoteAsset: string;
 }
+export interface OperationalAlert {
+  id: string;
+  alertType: 'PIPELINE_FAILURE' | 'STALE_LIVE_ORDER';
+  severity: 'WARNING' | 'CRITICAL';
+  message: string;
+  deliveryStatus: 'PENDING' | 'SENT' | 'FAILED';
+  sentAt: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
 export interface Portfolio {
   snapshotId: string;
   capturedAt: string;

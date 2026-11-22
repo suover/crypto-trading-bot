@@ -7,7 +7,7 @@ import { App } from '@/app/App';
 import { DemoScenarioProvider } from '@/hooks/DemoScenarioProvider';
 import { createMockRepository } from '@/services/mock-dashboard-repository';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { overviewFixtureResponse } from '@/test/overview-api-fixtures';
+import { observedAt, overviewScope, overviewFixtureResponse } from '@/test/overview-api-fixtures';
 import { SESSION_EXPIRED } from '@/services/auth-api';
 import { analysisFixtureResponse, analysisBigId } from '@/test/analysis-api-fixtures';
 import { fixtureResponse } from '@/test/research-api-fixtures';
@@ -17,6 +17,8 @@ let authenticated = false;
 let loginStatus = 204;
 let logoutStatus = 204;
 let businessReads: string[];
+let operationsStatus: number;
+let operationItems: unknown[];
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -27,6 +29,19 @@ beforeEach(() => {
   loginStatus = 204;
   logoutStatus = 204;
   businessReads = [];
+  operationsStatus = 200;
+  operationItems = [
+    {
+      id: '9103',
+      alertType: 'STALE_LIVE_ORDER',
+      severity: 'WARNING',
+      message: 'Fixture stored order alert',
+      deliveryStatus: 'SENT',
+      sentAt: observedAt,
+      resolvedAt: null,
+      createdAt: observedAt,
+    },
+  ];
   vi.stubEnv('VITE_ENABLE_OVERVIEW_API', 'true');
   vi.stubGlobal(
     'fetch',
@@ -54,6 +69,20 @@ beforeEach(() => {
       if (!authenticated) throw new Error('Business request before authentication');
       businessReads.push(path);
       const url = new URL(path, 'http://local');
+      if (url.pathname === '/api/v1/operations/alerts') {
+        return json(
+          {
+            scope: overviewScope,
+            items: operationItems,
+            page: 0,
+            size: 20,
+            totalElements: operationItems.length,
+            totalPages: operationItems.length ? 1 : 0,
+            generatedAt: observedAt,
+          },
+          operationsStatus,
+        );
+      }
       const body = path.includes('/research/')
         ? fixtureResponse(url)
         : path.includes('/ai-trade-analysis/')
@@ -197,6 +226,7 @@ it.each([
   ['/research', '증거를 쌓고, 정책을 검증합니다.', 'API 연구 후보 목록'],
   ['/ai-analysis', '판단의 근거를, 한눈에', 'API AI 추천'],
   ['/portfolio', '자산의 흐름을 읽다', 'API 보유 자산'],
+  ['/operations', '운영 모니터링', '내 운영 알림'],
 ])(
   'returns to %s after login and shows its API without a source switch',
   async (path, heading, table) => {
@@ -227,21 +257,47 @@ it('preserves the real recommendation deep link across login without opening a d
   expect(screen.queryByText('DETAIL VIEW · DEMO')).not.toBeInTheDocument();
 });
 
-it.each([
-  '/operations',
-  '/research',
-  '/ai-analysis',
-  '/operations/',
-  '/Operations',
-  '/%6Fperations',
-])('does not present mock figures as user data on unconnected %s', async (path) => {
-  authenticated = true;
-  setup(path);
-  await screen.findByRole('heading', { name: '실제 데이터 미연동' });
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
-  expect(businessReads).toEqual([]);
-});
+it.each(['/research', '/ai-analysis'])(
+  'does not present mock figures as user data on unconnected %s',
+  async (path) => {
+    authenticated = true;
+    setup(path);
+    await screen.findByRole('heading', { name: '실제 데이터 미연동' });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+    expect(businessReads).toEqual([]);
+  },
+);
+
+it.each(['/operations/', '/Operations', '/%6Fperations'])(
+  'keeps operations scoped on route %s',
+  async (path) => {
+    authenticated = true;
+    setup(path);
+    await screen.findByRole('table', { name: '내 운영 알림' });
+    expect(screen.getByText('Fixture stored order alert')).toBeVisible();
+    expect(screen.getByText('전송 완료')).toBeVisible();
+    expect(screen.getByText('미기록')).toBeVisible();
+    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+  },
+);
+
+it.each([200, 500])(
+  'distinguishes an empty operations feed from HTTP %s failure',
+  async (status) => {
+    authenticated = true;
+    operationItems = [];
+    operationsStatus = status;
+    setup('/operations');
+    if (status === 200) {
+      await screen.findByText('내 계정에 기록된 운영 알림이 없습니다');
+    } else {
+      await screen.findByText('서버 오류로 데이터를 조회하지 못했습니다');
+      expect(screen.queryByText('내 계정에 기록된 운영 알림이 없습니다')).not.toBeInTheDocument();
+    }
+    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+  },
+);
 
 it('keeps portfolio unavailable for authenticated sessions when Overview reads are disabled', async () => {
   authenticated = true;

@@ -63,7 +63,7 @@ npm run preview
 | `/research`    | 전략 연구     | Runtime 정책, 11단계 lifecycle, 후보 목록, 가중치 비교, Historical/Forward/Shadow evidence, Gate 상세 |
 | `/operations`  | 운영 모니터링 | 모의 worker 상태, 분석 일정, Research Lifecycle 처리 현황, 이벤트와 경고                              |
 
-위 표는 DEMO 화면입니다. `/`는 `/overview`로 이동합니다. 없는 경로에는 404 화면을 제공합니다. 공통 레이아웃은 현재 화면의 출처에 따라 **DEMO** 또는 **API · READ ONLY**를 표시합니다. Research, Overview, AI Analysis, Portfolio는 세션 상태에 따라 출처가 함께 전환됩니다. 로그인 후 Operations 및 API flag가 꺼진 화면에는 **실제 데이터 미연동** 안내를 표시합니다. 해당 화면의 데모는 로그아웃 상태에서만 표시합니다. API 모드에는 Mock 데이터 기준 시각과 시나리오 선택을 표시하지 않습니다.
+위 표는 DEMO 화면입니다. `/`는 `/overview`로 이동합니다. 없는 경로에는 404 화면을 제공합니다. 공통 레이아웃은 현재 화면의 출처에 따라 **DEMO** 또는 **API · READ ONLY**를 표시합니다. 다섯 화면은 세션 상태에 따라 출처를 전환합니다. 로그인 후 API flag가 꺼진 화면에는 **실제 데이터 미연동** 안내를 표시합니다. 해당 화면의 데모는 로그아웃 상태에서 볼 수 있습니다. API 모드에는 Mock 데이터 기준 시각과 시나리오 선택을 표시하지 않습니다.
 
 Sidebar는 데스크톱에서 접을 수 있고 모바일에서는 Drawer로 열립니다. 모바일 메뉴를 선택하면 Drawer가 닫힙니다. 다크 테마가 기본이며 라이트 테마로 전환할 수 있습니다. 선택한 테마만 브라우저 localStorage에 저장합니다.
 
@@ -319,7 +319,9 @@ Remove-Item Env:PLAYWRIGHT_CHANNEL
 
 회원가입·JWT, 직접 PostgreSQL 연결, Upbit 실시간 계좌 조회, 거래·승인/거절, 정책 등록/승인/활성화/종료, worker 시작/중지, 알림 해결 API와 Production 배포는 포함하지 않습니다. Python Trading Engine, root Compose와 LIVE 안전장치는 유지합니다. Backend의 인증만 Spring Security 세션으로 전환합니다.
 
-후속 Backend 확장에서는 현재 Gate와 immutable 평가 evidence, Historical/Forward/Shadow 성과, 승인·activation·Runtime 상태를 구분한 read API가 필요합니다. 제공되기 전에는 Mock을 실제 데이터로 승격하지 않습니다. Operations 화면의 API 연결도 별도 범위입니다.
+후속 Backend 확장에서는 현재 Gate와 immutable 평가 evidence, Historical/Forward/Shadow 성과, 승인·activation·Runtime 상태를 구분한 read API가 필요합니다. 제공되기 전에는 Mock을 실제 데이터로 승격하지 않습니다.
+
+운영 모니터링은 비로그인에서 DEMO를 표시하고, 로그인하면 `GET /api/v1/operations/alerts`로 내 계정의 저장된 알림을 조회합니다. 알림 발생 시각, 유형, 심각도, 저장 메시지, Telegram 전송 상태와 문제 해소 시각을 표시합니다. 로컬 개발에서는 `VITE_ENABLE_OVERVIEW_API=true`를 사용합니다.
 
 Production 공개 전 TLS reverse proxy, 관리자 인증/세션 설계, 권한·CSRF 정책, 최소 DB 권한, 접근 로그의 민감정보 처리, 보안 header와 origin 경계를 별도로 검토해야 합니다. 세션 인증이 구현되어도 Vite 개발 proxy는 Production 배포용이 아닙니다. 운영 API 모드를 자동으로 켜지 않습니다. `VITE_*`, bundle, URL, localStorage/sessionStorage에 secret을 넣지 마세요.
 

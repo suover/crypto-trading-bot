@@ -159,6 +159,7 @@ const statuses: Record<string, { label: string; tone: string }> = {
   READY_FOR_REVIEW: { label: '검토 가능', tone: 'positive' },
   INFO: { label: 'Info', tone: 'blue' },
   WARNING: { label: 'Warning', tone: 'warning' },
+  CRITICAL: { label: '심각', tone: 'negative' },
   OPEN: { label: '미해결', tone: 'warning' },
   RESOLVED: { label: '해결됨', tone: 'neutral' },
   RANKED: { label: 'RANKED', tone: 'blue' },

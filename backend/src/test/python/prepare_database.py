@@ -20,6 +20,7 @@ from crypto_trading_bot.config import settings
 from crypto_trading_bot.db.models import (
     AnalysisRun,
     AccountSnapshot,
+    OperationalAlert,
     PortfolioSnapshot,
     PortfolioPositionSnapshot,
     PortfolioPerformanceSnapshot,
@@ -174,6 +175,26 @@ def main():
             )
         prepare_overview(session, time)
         prepare_trade_analysis(session, time)
+        session.add_all(
+            OperationalAlert(
+                id=alert_id,
+                user_id=user_id,
+                alert_type="STALE_LIVE_ORDER" if sent else "PIPELINE_FAILURE",
+                severity="WARNING" if sent else "CRITICAL",
+                safe_message=message,
+                dedup_key=f"private-alert-key-{alert_id}",
+                delivery_status="SENT" if sent else "FAILED",
+                sent_at=time + timedelta(minutes=1) if sent else None,
+                resolved_at=time + timedelta(minutes=2) if alert_id == 9101 else None,
+                created_at=time,
+            )
+            for alert_id, user_id, sent, message in (
+                (9101, 1, True, "Fixture resolved order alert"),
+                (9102, 1, False, "Fixture analysis failure"),
+                (9103, 20, True, "Fixture other account alert"),
+                (9104, None, False, "Fixture unassigned alert"),
+            )
+        )
         session.commit()
     with engine.begin() as connection:
         connection.execute(
@@ -220,12 +241,12 @@ def main():
                 "GRANT SELECT (id, recommendation_id, approval_request_id, user_id, trading_mode, exchange, market, side, order_type, amount_krw, quantity, price, status, executed_quantity, executed_funds_krw, average_execution_price, paid_fee, remaining_quantity, trades_count, execution_synced_at, created_at, updated_at) ON order_logs TO backend_reader"
             )
         )
-        fill_grant = (
-            Path(__file__).resolve().parents[3]
-            / "scripts"
-            / "portfolio_fill_permissions.sql"
-        )
-        connection.exec_driver_sql(fill_grant.read_text(encoding="utf-8"))
+        scripts = Path(__file__).resolve().parents[3] / "scripts"
+        for name in (
+            "portfolio_fill_permissions.sql",
+            "operations_alert_permissions.sql",
+        ):
+            connection.exec_driver_sql((scripts / name).read_text(encoding="utf-8"))
     engine.dispose()
 
 

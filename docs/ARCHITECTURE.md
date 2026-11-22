@@ -18,7 +18,7 @@ Overview는 `portfolio_snapshots`의 `captured_at DESC, id DESC`로 최신 계�
 
 프론트는 비로그인일 때 DEMO를 표시하고, 유효한 세션이 있으면 Research, Overview, AI Analysis, Portfolio의 사용자 데이터로 자동 전환합니다. 배포용 빌드는 같은 출처의 `/api`를 사용합니다. 개발 서버에서는 화면별 플래그를 켜면 API 연결을 사용할 수 있습니다. 로컬 Vite 프록시는 허용된 업무 GET 및 인증 GET/POST만 로컬 Spring Boot로 전달합니다. Spring Security가 세션과 HttpOnly 쿠키를 발급하고 로그인·로그아웃의 CSRF를 검증합니다. 업무 API는 조회 전용입니다.
 
-Frontend Research는 별도의 read model/client/Query/view로 Summary, Candidate list/detail, Snapshot, Automation checkpoints를 조회합니다. 응답은 raw text에서 lossless JSON 파싱·스키마 검증을 거쳐 Long/BigDecimal을 문자열로 보존합니다. 현재 연구 Gate·연구 성과·승인·activation·Runtime·worker 상태는 미제공이며 저장된 과거 기록으로 이를 추정하지 않습니다. API 오류를 DEMO 값으로 대체하지 않습니다. Operations의 실제 조회는 미연동이며, 데모 화면의 데이터는 Mock repository에서 가져옵니다. 실행·인증·검증 경계는 [Frontend README](../frontend/README.md)에 설명합니다.
+Frontend Research는 별도의 read model/client/Query/view로 Summary, Candidate list/detail, Snapshot, Automation checkpoints를 조회합니다. 응답은 raw text에서 lossless JSON 파싱·스키마 검증을 거쳐 Long/BigDecimal을 문자열로 보존합니다. 현재 연구 Gate·연구 성과·승인·activation·Runtime·worker 상태는 미제공이며 저장된 과거 기록으로 이를 추정하지 않습니다. API 오류를 DEMO 값으로 대체하지 않습니다. 로그인한 Operations 화면은 거래 사용자에게 연결된 저장된 운영 알림을 조회합니다. 데모 화면의 데이터는 Mock repository에서 가져옵니다. 실행·인증·검증 경계는 [Frontend README](../frontend/README.md)에 설명합니다.
 
 Frontend Overview는 로그인한 계정의 Overview GET API 4개를 사용합니다. Summary 이후 Positions를 조회하고 scope/snapshot ID/관측 시각을 대조합니다. Snapshot 불일치는 1회 재조회 후 갱신 필요 상태로 표시하며 서로 다른 계좌 자료를 혼합하지 않습니다. 성과 이력과 추천은 독립 Query로 기간·action·page 조건을 포함합니다. 금융 값은 문자열과 BigInt로 표시하고 차트 좌표만 Number로 변환합니다. 저장된 성과 index를 사용하며 PARTIAL·새 BASELINE·연속성 미확인 구간은 연결하지 않습니다. 현재 페이지를 전체 기간으로 표현하지 않으며 전일 증감·worker·현재 정책 등 미제공 값은 DEMO로 채우지 않습니다.
 

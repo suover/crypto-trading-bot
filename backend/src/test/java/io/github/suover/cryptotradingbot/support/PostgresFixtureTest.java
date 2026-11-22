@@ -88,6 +88,8 @@ public abstract class PostgresFixtureTest {
                                 + ",target=/workspace/backend/src/test/python,readonly",
                         "--mount", "type=bind,source=" + root.resolve("backend/scripts/portfolio_fill_permissions.sql")
                                 + ",target=/workspace/backend/scripts/portfolio_fill_permissions.sql,readonly",
+                        "--mount", "type=bind,source=" + root.resolve("backend/scripts/operations_alert_permissions.sql")
+                                + ",target=/workspace/backend/scripts/operations_alert_permissions.sql,readonly",
                         "-e", "BACKEND_TEST_MIGRATION_URL=" + url,
                         "-e", "UV_PROJECT_ENVIRONMENT=/tmp/fixture-venv",
                         "-e", "PYTHONPATH=/workspace/trading-engine",
