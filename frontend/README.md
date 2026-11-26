@@ -323,6 +323,8 @@ Remove-Item Env:PLAYWRIGHT_CHANNEL
 
 운영 모니터링은 비로그인에서 DEMO를 표시하고, 로그인하면 `GET /api/v1/operations/alerts`로 내 계정의 저장된 알림을 조회합니다. 알림 발생 시각, 유형, 심각도, 저장 메시지, Telegram 전송 상태와 문제 해소 시각을 표시합니다. 로컬 개발에서는 `VITE_ENABLE_OVERVIEW_API=true`를 사용합니다.
 
+로그인 후 **자산 및 거래 → 봇 실현손익**에서 저장된 매도별 FIFO 매칭 상태와 인식 손익을 확인할 수 있습니다. 대시보드의 손익 요약에서 직접 이동할 수 있고, 매도별 상세에는 매칭분 금액과 원본 주문·체결을 표시합니다. 원가를 확인할 수 없는 미매칭 손익은 `미확인`으로 표시합니다.
+
 Production 공개 전 TLS reverse proxy, 관리자 인증/세션 설계, 권한·CSRF 정책, 최소 DB 권한, 접근 로그의 민감정보 처리, 보안 header와 origin 경계를 별도로 검토해야 합니다. 세션 인증이 구현되어도 Vite 개발 proxy는 Production 배포용이 아닙니다. 운영 API 모드를 자동으로 켜지 않습니다. `VITE_*`, bundle, URL, localStorage/sessionStorage에 secret을 넣지 마세요.
 
 ## 참고한 공식 가이드

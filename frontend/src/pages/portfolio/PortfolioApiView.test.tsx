@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { analysisDetail, analysisPage } from '@/test/analysis-api-fixtures';
 import { overviewPositions, overviewScope } from '@/test/overview-api-fixtures';
@@ -55,12 +56,59 @@ function setup(override?: (url: URL) => Response | undefined) {
   vi.stubGlobal('fetch', fetcher);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PortfolioApiView />
+      <MemoryRouter>
+        <PortfolioApiView />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return { user: userEvent.setup(), fetcher };
 }
 afterEach(() => vi.unstubAllGlobals());
+
+it('shows saved matching status and opens the associated SELL order and fills', async () => {
+  const sell = { ...analysisDetail.order, side: 'SELL', status: 'LIVE_DONE' };
+  const partial = {
+    id: sell.id,
+    order: sell,
+    status: 'PARTIALLY_MATCHED',
+    soldQuantity: '2',
+    matchedQuantity: '1',
+    unmatchedQuantity: '1',
+    recognizedNetProceedsKrw: '199',
+    recognizedSellFeeKrw: '1',
+    recognizedCostBasisKrw: '101',
+    recognizedRealizedPnlKrw: '98',
+  };
+  const unmatched = {
+    ...partial,
+    id: '9700',
+    order: { ...sell, id: '9700' },
+    status: 'UNMATCHED',
+    matchedQuantity: '0',
+    unmatchedQuantity: '2',
+    recognizedNetProceedsKrw: null,
+    recognizedSellFeeKrw: null,
+    recognizedCostBasisKrw: null,
+    recognizedRealizedPnlKrw: null,
+  };
+  const { user, fetcher } = setup((url) =>
+    url.pathname.endsWith('/realized-pnl')
+      ? json({ ...analysisPage([partial, unmatched]), scope: overviewScope })
+      : undefined,
+  );
+  await screen.findByRole('table', { name: 'API 보유 자산' });
+  await user.click(screen.getByRole('button', { name: '봇 실현손익' }));
+  const table = await screen.findByRole('table', { name: '매도별 봇 실현손익' });
+  expect(within(table).getByRole('row', { name: /부분 매칭/ })).toHaveTextContent('98원');
+  expect(within(table).getByRole('row', { name: /매칭 불가/ })).toHaveTextContent('미확인');
+  expect(fetcher.mock.calls.map(([url]) => url)).not.toContain(
+    '/api/v1/portfolio/orders?page=0&size=20',
+  );
+  await user.click(within(table).getByRole('button', { name: '주문 9701 체결 상세' }));
+  const drawer = within(screen.getByRole('dialog', { name: '주문 9701 체결 상세' }));
+  expect(drawer.getByText('인식 매수 원가').nextElementSibling).toHaveTextContent('101원');
+  expect(await drawer.findByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+});
 
 it('loads the selected tab, preserves partial valuations, and pages through scoped orders and fills', async () => {
   const { user, fetcher } = setup();

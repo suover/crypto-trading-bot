@@ -42,7 +42,7 @@ public class SecurityConfiguration {
                                 "/api/v1/ai-trade-analysis/recommendations/{id}/candidates")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/portfolio/orders",
-                                "/api/v1/portfolio/orders/{id}/fills").hasRole("ADMIN")
+                                "/api/v1/portfolio/orders/{id}/fills", "/api/v1/portfolio/realized-pnl").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/operations/alerts").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .formLogin(login -> login.loginPage("/login").loginProcessingUrl(AdminSessionFilter.LOGIN_PATH)

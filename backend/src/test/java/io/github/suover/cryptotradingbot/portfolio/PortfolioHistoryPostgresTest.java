@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
     private static final String ORDERS = "/api/v1/portfolio/orders";
+    private static final String PNL = "/api/v1/portfolio/realized-pnl";
     @Autowired MockMvc mvc;
 
     @Test void historyUsesStablePagesOfOwnedOrdersAndSeparatesRequestedAndExecutedValues() throws Exception {
@@ -64,7 +65,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
 
     @Test void bothReadsRequireASessionAndRejectScopeOverridesInvalidPaginationAndWrites() throws Exception {
         var session = adminSession(mvc, "fixture-other");
-        for (String path : List.of(ORDERS, ORDERS + "/9701/fills")) {
+        for (String path : List.of(ORDERS, ORDERS + "/9701/fills", PNL)) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             mvc.perform(get(path).with(user("viewer").roles("VIEWER"))).andExpect(status().isForbidden());
             mvc.perform(get(path).session(session).param("userId", "1")).andExpect(status().isBadRequest());
@@ -77,5 +78,35 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         for (String invalid : List.of("0", "-2", "orders", "9223372036854775808")) {
             mvc.perform(get(ORDERS + "/" + invalid + "/fills").session(session)).andExpect(status().isBadRequest());
         }
+    }
+
+    @Test void realizedPnlUsesStoredFifoResultsAndScopedSourceOrders() throws Exception {
+        var session = adminSession(mvc, "fixture-pnl");
+        mvc.perform(get(PNL).session(session).param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope.userId").value("22"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items[0].id").value("9713"))
+                .andExpect(jsonPath("$.items[0].status").value("UNMATCHED"))
+                .andExpect(jsonPath("$.items[0].recognizedRealizedPnlKrw").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].order.id").value("9712"))
+                .andExpect(jsonPath("$.items[1].order.side").value("SELL"))
+                .andExpect(jsonPath("$.items[1].status").value("PARTIALLY_MATCHED"))
+                .andExpect(jsonPath("$.items[1].soldQuantity").value("2.0000000000"))
+                .andExpect(jsonPath("$.items[1].matchedQuantity").value("1.0000000000"))
+                .andExpect(jsonPath("$.items[1].unmatchedQuantity").value("1.0000000000"))
+                .andExpect(jsonPath("$.items[1].recognizedCostBasisKrw").value("101.0000000000"))
+                .andExpect(jsonPath("$.items[1].recognizedRealizedPnlKrw").value("98.0000000000"));
+        mvc.perform(get(PNL).session(session).param("size", "2").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value("9711"))
+                .andExpect(jsonPath("$.items[0].status").value("FULLY_MATCHED"));
+        mvc.perform(get(ORDERS + "/9712/fills").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].fundsKrw").value("400.0000000000"));
+        var other = adminSession(mvc, "fixture-other");
+        mvc.perform(get(PNL).session(other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(ORDERS + "/9712/fills").session(other)).andExpect(status().isNotFound());
     }
 }

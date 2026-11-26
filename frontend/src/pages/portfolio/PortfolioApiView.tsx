@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { DetailDrawer, EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
+import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
+import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneyText } from '@/lib/overview-format';
@@ -9,81 +10,9 @@ import { StoredPositions } from '@/pages/overview/StoredPositions';
 import { overviewApi } from '@/services/overview-api-client';
 import { portfolioApi } from '@/services/portfolio-api-client';
 import type { Scope } from '@/types/overview-api';
-import type { Order } from '@/types/analysis-api';
+import { OrderDetailDrawer } from './OrderDetailDrawer';
+import { RealizedPnlHistory } from './RealizedPnlHistory';
 import '@/pages/overview/overview.css';
-
-function OrderDetail({ order, scope }: { order: Order; scope: Scope }) {
-  const [page, setPage] = useState(0);
-  const fills = useQuery({
-    ...accountReadOptions,
-    queryKey: ['portfolio-api', 'fills', scope, order.id, page],
-    queryFn: ({ signal }) => portfolioApi.fills(order.id, scope, page, signal),
-  });
-  return (
-    <div className="stack">
-      <p>
-        {order.market} · {order.side} · {order.tradingMode} · <StatusBadge status={order.status} />
-      </p>
-      <dl className="detail-grid">
-        {[
-          ['주문 기록 금액', moneyText(order.amountKrw)],
-          ['주문 기록 수량', decimalText(order.quantity)],
-          ['체결 수량', decimalText(order.executedQuantity)],
-          ['체결 금액', moneyText(order.executedFundsKrw)],
-          [`평균 체결가 · ${scope.quoteAsset}`, decimalText(order.averageExecutionPrice)],
-          [`지불 수수료 · ${scope.quoteAsset}`, decimalText(order.paidFee)],
-          ['미체결 잔량', decimalText(order.remainingQuantity)],
-          ['체결 건수', order.tradesCount ?? '미기록'],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <dt className="stat-label">{label}</dt>
-            <dd className="stat-value mono">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="small text-muted">
-        체결 동기화 시각 · <Time value={order.executionSyncedAt} />
-      </p>
-      <h3>개별 체결 내역</h3>
-      <QueryContent query={fills}>
-        {(data) => (
-          <>
-            {data.items.length > 0 ? (
-              <div className="table-scroll">
-                <table className="data-table">
-                  <caption className="sr-only">개별 체결 내역</caption>
-                  <thead>
-                    <tr>
-                      <th>원장 기록 시각 · KST</th>
-                      <th className="numeric">체결 수량</th>
-                      <th className="numeric">체결가 · {scope.quoteAsset}</th>
-                      <th className="numeric">체결 금액</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.items.map((fill) => (
-                      <tr key={fill.id}>
-                        <td>
-                          <Time value={fill.recordedAt} />
-                        </td>
-                        <td className="numeric">{decimalText(fill.quantity)}</td>
-                        <td className="numeric">{decimalText(fill.price)}</td>
-                        <td className="numeric">{moneyText(fill.fundsKrw)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <EmptyState title="저장된 개별 체결 기록이 없습니다" />
-            )}
-            <Pages data={data} label="체결" change={setPage} />
-          </>
-        )}
-      </QueryContent>
-    </div>
-  );
-}
 
 function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
   const [page, setPage] = useState(0);
@@ -157,17 +86,11 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
               )}
               <Pages data={data} label="주문" change={setPage} />
               {selected && (
-                <DetailDrawer
-                  open
-                  onOpenChange={(open) => {
-                    if (!open) setSelectedId(null);
-                  }}
-                  title={`주문 ${selected.id} 체결 상세`}
-                  description="주문 원장에 저장된 체결 요약과 개별 기록입니다."
-                  sourceLabel="API · READ ONLY"
-                >
-                  <OrderDetail key={selected.id} order={selected} scope={data.scope} />
-                </DetailDrawer>
+                <OrderDetailDrawer
+                  order={selected}
+                  scope={data.scope}
+                  onClose={() => setSelectedId(null)}
+                />
               )}
             </>
           );
@@ -178,7 +101,12 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
 }
 
 export default function PortfolioApiView() {
-  const [tab, setTab] = useState<'holdings' | 'orders'>('holdings');
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab');
+  const tab = requested === 'pnl' || requested === 'orders' ? requested : 'holdings';
+  function setTab(next: 'holdings' | 'orders' | 'pnl') {
+    setParams(next === 'holdings' ? {} : { tab: next }, { preventScrollReset: true });
+  }
   const positions = useQuery({
     ...accountReadOptions,
     queryKey: ['portfolio-api', 'positions'],
@@ -204,6 +132,14 @@ export default function PortfolioApiView() {
           onClick={() => setTab('orders')}
         >
           주문·체결 이력
+        </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'pnl' ? 'active' : ''}`}
+          aria-pressed={tab === 'pnl'}
+          onClick={() => setTab('pnl')}
+        >
+          봇 실현손익
         </button>
       </div>
       {tab === 'holdings' ? (
@@ -231,8 +167,10 @@ export default function PortfolioApiView() {
             )}
           </QueryContent>
         </Panel>
-      ) : (
+      ) : tab === 'orders' ? (
         <OrderHistory expectedScope={positions.data?.scope} />
+      ) : (
+        <RealizedPnlHistory expectedScope={positions.data?.scope} />
       )}
     </div>
   );

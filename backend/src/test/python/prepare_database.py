@@ -14,7 +14,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
-from prepare_trade_analysis import prepare_trade_analysis
+from prepare_trade_analysis import prepare_portfolio_pnl, prepare_trade_analysis
 
 from crypto_trading_bot.config import settings
 from crypto_trading_bot.db.models import (
@@ -175,6 +175,7 @@ def main():
             )
         prepare_overview(session, time)
         prepare_trade_analysis(session, time)
+        prepare_portfolio_pnl(session, time)
         session.add_all(
             OperationalAlert(
                 id=alert_id,
@@ -244,6 +245,7 @@ def main():
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         for name in (
             "portfolio_fill_permissions.sql",
+            "portfolio_pnl_permissions.sql",
             "operations_alert_permissions.sql",
         ):
             connection.exec_driver_sql((scripts / name).read_text(encoding="utf-8"))

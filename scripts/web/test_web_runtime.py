@@ -159,6 +159,8 @@ def main():
             "--mount",
             f"type=bind,source={ROOT / 'backend/scripts/portfolio_fill_permissions.sql'},target=/workspace/backend/scripts/portfolio_fill_permissions.sql,readonly",
             "--mount",
+            f"type=bind,source={ROOT / 'backend/scripts/portfolio_pnl_permissions.sql'},target=/workspace/backend/scripts/portfolio_pnl_permissions.sql,readonly",
+            "--mount",
             f"type=bind,source={ROOT / 'backend/scripts/operations_alert_permissions.sql'},target=/workspace/backend/scripts/operations_alert_permissions.sql,readonly",
             "-e",
             "BACKEND_TEST_MIGRATION_URL=postgresql+psycopg://fixture_owner:fixture-only@fixture-db:5432/backend_fixture",
@@ -183,7 +185,8 @@ GRANT USAGE ON SCHEMA auth TO backend_reader;
 GRANT SELECT ON auth.accounts TO backend_reader;
 INSERT INTO auth.accounts(username,password_hash,trading_user_id) VALUES
 ('fixture-admin',crypt('admin-fixture-only',gen_salt('bf',10)),1),
-('fixture-other',crypt('admin-fixture-only',gen_salt('bf',10)),20);
+('fixture-other',crypt('admin-fixture-only',gen_salt('bf',10)),20),
+('fixture-pnl',crypt('admin-fixture-only',gen_salt('bf',10)),22);
 DROP EXTENSION pgcrypto;
 """
         run(
@@ -276,9 +279,11 @@ DROP EXTENSION pgcrypto;
             "has_table_privilege(current_user, 'public.order_fills', 'INSERT,UPDATE,DELETE'), "
             "has_column_privilege(current_user, 'public.order_fills', 'raw_data', 'SELECT'), "
             "has_table_privilege(current_user, 'public.operational_alerts', 'INSERT,UPDATE,DELETE'), "
-            "has_column_privilege(current_user, 'public.operational_alerts', 'dedup_key', 'SELECT');",
+            "has_column_privilege(current_user, 'public.operational_alerts', 'dedup_key', 'SELECT'), "
+            "has_table_privilege(current_user, 'public.bot_sell_realizations', 'INSERT,UPDATE,DELETE'), "
+            "has_table_privilege(current_user, 'public.bot_pnl_matches', 'SELECT');",
         )
-        assert denied == "f|f|f|f|f|f", denied
+        assert denied == "f|f|f|f|f|f|f|f", denied
         # Two actual TCP clients prove the backend sees distinct proxy-validated IPs.
         # Forged headers cannot reset the first client's budget or throttle the second.
         for suffix, attempts in [("a", 11), ("b", 1)]:

@@ -134,6 +134,31 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(401);
 });
 
+test('realized PnL opens the owned SELL and fills from the overview link', async ({ page }) => {
+  await page.goto('/overview');
+  await page.getByRole('link', { name: '관리자 로그인' }).click();
+  await page.getByLabel('관리자 아이디').fill('fixture-pnl');
+  await page.getByLabel('비밀번호').fill('admin-fixture-only');
+  await page.getByLabel('비밀번호').press('Enter');
+  await page.getByRole('link', { name: '봇 실현손익 내역' }).click();
+  await expect(page).toHaveURL(/\/portfolio\?tab=pnl$/);
+  const pnl = page.getByRole('table', { name: '매도별 봇 실현손익' });
+  await expect(pnl.getByRole('row', { name: /전체 매칭/ })).toContainText('49원');
+  await expect(pnl.getByRole('row', { name: /매칭 불가/ })).toContainText('미확인');
+  const partial = pnl.getByRole('row', { name: /부분 매칭/ });
+  await expect(partial).toContainText('98원');
+  await partial.getByRole('button', { name: '주문 9712 체결 상세' }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeInViewport({ ratio: 1 });
+  await expect(drawer.getByRole('region', { name: 'FIFO 매칭분 손익' })).toContainText('101원');
+  await expect(drawer.getByRole('table', { name: '개별 체결 내역' })).toContainText('400원');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
+  await expect(pnl).toHaveCount(0);
+  expect((await page.request.get('/api/v1/portfolio/realized-pnl')).status()).toBe(401);
+});
+
 test('API errors never become SPA HTML and missing static files stay 404', async ({ request }) => {
   const denied = await request.get('/api/v1/unlisted', { headers: { Accept: 'text/html' } });
   expect(denied.status()).toBe(401);

@@ -2,9 +2,12 @@ package io.github.suover.cryptotradingbot.tradeanalysis.repository;
 
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.Expression;
+import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.github.suover.cryptotradingbot.global.security.CurrentTradingScope.Scope;
+import io.github.suover.cryptotradingbot.portfolio.entity.QSellRealizationRecord;
+import io.github.suover.cryptotradingbot.portfolio.entity.SellRealizationRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery;
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.*;
 import java.util.List;
@@ -20,6 +23,8 @@ public class AnalysisReadRepository {
     private static final QApprovalRecord P = QApprovalRecord.approvalRecord;
     private static final QExecutionAttemptRecord T = QExecutionAttemptRecord.executionAttemptRecord;
     private static final QOrderRecord O = QOrderRecord.orderRecord;
+    private static final QSellRealizationRecord S = QSellRealizationRecord.sellRealizationRecord;
+    public record RealizedSell(SellRealizationRecord realization, OrderRecord order) {}
     public static final int MAX_RELATED_RECORDS = 1000;
     private final JPAQueryFactory query;
     public AnalysisReadRepository(JPAQueryFactory query) {
@@ -105,6 +110,20 @@ public class AnalysisReadRepository {
     }
     public boolean containsOrder(Scope scope, long orderId) {
         return ownedOrders(scope, O.id).where(O.id.eq(orderId)).fetchOne() != null;
+    }
+    private <T> JPAQuery<T> ownedRealizedSells(Scope scope, Expression<T> projection) {
+        return ownedOrders(scope, projection).join(S).on(S.sourceSellOrderLogId.eq(O.id))
+                .where(S.userId.eq(O.userId), S.exchange.eq(O.exchange), S.market.eq(O.market),
+                        S.attributionMethod.eq("BOT_FIFO"), O.tradingMode.eq("LIVE"), O.side.eq("SELL"),
+                        O.status.in("LIVE_DONE", "LIVE_EXECUTED_CANCELLED"));
+    }
+    public List<RealizedSell> realizedSells(Scope scope, AnalysisQuery.Pagination page) {
+        return ownedRealizedSells(scope, Projections.constructor(RealizedSell.class, S, O))
+                .orderBy(O.createdAt.desc(), O.id.desc())
+                .offset((long) page.page() * page.size()).limit(page.size()).fetch();
+    }
+    public long realizedSellCount(Scope scope) {
+        return ownedRealizedSells(scope, S.id.count()).fetchOne();
     }
     public List<ExecutionAttemptRecord> attempts(Scope scope, long recommendationId) {
         return bounded(query.select(T).from(T).join(R).on(T.recommendationId.eq(R.id))

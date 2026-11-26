@@ -59,6 +59,7 @@ public abstract class PostgresFixtureTest {
                 insert.setString(2, HASH);
                 insert.setString(1, "fixture-admin"); insert.setLong(3, 1); insert.executeUpdate();
                 insert.setString(1, "fixture-other"); insert.setLong(3, 20); insert.executeUpdate();
+                insert.setString(1, "fixture-pnl"); insert.setLong(3, 22); insert.executeUpdate();
             }
         }
     }
@@ -88,6 +89,8 @@ public abstract class PostgresFixtureTest {
                                 + ",target=/workspace/backend/src/test/python,readonly",
                         "--mount", "type=bind,source=" + root.resolve("backend/scripts/portfolio_fill_permissions.sql")
                                 + ",target=/workspace/backend/scripts/portfolio_fill_permissions.sql,readonly",
+                        "--mount", "type=bind,source=" + root.resolve("backend/scripts/portfolio_pnl_permissions.sql")
+                                + ",target=/workspace/backend/scripts/portfolio_pnl_permissions.sql,readonly",
                         "--mount", "type=bind,source=" + root.resolve("backend/scripts/operations_alert_permissions.sql")
                                 + ",target=/workspace/backend/scripts/operations_alert_permissions.sql,readonly",
                         "-e", "BACKEND_TEST_MIGRATION_URL=" + url,

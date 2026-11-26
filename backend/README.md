@@ -93,6 +93,8 @@ ON public.order_logs TO backend_reader;
 
 **개별 체결 조회**에는 [체결 이력 권한 SQL](scripts/portfolio_fill_permissions.sql)도 필요합니다. 기존 백엔드 조회 권한을 갖춘 DB라면 관리자가 해당 DB에서 이 파일을 한 번 실행합니다. 이 SQL은 `public.order_fills`의 ID·주문 참조·가격·수량·금액·기록 시각 6개 컬럼에만 `SELECT`를 부여합니다.
 
+**봇 실현손익 조회**에는 [실현손익 권한 SQL](scripts/portfolio_pnl_permissions.sql)을 적용합니다. `bot_sell_realizations`에서 매도 주문 연결과 저장된 FIFO 결과를 읽는 데 필요한 컬럼의 `SELECT`를 부여합니다.
+
 **운영 알림 조회**에는 [운영 알림 권한 SQL](scripts/operations_alert_permissions.sql)을 적용합니다. 이 SQL은 `public.operational_alerts`에서 알림 표시와 소유 사용자 확인에 필요한 컬럼의 `SELECT`를 부여합니다.
 
 이는 DB 관리자가 대상 환경과 기존 권한을 검토한 뒤 적용할 예시입니다. 새 테이블의 callback token, Telegram 식별정보, raw 응답·자유형 error message 컬럼은 부여하지 않습니다. 기존 `trade_recommendations`는 전체 SELECT를 유지하지만 API Entity/DTO에서 `ai_response`를 제외합니다. 상세 계약은 [AI Trade Analysis Read API v1](docs/AI_TRADE_ANALYSIS_READ_API_V1.md)을 참고하세요.
@@ -227,13 +229,16 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/ai-trade-analysis/recommendations/{id}/candidates` | 추천에 연결된 당시 후보 목록 |
 | `/api/v1/portfolio/orders` | 로그인 사용자의 봇 주문 이력, 요청 값과 누적 체결 값 |
 | `/api/v1/portfolio/orders/{id}/fills` | 해당 주문에 저장된 개별 체결 수량·가격·금액과 원장 기록 시각 |
+| `/api/v1/portfolio/realized-pnl` | 내 UPBIT KRW 봇 매도별 FIFO 매칭 수량·상태·인식 손익 및 연결 주문 요약 |
 | `/api/v1/operations/alerts` | 로그인한 거래 사용자의 운영 알림과 전송 상태·해소 시각 |
 
 운영 알림은 `page`(기본 0), `size`(기본 20, 최대 100)로 조회합니다. 생성 시각과 ID 내림차순으로 정렬하며, 세션에 연결된 거래 사용자 ID로 범위를 결정합니다. 응답의 공통 `scope`는 대시보드 설정을 표시하며 알림 소유 범위는 사용자 ID를 기준으로 합니다. 전송 상태·전송 시각·해소 시각은 저장값을 각각 반환합니다.
 
 로그인한 브라우저의 frontend origin에서 위 GET API를 조회할 수 있습니다.
 
-Portfolio의 두 경로는 `page`(0부터 시작)와 `size`로 페이지를 조회합니다. 주문은 최신 생성 시각과 ID 순, 개별 체결은 원장 ID 오름차순입니다. `recordedAt`은 봇이 체결을 원장에 저장한 시각입니다. 주문 수수료는 주문 단위로 반환하며, 누락된 체결 값은 `null`로 유지합니다. 다른 사용자의 주문 및 없는 주문의 체결 조회는 동일한 404를 반환합니다.
+Portfolio 경로는 `page`(0부터 시작)와 `size`로 페이지를 조회합니다. 주문과 실현손익은 주문 생성 시각과 주문 ID 내림차순, 개별 체결은 원장 ID 오름차순입니다. `recordedAt`은 봇이 체결을 원장에 저장한 시각입니다. 주문 수수료는 주문 단위로 반환하며, 누락된 체결 값은 `null`로 유지합니다. 다른 사용자의 주문 및 없는 주문의 체결 조회는 동일한 404를 반환합니다.
+
+실현손익 응답은 `FULLY_MATCHED`, `PARTIALLY_MATCHED`, `UNMATCHED` 상태와 인식 매도 순액·수수료·매수 원가·실현손익을 저장값 그대로 반환합니다. 항목 ID는 연결된 매도 주문 ID입니다. 부분 매칭의 금액은 매칭분에 해당하고, 미매칭 금액은 `null`입니다.
 
 파라미터·응답·오류의 전체 계약은 [Research Read API v1](docs/RESEARCH_READ_API_V1.md), [Overview Read API v1](docs/OVERVIEW_READ_API_V1.md), [AI Trade Analysis Read API v1](docs/AI_TRADE_ANALYSIS_READ_API_V1.md)을 참고하세요. Overview는 nullable 지표와 PARTIAL/BASELINE을 보존하며 성과를 재계산하지 않습니다. Bot PnL은 계좌 수익률이 아닌 user/exchange 단위 FIFO 인식 실현손익입니다.
 

@@ -4,6 +4,8 @@ React와 Spring Boot를 같은 HTTPS 주소로 제공하는 별도 배포 구성
 
 ## 실행 구조
 
+봇 실현손익 탭을 배포하기 전에 대상 DB의 `backend_reader`에 [매도별 FIFO 조회 권한](../backend/scripts/portfolio_pnl_permissions.sql)을 적용합니다.
+
 ```text
 브라우저 ── HTTPS 443 ── web (Nginx + React 정적 파일)
                             │ /api/*

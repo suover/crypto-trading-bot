@@ -272,6 +272,42 @@ export const parseOrderPage = (raw: string): Page<Order> =>
     if (result.items.some((item) => !marketMatches(item.market, result.scope))) return invalid();
     return result;
   });
+export function parseRealizedPnlPage(raw: string) {
+  return decode(raw, (value) => {
+    const result = page(value, (row) => {
+      const sell = object(row);
+      const linkedOrder = order(sell.order);
+      const orderId = id(sell.id);
+      if (
+        linkedOrder.id !== orderId ||
+        linkedOrder.side !== 'SELL' ||
+        linkedOrder.tradingMode !== 'LIVE' ||
+        !['LIVE_DONE', 'LIVE_EXECUTED_CANCELLED'].includes(linkedOrder.status)
+      )
+        return invalid();
+      return {
+        id: orderId,
+        order: linkedOrder,
+        status: choice(sell.status, ['FULLY_MATCHED', 'PARTIALLY_MATCHED', 'UNMATCHED']),
+        soldQuantity: decimal(sell.soldQuantity),
+        matchedQuantity: decimal(sell.matchedQuantity),
+        unmatchedQuantity: decimal(sell.unmatchedQuantity),
+        recognizedNetProceedsKrw: nullable(sell.recognizedNetProceedsKrw, decimal),
+        recognizedSellFeeKrw: nullable(sell.recognizedSellFeeKrw, decimal),
+        recognizedCostBasisKrw: nullable(sell.recognizedCostBasisKrw, decimal),
+        recognizedRealizedPnlKrw: nullable(sell.recognizedRealizedPnlKrw, decimal),
+      };
+    });
+    if (
+      result.items.some(
+        (row) =>
+          result.scope.quoteAsset !== 'KRW' || !marketMatches(row.order.market, result.scope),
+      )
+    )
+      return invalid();
+    return result;
+  });
+}
 export function parseOrderFillPage(raw: string) {
   return decode(raw, (value) => ({
     ...page(value, (row) => {

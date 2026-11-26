@@ -1,4 +1,8 @@
-import { parseOrderPage, parseOrderFillPage } from '@/lib/analysis-api-parser';
+import {
+  parseOrderPage,
+  parseOrderFillPage,
+  parseRealizedPnlPage,
+} from '@/lib/analysis-api-parser';
 import { sameScope } from '@/lib/overview-api-parser';
 import { validId } from '@/lib/research-api-parser';
 import type { Page, Scope } from '@/types/overview-api';
@@ -16,6 +20,13 @@ function checkedPage<T extends Page<unknown>>(data: T, page: number) {
 }
 
 export const portfolioApi = {
+  realizedPnl(page: number, signal?: AbortSignal) {
+    return readAccountApi(
+      `/api/v1/portfolio/realized-pnl?${pageQuery(page)}`,
+      (raw) => checkedPage(parseRealizedPnlPage(raw), page),
+      signal,
+    );
+  },
   orders(page: number, signal?: AbortSignal) {
     return readAccountApi(
       `/api/v1/portfolio/orders?${pageQuery(page)}`,

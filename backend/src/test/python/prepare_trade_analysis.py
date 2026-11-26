@@ -13,8 +13,84 @@ from crypto_trading_bot.db.models import (
     OrderLog,
     OrderExecutionAttempt,
 )
+from crypto_trading_bot.services.bot_trading_pnl_service import BotTradingPnlService
 
 BIG = 9007199254741093
+
+
+def prepare_portfolio_pnl(session, time):
+    user_id = 22
+    session.add(User(id=user_id, name="portfolio-pnl-fixture"))
+    session.flush()
+    session.add(
+        AnalysisRun(
+            id=7400,
+            user_id=user_id,
+            run_type="AI_TRADE_RECOMMENDATION",
+            trading_mode="AI_APPROVAL",
+            status="SUCCESS",
+        )
+    )
+    session.flush()
+    for index, side, quantity, price in (
+        (0, "BUY", Decimal("1.5"), Decimal("100")),
+        (1, "SELL", Decimal("0.5"), Decimal("200")),
+        (2, "SELL", Decimal("2"), Decimal("200")),
+        (3, "SELL", Decimal("0.25"), Decimal("200")),
+    ):
+        at = time + timedelta(minutes=index)
+        order_id = 9710 + index
+        recommendation_id = 5400 + index
+        session.add(
+            TradeRecommendation(
+                id=recommendation_id,
+                analysis_run_id=7400,
+                user_id=user_id,
+                exchange="UPBIT",
+                market="KRW-BTC",
+                action=side,
+                reason="FIFO test fixture",
+                status="APPROVED",
+                created_at=at,
+                updated_at=at,
+            )
+        )
+        session.flush()
+        session.add(
+            OrderLog(
+                id=order_id,
+                recommendation_id=recommendation_id,
+                user_id=user_id,
+                exchange="UPBIT",
+                market="KRW-BTC",
+                trading_mode="LIVE",
+                side=side,
+                order_type="MARKET",
+                status="LIVE_DONE",
+                executed_quantity=quantity,
+                executed_funds_krw=quantity * price,
+                paid_fee=quantity,
+                created_at=at,
+                updated_at=at,
+            )
+        )
+        session.flush()
+        session.add(
+            OrderFill(
+                order_log_id=order_id,
+                exchange_trade_id=f"pnl-fixture-{order_id}",
+                volume=quantity,
+                price=price,
+                funds_krw=quantity * price,
+                side=side,
+                raw_data={},
+                created_at=at,
+            )
+        )
+    session.flush()
+    BotTradingPnlService(session, now_fn=lambda: time + timedelta(hours=1)).rebuild(
+        user_id, apply=True
+    )
 
 
 def prepare_trade_analysis(session, time):

@@ -86,6 +86,10 @@ function SummaryCards({ data }: { data: Summary }) {
             b ? (
               <>
                 <StatusBadge status={b.accountingStatus} /> · FIFO 매칭분
+                <br />
+                <Link className="text-link" to="/portfolio?tab=pnl">
+                  봇 실현손익 내역
+                </Link>
               </>
             ) : data.scope.quoteAsset !== 'KRW' ? (
               'KRW 외 quote에서는 미제공'
