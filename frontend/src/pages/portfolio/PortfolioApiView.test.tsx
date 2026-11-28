@@ -65,6 +65,57 @@ function setup(override?: (url: URL) => Response | undefined) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+it('distinguishes a successful withdrawal sync with zero activities from a missing sync', async () => {
+  const time = '2026-01-01T00:00:00Z';
+  const { user } = setup((url) => {
+    if (url.pathname.endsWith('/sync-status'))
+      return json({
+        scope: overviewScope,
+        generatedAt: time,
+        items: [
+          {
+            sourceType: 'UPBIT_WITHDRAWAL',
+            status: 'COMPLETE',
+            lastAttemptAt: time,
+            lastSuccessAt: time,
+          },
+        ],
+      });
+    if (url.pathname.endsWith('/activities'))
+      return json({ ...analysisPage([]), scope: overviewScope });
+  });
+  await screen.findByRole('table', { name: 'API 보유 자산' });
+  await user.click(screen.getByRole('button', { name: '계좌 활동' }));
+  await user.selectOptions(screen.getByLabelText('활동 유형'), 'WITHDRAWAL');
+  const sync = await screen.findByRole('table', { name: '유형별 마지막 동기화' });
+  expect(within(sync).getByRole('row', { name: /출금/ })).toHaveTextContent('동기화 성공');
+  expect(within(sync).getAllByRole('row')).toHaveLength(2);
+  expect(await screen.findByText('저장된 출금 내역이 없습니다')).toBeVisible();
+});
+
+it('keeps saved activities visible when the separate sync status request fails', async () => {
+  const activity = {
+    id: '123',
+    activityType: 'DEPOSIT',
+    state: 'ACCEPTED',
+    currency: 'ETH',
+    transferAmount: '1.5',
+    occurredAt: '2026-01-01T00:00:00Z',
+    completedAt: '2026-01-01T01:00:00Z',
+  };
+  const { user } = setup((url) => {
+    if (url.pathname.endsWith('/sync-status')) return new Response(null, { status: 503 });
+    if (url.pathname.endsWith('/activities'))
+      return json({ ...analysisPage([activity]), scope: overviewScope });
+  });
+  await screen.findByRole('table', { name: 'API 보유 자산' });
+  await user.click(screen.getByRole('button', { name: '계좌 활동' }));
+  const sync = within(screen.getByRole('region', { name: '계좌 활동 동기화 상태' }));
+  expect(await sync.findByRole('alert')).toBeVisible();
+  expect(sync.queryByText('동기화 기록 없음')).not.toBeInTheDocument();
+  expect(await screen.findByRole('table', { name: '내 계좌 활동' })).toHaveTextContent('1.5 ETH');
+});
+
 it('shows saved matching status and opens the associated SELL order and fills', async () => {
   const sell = { ...analysisDetail.order, side: 'SELL', status: 'LIVE_DONE' };
   const partial = {

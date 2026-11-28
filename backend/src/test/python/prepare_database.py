@@ -20,6 +20,7 @@ from crypto_trading_bot.config import settings
 from crypto_trading_bot.db.models import (
     AnalysisRun,
     AccountActivity,
+    AccountActivitySyncState,
     AccountSnapshot,
     OperationalAlert,
     PortfolioSnapshot,
@@ -258,6 +259,18 @@ def main():
 
 
 def prepare_account_activities(session, time):
+    for owner, exchange, source, status, success in (
+        (1, "UPBIT", "UPBIT_CLOSED_ORDER", "COMPLETE", time),
+        (1, "UPBIT", "UPBIT_DEPOSIT", "FAILED", time - timedelta(hours=1)),
+        (20, "UPBIT", "UPBIT_WITHDRAWAL", "OUT_OF_SCOPE", None),
+        (20, "UPBIT", "UPBIT_DEPOSIT", "NEVER_SYNCED", None),
+        (1, "OTHER", "UPBIT_WITHDRAWAL", "COMPLETE", time),
+    ):
+        session.add(AccountActivitySyncState(
+            user_id=owner, exchange=exchange, source_type=source, sync_status=status,
+            last_attempt_at=None if status == "NEVER_SYNCED" else time, last_success_at=success,
+        ))
+
     rows = [
         (1, "ORDER", "EXTERNAL", "UPBIT", "KRW-BTC", None, "cancel"),
         (1, "ORDER", "BOT", "UPBIT", "KRW-ETH", None, "done"),

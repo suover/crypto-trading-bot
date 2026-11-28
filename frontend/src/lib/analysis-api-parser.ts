@@ -301,6 +301,36 @@ export const parseOrderPage = (raw: string): Page<Order> =>
     if (result.items.some((item) => !marketMatches(item.market, result.scope))) return invalid();
     return result;
   });
+export function parseActivitySyncStatus(raw: string) {
+  return decode(raw, (value) => {
+    const o = object(value);
+    const s = scope(o.scope);
+    const items = array(
+      o.items,
+      (row) => {
+        const r = object(row);
+        return {
+          sourceType: choice(r.sourceType, [
+            'UPBIT_CLOSED_ORDER',
+            'UPBIT_DEPOSIT',
+            'UPBIT_WITHDRAWAL',
+          ] as const),
+          status: choice(r.status, ['COMPLETE', 'FAILED', 'OUT_OF_SCOPE', 'NEVER_SYNCED'] as const),
+          lastAttemptAt: nullable(r.lastAttemptAt, timestamp),
+          lastSuccessAt: nullable(r.lastSuccessAt, timestamp),
+        };
+      },
+      3,
+    );
+    if (
+      (s.exchange !== 'UPBIT' && items.length) ||
+      new Set(items.map((r) => r.sourceType)).size !== items.length
+    )
+      return invalid();
+    return { scope: s, items, generatedAt: timestamp(o.generatedAt) };
+  });
+}
+
 export function parseActivityPage(raw: string) {
   return decode(raw, (value) => {
     const result = page(value, (row) => {

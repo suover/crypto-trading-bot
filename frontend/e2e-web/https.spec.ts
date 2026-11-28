@@ -16,6 +16,15 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
   await page.goto('/portfolio?tab=activities');
   const activities = page.getByRole('table', { name: '내 계좌 활동' });
+  const syncStates = page.getByRole('table', { name: '유형별 마지막 동기화' });
+  await expect(syncStates.getByRole('row')).toHaveCount(4);
+  await expect(syncStates.getByRole('row', { name: /종료 주문/ })).toContainText('동기화 성공');
+  const deposits = syncStates.getByRole('row', { name: /입금/ });
+  await expect(deposits).toContainText('동기화 실패');
+  await expect(deposits.locator('time').nth(1)).toHaveAttribute('datetime', '2025-12-31T23:00:00Z');
+  await page
+    .getByRole('region', { name: '계좌 활동 동기화 상태' })
+    .screenshot({ path: test.info().outputPath('account-activity-sync-status.png') });
   await expect(activities.getByRole('row')).toHaveCount(4);
   await expect(activities).toContainText('봇 주문');
   await expect(activities).toContainText('외부 주문');
@@ -28,6 +37,8 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(activities.getByRole('row')).toHaveCount(2);
   await expect(activities).toContainText('입금 완료');
   await filter.selectOption('WITHDRAWAL');
+  await expect(syncStates.getByRole('row')).toHaveCount(2);
+  await expect(syncStates.getByRole('row', { name: /출금/ })).toContainText('동기화 기록 없음');
   await expect(page.getByText('저장된 출금 내역이 없습니다')).toBeVisible();
   await page.goto('/ai-analysis?recommendation=4001');
   const outcomes = page.getByRole('table', { name: '추천 이후 시장 변화' });
@@ -141,6 +152,11 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   await page.getByRole('button', { name: '계좌 활동' }).click();
   const activities = page.getByRole('table', { name: '내 계좌 활동' });
   await expect(activities.getByRole('row')).toHaveCount(2);
+  const syncStates = page.getByRole('table', { name: '유형별 마지막 동기화' });
+  await expect(syncStates.getByRole('row', { name: /출금/ })).toContainText(
+    '업비트 조회 권한 부족',
+  );
+  await expect(syncStates.getByRole('row', { name: /입금/ })).toContainText('동기화 기록 없음');
   await expect(activities).toContainText('0.0000000001 XRP');
   await expect(activities).toContainText('처리 중');
   await page.getByRole('button', { name: '주문·체결 이력' }).click();

@@ -7,6 +7,7 @@ import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Paginat
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Order;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Page;
 import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService.Activity;
+import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService.ActivitySyncStatus;
 import java.util.Set;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +19,12 @@ public class PortfolioHistoryController {
 
     public PortfolioHistoryController(PortfolioHistoryService history) {
         this.history = history;
+    }
+
+    @GetMapping("/activities/sync-status")
+    public ActivitySyncStatus activitySyncStatus(@RequestParam MultiValueMap<String, String> params) {
+        if (!params.isEmpty()) throw new IllegalArgumentException("No parameters supported");
+        return history.activitySyncStatus();
     }
 
     @GetMapping("/activities")

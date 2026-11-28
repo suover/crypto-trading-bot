@@ -9,6 +9,7 @@ import io.github.suover.cryptotradingbot.support.PostgresFixtureTest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
@@ -66,7 +67,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
 
     @Test void bothReadsRequireASessionAndRejectScopeOverridesInvalidPaginationAndWrites() throws Exception {
         var session = adminSession(mvc, "fixture-other");
-        for (String path : List.of(ORDERS, ORDERS + "/9701/fills", PNL, ACTIVITIES)) {
+        for (String path : List.of(ORDERS, ORDERS + "/9701/fills", PNL, ACTIVITIES, ACTIVITIES + "/sync-status")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             mvc.perform(get(path).with(user("viewer").roles("VIEWER"))).andExpect(status().isForbidden());
             mvc.perform(get(path).session(session).param("userId", "1")).andExpect(status().isBadRequest());
@@ -81,8 +82,30 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         }
     }
 
-    @Test void accountActivitiesFilterBeforeCountingAndPagingAndExcludePrivateFields() throws Exception {
+    private void assertSyncStates(MockHttpSession owner, MockHttpSession other) throws Exception {
+        var path = ACTIVITIES + "/sync-status";
+        mvc.perform(get(path).session(owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].sourceType").value("UPBIT_CLOSED_ORDER"))
+                .andExpect(jsonPath("$.items[0].status").value("COMPLETE"))
+                .andExpect(jsonPath("$.items[1].sourceType").value("UPBIT_DEPOSIT"))
+                .andExpect(jsonPath("$.items[1].status").value("FAILED"))
+                .andExpect(jsonPath("$.items[1].lastAttemptAt").value("2026-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.items[1].lastSuccessAt").value("2025-12-31T23:00:00Z"))
+                .andExpect(jsonPath("$.items[1].lastSafeErrorCode").doesNotExist());
+        mvc.perform(get(path).session(other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scope.userId").value("20"))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].status").value("NEVER_SYNCED"))
+                .andExpect(jsonPath("$.items[1].sourceType").value("UPBIT_WITHDRAWAL"))
+                .andExpect(jsonPath("$.items[1].status").value("OUT_OF_SCOPE"))
+                .andExpect(jsonPath("$.items[1].lastSuccessAt").value(nullValue()));
+    }
+
+    @Test void accountActivitiesAndSyncStatesAreScopedAndExcludePrivateFields() throws Exception {
         var session = adminSession(mvc);
+        var other = adminSession(mvc, "fixture-other");
+        assertSyncStates(session, other);
         mvc.perform(get(ACTIVITIES).session(session).param("size", "2"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.items[0].id").value("11003"))
@@ -96,7 +119,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath("$.items[0].origin").value("EXTERNAL"));
         mvc.perform(get(ACTIVITIES).session(session).param("type", "WITHDRAWAL"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
-        mvc.perform(get(ACTIVITIES).session(adminSession(mvc, "fixture-other")))
+        mvc.perform(get(ACTIVITIES).session(other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].currency").value("XRP"))
                 .andExpect(jsonPath("$.items[0].completedAt").value(nullValue()));

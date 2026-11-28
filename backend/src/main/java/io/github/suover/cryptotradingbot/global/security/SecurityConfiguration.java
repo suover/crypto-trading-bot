@@ -43,7 +43,7 @@ public class SecurityConfiguration {
                                 "/api/v1/ai-trade-analysis/recommendations/{id}/candidates")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/portfolio/orders",
-                                "/api/v1/portfolio/activities",
+                                "/api/v1/portfolio/activities", "/api/v1/portfolio/activities/sync-status",
                                 "/api/v1/portfolio/orders/{id}/fills", "/api/v1/portfolio/realized-pnl").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/operations/alerts").hasRole("ADMIN")
                         .anyRequest().denyAll())

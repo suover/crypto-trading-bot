@@ -16,6 +16,76 @@ const states: Record<string, string> = {
   PROCESSING: '처리 중',
 };
 
+const syncSources = {
+  ORDER: 'UPBIT_CLOSED_ORDER',
+  DEPOSIT: 'UPBIT_DEPOSIT',
+  WITHDRAWAL: 'UPBIT_WITHDRAWAL',
+} as const;
+const syncLabels = {
+  COMPLETE: '동기화 성공',
+  FAILED: '동기화 실패',
+  OUT_OF_SCOPE: '업비트 조회 권한 부족',
+  NEVER_SYNCED: '동기화 기록 없음',
+} as const;
+
+function ActivitySyncStatus({
+  type,
+  expectedScope,
+}: {
+  type: ActivityType | '';
+  expectedScope?: Scope;
+}) {
+  const sync = useQuery({
+    ...accountReadOptions,
+    queryKey: ['portfolio-api', 'activity-sync-status'],
+    queryFn: ({ signal }) => portfolioApi.activitySyncStatus(signal),
+  });
+  const types = type ? [type] : (Object.keys(labels) as ActivityType[]);
+  return (
+    <section className="panel-body" aria-label="계좌 활동 동기화 상태">
+      <h3>동기화 상태</h3>
+      <QueryContent query={sync} expectedScope={expectedScope}>
+        {(data) =>
+          data.scope.exchange !== 'UPBIT' ? (
+            <p>업비트 계좌에서 조회할 수 있습니다.</p>
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table compact-table">
+                <caption className="sr-only">유형별 마지막 동기화</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">활동 유형</th>
+                    <th scope="col">최근 결과</th>
+                    <th scope="col">마지막 시도 · KST</th>
+                    <th scope="col">마지막 성공 · KST</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {types.map((kind) => {
+                    const row = data.items.find((item) => item.sourceType === syncSources[kind]);
+                    return (
+                      <tr key={kind}>
+                        <th scope="row">{labels[kind]}</th>
+                        <td>{syncLabels[row?.status ?? 'NEVER_SYNCED']}</td>
+                        <td>
+                          <Time value={row?.lastAttemptAt ?? null} />
+                        </td>
+                        <td>
+                          <Time value={row?.lastSuccessAt ?? null} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </QueryContent>
+    </section>
+  );
+}
+
 export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scope }) {
   const [type, setType] = useState<ActivityType | ''>('');
   const [page, setPage] = useState(0);
@@ -46,6 +116,7 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
           ))}
         </select>
       </label>
+      <ActivitySyncStatus type={type} expectedScope={expectedScope ?? query.data?.scope} />
       <QueryContent query={query} expectedScope={expectedScope}>
         {(data) => (
           <>

@@ -55,6 +55,9 @@ public class PortfolioHistoryService {
         }
     }
 
+    public record SyncState(String sourceType, String status, Instant lastAttemptAt, Instant lastSuccessAt) {}
+    public record ActivitySyncStatus(Scope scope, List<SyncState> items, Instant generatedAt) {}
+
     private final CurrentTradingScope tradingScope;
     private final AnalysisReadRepository orders;
     private final OrderFillReadRepository fills;
@@ -68,6 +71,14 @@ public class PortfolioHistoryService {
         this.orders = orders;
         this.fills = fills;
         this.clock = clock;
+    }
+
+    public ActivitySyncStatus activitySyncStatus() {
+        var scope = tradingScope.resolve();
+        var items = activities.syncStates(scope).stream()
+                .map(s -> new SyncState(s.getSourceType(), s.getSyncStatus(), s.getLastAttemptAt(), s.getLastSuccessAt()))
+                .toList();
+        return new ActivitySyncStatus(responseScope(scope), items, clock.instant());
     }
 
     public Page<Activity> activities(String type, Pagination pagination) {

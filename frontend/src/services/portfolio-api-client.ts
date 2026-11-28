@@ -1,4 +1,5 @@
 import {
+  parseActivitySyncStatus,
   parseActivityPage,
   parseOrderPage,
   parseOrderFillPage,
@@ -23,6 +24,13 @@ function checkedPage<T extends Page<unknown>>(data: T, page: number) {
 export type ActivityType = ReturnType<typeof parseActivityPage>['items'][number]['activityType'];
 
 export const portfolioApi = {
+  activitySyncStatus(signal?: AbortSignal) {
+    return readAccountApi(
+      '/api/v1/portfolio/activities/sync-status',
+      parseActivitySyncStatus,
+      signal,
+    );
+  },
   activities(type: ActivityType | '', page: number, signal?: AbortSignal) {
     const params = new URLSearchParams(pageQuery(page));
     if (type) params.set('type', type);
