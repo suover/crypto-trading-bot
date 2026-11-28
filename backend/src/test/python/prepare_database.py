@@ -179,6 +179,7 @@ def main():
         prepare_overview(session, time)
         prepare_trade_analysis(session, time)
         prepare_account_activities(session, time)
+        prepare_analysis_history(session, time)
         prepare_portfolio_pnl(session, time)
         session.add_all(
             OperationalAlert(
@@ -256,6 +257,37 @@ def main():
         ):
             connection.exec_driver_sql((scripts / name).read_text(encoding="utf-8"))
     engine.dispose()
+
+
+def prepare_analysis_history(session, time):
+    shared = "00000000-0000-4000-8000-000000000001"
+    complete = "00000000-0000-4000-8000-000000000002"
+
+    def add(owner, pipeline, kind, status, start, end=None):
+        session.add(
+            AnalysisRun(
+                user_id=owner, pipeline_run_id=pipeline, run_type=kind,
+                trading_mode="AI_APPROVAL", status=status, started_at=start,
+                finished_at=end, error_message="private-history-fixture",
+            )
+        )
+
+    # Enough older pipelines to exercise the limit at the pipeline (not row) level.
+    for day in range(1, 20):
+        at = time - timedelta(days=day)
+        add(1, f"older-{day}", "ACCOUNT_SNAPSHOT", "SUCCESS", at, at)
+    for minute, stage in enumerate(
+        ["ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION"]
+    ):
+        at = time + timedelta(minutes=minute)
+        add(1, complete, stage, "SUCCESS", at, at + timedelta(seconds=10))
+    at = time + timedelta(days=1)
+    add(1, shared, "ACCOUNT_SNAPSHOT", "SUCCESS", at, at + timedelta(seconds=2))
+    add(1, shared, "MARKET_UNIVERSE", "FAILED", at + timedelta(minutes=1), at + timedelta(minutes=2))
+    add(1, shared, "MARKET_UNIVERSE", "STARTED", at + timedelta(minutes=3))
+    add(20, shared, "AI_RECOMMENDATION", "SUCCESS", at, at)
+    add(1, shared, "APPROVAL_TEST", "SUCCESS", at, at)
+    add(1, None, "ACCOUNT_SNAPSHOT", "SUCCESS", at, at)
 
 
 def prepare_account_activities(session, time):

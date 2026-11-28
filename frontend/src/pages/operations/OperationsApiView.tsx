@@ -5,6 +5,7 @@ import { accountReadOptions } from '@/hooks/use-overview-api';
 import { parseOperationalAlerts } from '@/lib/overview-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
+import { AnalysisRunHistory } from './AnalysisRunHistory';
 import './operations.css';
 
 const alertTypes = {
@@ -34,8 +35,9 @@ export default function OperationsApiView() {
     <div className="page-stack">
       <SectionHeading
         title="운영 모니터링"
-        description="내 계정에 기록된 운영 알림을 확인합니다."
+        description="내 계정의 AI 분석 실행 이력과 운영 알림을 확인합니다."
       />
+      <AnalysisRunHistory />
       <Panel title="운영 알림" description="알림 전송 상태와 문제 해소 시각은 별도로 표시합니다.">
         <QueryContent query={alerts}>
           {(data) => (

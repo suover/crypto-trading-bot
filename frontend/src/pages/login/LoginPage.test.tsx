@@ -18,6 +18,7 @@ let loginStatus = 204;
 let logoutStatus = 204;
 let businessReads: string[];
 let operationsStatus: number;
+let historyStatus: number;
 let operationItems: unknown[];
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -30,6 +31,7 @@ beforeEach(() => {
   logoutStatus = 204;
   businessReads = [];
   operationsStatus = 200;
+  historyStatus = 200;
   operationItems = [
     {
       id: '9103',
@@ -69,6 +71,9 @@ beforeEach(() => {
       if (!authenticated) throw new Error('Business request before authentication');
       businessReads.push(path);
       const url = new URL(path, 'http://local');
+      if (url.pathname === '/api/v1/operations/analysis-runs') {
+        return json({ scope: overviewScope, items: [], generatedAt: observedAt }, historyStatus);
+      }
       if (url.pathname === '/api/v1/operations/alerts') {
         return json(
           {
@@ -275,12 +280,22 @@ it.each(['/operations/', '/Operations', '/%6Fperations'])(
     authenticated = true;
     setup(path);
     await screen.findByRole('table', { name: '내 운영 알림' });
+    expect(await screen.findByText('기록된 AI 분석 실행이 없습니다')).toBeVisible();
     expect(screen.getByText('Fixture stored order alert')).toBeVisible();
     expect(screen.getByText('전송 완료')).toBeVisible();
     expect(screen.getByText('미기록')).toBeVisible();
     expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
   },
 );
+
+it('keeps owned alerts visible when the analysis history read fails', async () => {
+  authenticated = true;
+  historyStatus = 503;
+  setup('/operations');
+  expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류');
+  expect(screen.queryByText('기록된 AI 분석 실행이 없습니다')).not.toBeInTheDocument();
+  expect(await screen.findByText('Fixture stored order alert')).toBeVisible();
+});
 
 it.each([200, 500])(
   'distinguishes an empty operations feed from HTTP %s failure',

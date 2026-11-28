@@ -234,6 +234,7 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/portfolio/activities/sync-status` | 로그인 사용자의 업비트 주문·입금·출금별 저장된 마지막 수집 결과와 시도·성공 시각. 기록이 있는 유형만 반환 |
 | `/api/v1/portfolio/realized-pnl` | 내 UPBIT KRW 봇 매도별 FIFO 매칭 수량·상태·인식 손익 및 연결 주문 요약 |
 | `/api/v1/operations/alerts` | 로그인한 거래 사용자의 운영 알림과 전송 상태·해소 시각 |
+| `/api/v1/operations/analysis-runs` | 내 거래 사용자의 최근 AI 분석 20회와 단계별 상태·시작·종료 시각. 실행 ID가 있는 네 종류의 분석 단계만 조회하며 기존 `analysis_runs` 컬럼 조회 권한을 사용 |
 
 운영 알림은 `page`(기본 0), `size`(기본 20, 최대 100)로 조회합니다. 생성 시각과 ID 내림차순으로 정렬하며, 세션에 연결된 거래 사용자 ID로 범위를 결정합니다. 응답의 공통 `scope`는 대시보드 설정을 표시하며 알림 소유 범위는 사용자 ID를 기준으로 합니다. 전송 상태·전송 시각·해소 시각은 저장값을 각각 반환합니다.
 

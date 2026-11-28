@@ -68,6 +68,24 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
     await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
     await expect(page.getByText('DEMO', { exact: true })).toHaveCount(0);
   }
+  const runs = page.locator('details.analysis-run');
+  await expect(runs).toHaveCount(20);
+  const recent = runs.first();
+  await recent.locator('summary').click();
+  const stages = recent.getByRole('table', { name: '분석 단계별 실행 기록' });
+  await expect(recent.locator('summary')).toContainText('단계 기록 2/4');
+  await expect(stages.getByRole('row', { name: /시장 후보 선정 실패/ })).toContainText(
+    '2026.01.02 09:02 KST',
+  );
+  await expect(stages.getByRole('row', { name: /시장 후보 선정 시작 기록/ })).toContainText(
+    '종료 미확인',
+  );
+  await expect(stages.getByRole('row', { name: /AI 추천 생성/ })).toContainText('기록 없음');
+  await recent.screenshot({ path: test.info().outputPath('analysis-run-history.png') });
+  await recent.locator('summary').press('Enter');
+  await expect(stages).toBeHidden();
+  await runs.nth(1).locator('summary').click();
+  await expect(runs.nth(1).getByRole('row', { name: /성공/ })).toHaveCount(4);
   const alerts = page.getByRole('table', { name: '내 운영 알림' });
   await expect(alerts).toContainText('Fixture analysis failure');
   await expect(alerts).toContainText('전송 실패');
@@ -80,6 +98,7 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
   await expect(alerts).toHaveCount(0);
+  await expect(runs).toHaveCount(0);
   expect((await context.request.get('/api/v1/auth/me')).status()).toBe(401);
   expect(errors).toEqual([]);
 });
@@ -92,6 +111,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/portfolio/orders')).status()).toBe(401);
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(401);
   expect((await request.get('/api/v1/operations/alerts')).status()).toBe(401);
+  expect((await request.get('/api/v1/operations/analysis-runs')).status()).toBe(401);
   expect((await request.post('/api/v1/auth/login')).status()).toBe(403);
   let csrf = await (await request.get('/api/v1/auth/csrf')).json();
   const before = (await request.storageState()).cookies.find((c) => c.name === 'JSESSIONID');
@@ -149,6 +169,15 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   await page.getByLabel('관리자 아이디').fill('fixture-other');
   await page.getByLabel('비밀번호').fill('admin-fixture-only');
   await page.getByLabel('비밀번호').press('Enter');
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await page.goto('/operations');
+  const shared = page
+    .locator('details.analysis-run')
+    .filter({ hasText: '00000000-0000-4000-8000-000000000001' });
+  await shared.locator('summary').click();
+  await expect(shared.getByRole('row', { name: /계좌 잔고 수집/ })).toContainText('기록 없음');
+  await expect(shared.getByRole('row', { name: /AI 추천 생성/ })).toContainText('성공');
+  await page.goto('/portfolio');
   await page.getByRole('button', { name: '계좌 활동' }).click();
   const activities = page.getByRole('table', { name: '내 계좌 활동' });
   await expect(activities.getByRole('row')).toHaveCount(2);

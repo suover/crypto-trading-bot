@@ -75,6 +75,7 @@ test('the local gateway rejects business writes and unlisted authentication rout
   for (const path of [
     '/api/v1/research/candidates',
     '/api/v1/operations/alerts',
+    '/api/v1/operations/analysis-runs',
     '/api/v1/orders',
     '/api/v1/auth/register',
   ]) {

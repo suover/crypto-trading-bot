@@ -1,3 +1,21 @@
+.analysis-run {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.analysis-run summary {
+  cursor: pointer;
+  padding: 0.25rem;
+}
+.analysis-run summary time {
+  font-weight: 600;
+}
+.analysis-run-count {
+  margin-inline-start: 0.75rem;
+}
+.analysis-run-id {
+  overflow-wrap: anywhere;
+}
+
 .operations-alert-message {
   min-width: 16rem;
   max-width: 28rem;

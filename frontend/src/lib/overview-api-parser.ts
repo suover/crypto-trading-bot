@@ -228,6 +228,41 @@ function page<T extends { id: string }>(
 }
 export const parsePerformance = (raw: string): Page<Performance> =>
   decode(raw, (v) => page(v, performance, 200));
+export const analysisStages = [
+  'ACCOUNT_SNAPSHOT',
+  'MARKET_UNIVERSE',
+  'PORTFOLIO_VALUATION',
+  'AI_RECOMMENDATION',
+] as const;
+
+export function parseAnalysisRunHistory(raw: string) {
+  return decode(raw, (v) => {
+    const o = object(v);
+    if (!Array.isArray(o.items) || o.items.length > 20) return invalid();
+    const items = o.items.map((entry) => {
+      const run = object(entry);
+      const records = list(run.records, (entry) => {
+        const row = object(entry);
+        return {
+          id: id(row.id),
+          stage: choice(row.stage, analysisStages),
+          status: text(row.status),
+          startedAt: timestamp(row.startedAt),
+          finishedAt: nullable(row.finishedAt, timestamp),
+        };
+      });
+      if (!records.length) return invalid();
+      return {
+        pipelineRunId: text(run.pipelineRunId),
+        firstStartedAt: timestamp(run.firstStartedAt),
+        records,
+      };
+    });
+    if (new Set(items.map((run) => run.pipelineRunId)).size !== items.length) return invalid();
+    return { scope: scope(o.scope), items, generatedAt: timestamp(o.generatedAt) };
+  });
+}
+
 export const parseOperationalAlerts = (raw: string): Page<OperationalAlert> =>
   decode(raw, (v) =>
     page<OperationalAlert>(
