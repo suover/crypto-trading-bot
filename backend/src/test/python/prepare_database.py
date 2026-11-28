@@ -19,6 +19,7 @@ from prepare_trade_analysis import prepare_portfolio_pnl, prepare_trade_analysis
 from crypto_trading_bot.config import settings
 from crypto_trading_bot.db.models import (
     AnalysisRun,
+    AccountActivity,
     AccountSnapshot,
     OperationalAlert,
     PortfolioSnapshot,
@@ -176,6 +177,7 @@ def main():
             )
         prepare_overview(session, time)
         prepare_trade_analysis(session, time)
+        prepare_account_activities(session, time)
         prepare_portfolio_pnl(session, time)
         session.add_all(
             OperationalAlert(
@@ -245,6 +247,7 @@ def main():
         )
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         for name in (
+            "account_activity_permissions.sql",
             "portfolio_fill_permissions.sql",
             "recommendation_outcome_permissions.sql",
             "portfolio_pnl_permissions.sql",
@@ -252,6 +255,46 @@ def main():
         ):
             connection.exec_driver_sql((scripts / name).read_text(encoding="utf-8"))
     engine.dispose()
+
+
+def prepare_account_activities(session, time):
+    rows = [
+        (1, "ORDER", "EXTERNAL", "UPBIT", "KRW-BTC", None, "cancel"),
+        (1, "ORDER", "BOT", "UPBIT", "KRW-ETH", None, "done"),
+        (1, "DEPOSIT", "ACCOUNT_EXTERNAL", "UPBIT", None, "ETH", "ACCEPTED"),
+        (20, "WITHDRAWAL", "ACCOUNT_EXTERNAL", "UPBIT", None, "XRP", "PROCESSING"),
+        (1, "ORDER", "EXTERNAL", "UPBIT", "BTC-XRP", None, "done"),
+        (1, "DEPOSIT", "ACCOUNT_EXTERNAL", "OTHER", None, "USD", "ACCEPTED"),
+    ]
+    for i, (owner, kind, origin, exchange, market, currency, state) in enumerate(rows):
+        session.add(
+            AccountActivity(
+                id=11001 + i,
+                user_id=owner,
+                activity_type=kind,
+                origin=origin,
+                exchange=exchange,
+                market=market,
+                currency=currency,
+                state=state,
+                occurred_at=time,
+                completed_at=time + timedelta(minutes=5)
+                if state == "ACCEPTED"
+                else None,
+                source_type="UPBIT_CLOSED_ORDER"
+                if kind == "ORDER"
+                else "UPBIT_" + kind,
+                exchange_activity_id=f"fixture-private-{i}",
+                identifier="fixture-private",
+                source_metadata={"private": "fixture-only"},
+                side="SELL" if kind == "ORDER" else None,
+                executed_quantity=Decimal("0.125") if kind == "ORDER" else None,
+                executed_funds_krw=Decimal("2500")
+                if market and market.startswith("KRW-")
+                else None,
+                amount=Decimal("0.0000000001") if currency else None,
+            )
+        )
 
 
 def prepare_overview(session, time):

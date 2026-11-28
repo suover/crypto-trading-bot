@@ -157,6 +157,8 @@ def main():
             "--mount",
             f"type=bind,source={ROOT / 'backend/src/test/python'},target=/workspace/backend/src/test/python,readonly",
             "--mount",
+            f"type=bind,source={ROOT / 'backend/scripts/account_activity_permissions.sql'},target=/workspace/backend/scripts/account_activity_permissions.sql,readonly",
+            "--mount",
             f"type=bind,source={ROOT / 'backend/scripts/portfolio_fill_permissions.sql'},target=/workspace/backend/scripts/portfolio_fill_permissions.sql,readonly",
             "--mount",
             f"type=bind,source={ROOT / 'backend/scripts/recommendation_outcome_permissions.sql'},target=/workspace/backend/scripts/recommendation_outcome_permissions.sql,readonly",

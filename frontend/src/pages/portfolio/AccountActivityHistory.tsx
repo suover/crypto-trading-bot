@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { EmptyState, Panel } from '@/components/common';
+import { accountReadOptions } from '@/hooks/use-overview-api';
+import { decimalText, moneyText } from '@/lib/overview-format';
+import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
+import { portfolioApi, type ActivityType } from '@/services/portfolio-api-client';
+import type { Scope } from '@/types/overview-api';
+
+const labels = { ORDER: '종료 주문', DEPOSIT: '입금', WITHDRAWAL: '출금' } as const;
+const states: Record<string, string> = {
+  done: '체결 완료',
+  cancel: '취소',
+  ACCEPTED: '입금 완료',
+  DONE: '완료',
+  PROCESSING: '처리 중',
+};
+
+export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scope }) {
+  const [type, setType] = useState<ActivityType | ''>('');
+  const [page, setPage] = useState(0);
+  const query = useQuery({
+    ...accountReadOptions,
+    queryKey: ['portfolio-api', 'activities', type, page],
+    queryFn: ({ signal }) => portfolioApi.activities(type, page, signal),
+  });
+  return (
+    <Panel
+      title="계좌 활동"
+      description="업비트에 기록된 종료 주문과 입출금을 발생 시각순으로 표시합니다."
+    >
+      <label>
+        활동 유형{' '}
+        <select
+          value={type}
+          onChange={(e) => {
+            setPage(0);
+            setType(e.target.value as ActivityType | '');
+          }}
+        >
+          <option value="">전체</option>
+          {Object.entries(labels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <QueryContent query={query} expectedScope={expectedScope}>
+        {(data) => (
+          <>
+            {data.items.length ? (
+              <div className="table-scroll" role="region" aria-label="계좌 활동 목록" tabIndex={0}>
+                <table className="data-table">
+                  <caption className="sr-only">내 계좌 활동</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">발생 시각 · KST</th>
+                      <th scope="col">유형</th>
+                      <th scope="col">마켓 / 자산</th>
+                      <th scope="col" className="numeric">
+                        체결 / 입출금 수량
+                      </th>
+                      <th scope="col">거래소 상태</th>
+                      <th scope="col">입출금 완료 시각 · KST</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          <Time value={row.occurredAt} />
+                        </td>
+                        <td>
+                          {labels[row.activityType]}
+                          {row.activityType === 'ORDER' && (
+                            <span className="table-subtext">
+                              {row.origin === 'BOT' ? '봇 주문' : '외부 주문'}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {row.activityType === 'ORDER' ? (
+                            <>
+                              {row.market}
+                              <span className="table-subtext">
+                                {row.side === 'BUY' ? '매수' : '매도'}
+                              </span>
+                            </>
+                          ) : (
+                            row.currency
+                          )}
+                        </td>
+                        <td className="numeric">
+                          {row.activityType === 'ORDER' ? (
+                            <>
+                              {decimalText(row.executedQuantity)}
+                              {row.executedQuantity !== null && ' ' + row.market.split('-')[1]}
+                              {row.executedFundsKrw !== null && (
+                                <span className="table-subtext">
+                                  {moneyText(row.executedFundsKrw)}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            decimalText(row.transferAmount) + ' ' + row.currency
+                          )}
+                        </td>
+                        <td>{states[row.state] ?? row.state}</td>
+                        <td>
+                          {row.activityType === 'ORDER' ? '—' : <Time value={row.completedAt} />}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState title={`저장된 ${type ? labels[type] : '계좌 활동'} 내역이 없습니다`} />
+            )}
+            <Pages data={data} label="계좌 활동" change={setPage} />
+          </>
+        )}
+      </QueryContent>
+    </Panel>
+  );
+}

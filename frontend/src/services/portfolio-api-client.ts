@@ -1,4 +1,5 @@
 import {
+  parseActivityPage,
   parseOrderPage,
   parseOrderFillPage,
   parseRealizedPnlPage,
@@ -19,7 +20,23 @@ function checkedPage<T extends Page<unknown>>(data: T, page: number) {
   return data;
 }
 
+export type ActivityType = ReturnType<typeof parseActivityPage>['items'][number]['activityType'];
+
 export const portfolioApi = {
+  activities(type: ActivityType | '', page: number, signal?: AbortSignal) {
+    const params = new URLSearchParams(pageQuery(page));
+    if (type) params.set('type', type);
+    return readAccountApi(
+      `/api/v1/portfolio/activities?${params}`,
+      (raw) => {
+        const data = checkedPage(parseActivityPage(raw), page);
+        if (type && data.items.some((row) => row.activityType !== type))
+          throw new OverviewApiError('consistency');
+        return data;
+      },
+      signal,
+    );
+  },
   realizedPnl(page: number, signal?: AbortSignal) {
     return readAccountApi(
       `/api/v1/portfolio/realized-pnl?${pageQuery(page)}`,

@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
     private static final String ORDERS = "/api/v1/portfolio/orders";
     private static final String PNL = "/api/v1/portfolio/realized-pnl";
+    private static final String ACTIVITIES = "/api/v1/portfolio/activities";
     @Autowired MockMvc mvc;
 
     @Test void historyUsesStablePagesOfOwnedOrdersAndSeparatesRequestedAndExecutedValues() throws Exception {
@@ -65,7 +66,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
 
     @Test void bothReadsRequireASessionAndRejectScopeOverridesInvalidPaginationAndWrites() throws Exception {
         var session = adminSession(mvc, "fixture-other");
-        for (String path : List.of(ORDERS, ORDERS + "/9701/fills", PNL)) {
+        for (String path : List.of(ORDERS, ORDERS + "/9701/fills", PNL, ACTIVITIES)) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             mvc.perform(get(path).with(user("viewer").roles("VIEWER"))).andExpect(status().isForbidden());
             mvc.perform(get(path).session(session).param("userId", "1")).andExpect(status().isBadRequest());
@@ -78,6 +79,29 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         for (String invalid : List.of("0", "-2", "orders", "9223372036854775808")) {
             mvc.perform(get(ORDERS + "/" + invalid + "/fills").session(session)).andExpect(status().isBadRequest());
         }
+    }
+
+    @Test void accountActivitiesFilterBeforeCountingAndPagingAndExcludePrivateFields() throws Exception {
+        var session = adminSession(mvc);
+        mvc.perform(get(ACTIVITIES).session(session).param("size", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.items[0].id").value("11003"))
+                .andExpect(jsonPath("$.items[0].transferAmount").value("0.0000000001"))
+                .andExpect(jsonPath("$.items[0].exchangeActivityId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].sourceMetadata").doesNotExist())
+                .andExpect(jsonPath("$.items[0].identifier").doesNotExist());
+        mvc.perform(get(ACTIVITIES).session(session).param("type", "ORDER").param("size", "1").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].id").value("11001"))
+                .andExpect(jsonPath("$.items[0].origin").value("EXTERNAL"));
+        mvc.perform(get(ACTIVITIES).session(session).param("type", "WITHDRAWAL"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(ACTIVITIES).session(adminSession(mvc, "fixture-other")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].currency").value("XRP"))
+                .andExpect(jsonPath("$.items[0].completedAt").value(nullValue()));
+        mvc.perform(get(ACTIVITIES).session(session).param("type", "anything")).andExpect(status().isBadRequest());
+        mvc.perform(get(ACTIVITIES).session(session).param("type", "ORDER", "DEPOSIT")).andExpect(status().isBadRequest());
     }
 
     @Test void realizedPnlUsesStoredFifoResultsAndScopedSourceOrders() throws Exception {

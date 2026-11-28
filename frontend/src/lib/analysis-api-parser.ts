@@ -301,6 +301,46 @@ export const parseOrderPage = (raw: string): Page<Order> =>
     if (result.items.some((item) => !marketMatches(item.market, result.scope))) return invalid();
     return result;
   });
+export function parseActivityPage(raw: string) {
+  return decode(raw, (value) => {
+    const result = page(value, (row) => {
+      const o = object(row);
+      const common = {
+        id: id(o.id),
+        state: text(o.state),
+        occurredAt: timestamp(o.occurredAt),
+        completedAt: nullable(o.completedAt, timestamp),
+      };
+      const activityType = choice(o.activityType, ['ORDER', 'DEPOSIT', 'WITHDRAWAL'] as const);
+      if (activityType === 'ORDER')
+        return {
+          ...common,
+          activityType,
+          market: text(o.market),
+          side: choice(o.side, ['BUY', 'SELL'] as const),
+          origin: choice(o.origin, ['BOT', 'EXTERNAL'] as const),
+          executedQuantity: nullable(o.executedQuantity, decimal),
+          executedFundsKrw: nullable(o.executedFundsKrw, decimal),
+        };
+      return {
+        ...common,
+        activityType,
+        currency: text(o.currency),
+        transferAmount: decimal(o.transferAmount),
+      };
+    });
+    if (
+      result.items.some(
+        (r) =>
+          result.scope.exchange !== 'UPBIT' ||
+          (r.activityType === 'ORDER' && !marketMatches(r.market, result.scope)),
+      )
+    )
+      return invalid();
+    return result;
+  });
+}
+
 export function parseRealizedPnlPage(raw: string) {
   return decode(raw, (value) => {
     const result = page(value, (row) => {

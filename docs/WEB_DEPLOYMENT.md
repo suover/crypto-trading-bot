@@ -5,6 +5,7 @@ React와 Spring Boot를 같은 HTTPS 주소로 제공하는 별도 배포 구성
 ## 실행 구조
 
 AI 추천 상세의 시장 변화 표를 배포하기 전에 대상 DB의 `backend_reader`에 [추천 평가 조회 권한](../backend/scripts/recommendation_outcome_permissions.sql)을 적용합니다.
+계좌 활동 탭을 배포하기 전에 대상 DB의 `backend_reader`에 [계좌 활동 조회 권한](../backend/scripts/account_activity_permissions.sql)을 적용합니다.
 봇 실현손익 탭을 배포하기 전에 대상 DB의 `backend_reader`에 [매도별 FIFO 조회 권한](../backend/scripts/portfolio_pnl_permissions.sql)을 적용합니다.
 
 ```text

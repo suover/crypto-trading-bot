@@ -6,6 +6,7 @@ import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryServi
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Pagination;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Order;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Page;
+import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService.Activity;
 import java.util.Set;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,15 @@ public class PortfolioHistoryController {
 
     public PortfolioHistoryController(PortfolioHistoryService history) {
         this.history = history;
+    }
+
+    @GetMapping("/activities")
+    public Page<Activity> activities(@RequestParam MultiValueMap<String, String> params) {
+        var pagination = pagination(params, Set.of("type", "page", "size"));
+        String type = params.getFirst("type");
+        if (type != null && !Set.of("ORDER", "DEPOSIT", "WITHDRAWAL").contains(type))
+            throw new IllegalArgumentException("Unsupported activity type");
+        return history.activities(type, pagination);
     }
 
     @GetMapping("/orders")
@@ -36,7 +46,11 @@ public class PortfolioHistoryController {
     }
 
     private static Pagination pagination(MultiValueMap<String, String> params) {
-        if (!Set.of("page", "size").containsAll(params.keySet())
+        return pagination(params, Set.of("page", "size"));
+    }
+
+    private static Pagination pagination(MultiValueMap<String, String> params, Set<String> allowed) {
+        if (!allowed.containsAll(params.keySet())
                 || params.values().stream().anyMatch(values -> values.size() != 1)) {
             throw new IllegalArgumentException("Unsupported or repeated parameter");
         }

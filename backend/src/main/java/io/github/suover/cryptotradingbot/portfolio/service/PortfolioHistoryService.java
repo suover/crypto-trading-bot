@@ -6,6 +6,8 @@ import io.github.suover.cryptotradingbot.portfolio.repository.OrderFillReadRepos
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Pagination;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.*;
 import io.github.suover.cryptotradingbot.tradeanalysis.repository.AnalysisReadRepository;
+import io.github.suover.cryptotradingbot.portfolio.entity.AccountActivityRecord;
+import io.github.suover.cryptotradingbot.portfolio.repository.AccountActivityReadRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -37,22 +39,43 @@ public class PortfolioHistoryService {
                     decimal(row.getRecognizedCostBasisKrw()), decimal(row.getRecognizedRealizedPnlKrw()));
         }
 
-        private static String decimal(BigDecimal value) {
-            return value == null ? null : value.toPlainString();
+    }
+
+    private static String decimal(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
+    }
+
+    public record Activity(String id, String activityType, String origin, String market, String currency,
+                           String side, String state, String transferAmount, String executedQuantity,
+                           String executedFundsKrw, Instant occurredAt, Instant completedAt) {
+        static Activity from(AccountActivityRecord r) {
+            return new Activity(r.getId().toString(), r.getActivityType(), r.getOrigin(), r.getMarket(),
+                    r.getCurrency(), r.getSide(), r.getState(), "ORDER".equals(r.getActivityType()) ? null : decimal(r.getAmount()),
+                    decimal(r.getExecutedQuantity()), decimal(r.getExecutedFundsKrw()), r.getOccurredAt(), r.getCompletedAt());
         }
     }
 
     private final CurrentTradingScope tradingScope;
     private final AnalysisReadRepository orders;
     private final OrderFillReadRepository fills;
+    private final AccountActivityReadRepository activities;
     private final Clock clock;
 
     public PortfolioHistoryService(CurrentTradingScope tradingScope, AnalysisReadRepository orders,
-                                  OrderFillReadRepository fills, Clock clock) {
+                                  OrderFillReadRepository fills, AccountActivityReadRepository activities, Clock clock) {
+        this.activities = activities;
         this.tradingScope = tradingScope;
         this.orders = orders;
         this.fills = fills;
         this.clock = clock;
+    }
+
+    public Page<Activity> activities(String type, Pagination pagination) {
+        var scope = tradingScope.resolve();
+        var rows = activities.activities(scope, type, pagination).stream().map(Activity::from).toList();
+        long total = activities.count(scope, type);
+        return new Page<>(responseScope(scope), rows, pagination.page(), pagination.size(), total,
+                Math.ceilDiv(total, pagination.size()), clock.instant());
     }
 
     public Page<Order> orders(Pagination pagination) {

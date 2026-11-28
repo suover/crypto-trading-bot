@@ -27,6 +27,7 @@ export async function readAccountApi<T>(
   path:
     | `/api/v1/overview${string}`
     | `/api/v1/portfolio/orders${string}`
+    | `/api/v1/portfolio/activities?${string}`
     | `/api/v1/portfolio/realized-pnl?${string}`
     | `/api/v1/operations/alerts?${string}`,
   read: (raw: string) => T,

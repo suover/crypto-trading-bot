@@ -10,6 +10,7 @@ import { StoredPositions } from '@/pages/overview/StoredPositions';
 import { overviewApi } from '@/services/overview-api-client';
 import { portfolioApi } from '@/services/portfolio-api-client';
 import type { Scope } from '@/types/overview-api';
+import { AccountActivityHistory } from './AccountActivityHistory';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
 import { RealizedPnlHistory } from './RealizedPnlHistory';
 import '@/pages/overview/overview.css';
@@ -103,8 +104,11 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
 export default function PortfolioApiView() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
-  const tab = requested === 'pnl' || requested === 'orders' ? requested : 'holdings';
-  function setTab(next: 'holdings' | 'orders' | 'pnl') {
+  const tab =
+    requested === 'pnl' || requested === 'orders' || requested === 'activities'
+      ? requested
+      : 'holdings';
+  function setTab(next: typeof tab) {
     setParams(next === 'holdings' ? {} : { tab: next }, { preventScrollReset: true });
   }
   const positions = useQuery({
@@ -141,6 +145,14 @@ export default function PortfolioApiView() {
         >
           봇 실현손익
         </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'activities' ? 'active' : ''}`}
+          aria-pressed={tab === 'activities'}
+          onClick={() => setTab('activities')}
+        >
+          계좌 활동
+        </button>
       </div>
       {tab === 'holdings' ? (
         <Panel title="보유 자산" description="최근 계좌 평가 시점에 기록된 보유 수량과 가격입니다.">
@@ -169,6 +181,8 @@ export default function PortfolioApiView() {
         </Panel>
       ) : tab === 'orders' ? (
         <OrderHistory expectedScope={positions.data?.scope} />
+      ) : tab === 'activities' ? (
+        <AccountActivityHistory expectedScope={positions.data?.scope} />
       ) : (
         <RealizedPnlHistory expectedScope={positions.data?.scope} />
       )}
