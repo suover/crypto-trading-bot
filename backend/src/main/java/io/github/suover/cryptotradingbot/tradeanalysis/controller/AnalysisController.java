@@ -26,6 +26,11 @@ public class AnalysisController {
         allowed(params, Set.of());
         return service.detail(id(id));
     }
+    @GetMapping("/{id}/outcomes")
+    public Outcomes outcomes(@PathVariable String id, @RequestParam MultiValueMap<String, String> params) {
+        allowed(params, Set.of());
+        return service.outcomes(id(id));
+    }
     @GetMapping("/{id}/candidates")
     public Candidates candidates(@PathVariable String id, @RequestParam MultiValueMap<String, String> params) {
         allowed(params, Set.of("page", "size"));

@@ -226,6 +226,7 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/overview/recommendations` | scoped BUY/SELL/HOLD 추천 이력 |
 | `/api/v1/ai-trade-analysis/recommendations` | AI 추천 이력 검색과 페이지 조회 |
 | `/api/v1/ai-trade-analysis/recommendations/{id}` | 추천 상세, 분석, 승인·주문 시도·체결 요약 |
+| `/api/v1/ai-trade-analysis/recommendations/{id}/outcomes` | 내 추천의 1·4·24시간 후 시장 변화. [추천 평가 조회 권한](scripts/recommendation_outcome_permissions.sql) 필요 |
 | `/api/v1/ai-trade-analysis/recommendations/{id}/candidates` | 추천에 연결된 당시 후보 목록 |
 | `/api/v1/portfolio/orders` | 로그인 사용자의 봇 주문 이력, 요청 값과 누적 체결 값 |
 | `/api/v1/portfolio/orders/{id}/fills` | 해당 주문에 저장된 개별 체결 수량·가격·금액과 원장 기록 시각 |

@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
     if (url.pathname.startsWith('/api/')) {
       expect(route.request().method()).toBe('GET');
       expect(url.pathname).toMatch(
-        /^\/api\/v1\/(ai-trade-analysis\/recommendations(?:\/[1-9]\d*(?:\/candidates)?)?|overview\/(summary|positions|performance|recommendations))$/,
+        /^\/api\/v1\/(ai-trade-analysis\/recommendations(?:\/[1-9]\d*(?:\/(?:candidates|outcomes))?)?|overview\/(summary|positions|performance|recommendations))$/,
       );
       await route.fulfill({
         contentType: 'application/json',
@@ -100,6 +100,14 @@ test('candidate scope mismatch is blocked without hiding independent execution s
     '조회 데이터 연결이 일치하지 않습니다',
   );
   await expect(page.getByRole('table', { name: 'API 당시 후보' })).toHaveCount(0);
+  await expect(page.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
+});
+test('outcome failure leaves the recommendation and execution visible', async ({ page }) => {
+  await page.route('**/outcomes', (route) => route.fulfill({ status: 503 }));
+  await page.goto(`/ai-analysis?recommendation=${analysisBigId}`);
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+    'API 데이터를 조회하지 못했습니다',
+  );
   await expect(page.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
 });
 test('Overview actual link enters API mode with expected scope', async ({ page }) => {

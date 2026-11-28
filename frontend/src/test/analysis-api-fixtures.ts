@@ -155,6 +155,12 @@ export const analysisRows = [
 export function analysisFixtureResponse(url: URL): string {
   const p = Number(url.searchParams.get('page') ?? 0),
     size = Number(url.searchParams.get('size') ?? 20);
+  if (url.pathname.endsWith('/outcomes'))
+    return JSON.stringify({
+      scope: analysisScope,
+      recommendationId: url.pathname.split('/').at(-2),
+      items: [],
+    });
   if (url.pathname.endsWith('/candidates'))
     return JSON.stringify({
       ...analysisPage([analysisCandidate, analysisHeld], p, size),

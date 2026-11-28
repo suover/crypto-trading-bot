@@ -172,6 +172,18 @@ class AnalysisPostgresTest extends PostgresFixtureTest {
             assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(6);
         } finally { stats.setStatisticsEnabled(false); }
     }
+    @Test void outcomesRequireOwnedRecommendationAndMatchingEvaluationOwner() throws Exception {
+        var session = adminSession(mvc);
+        mvc.perform(get(ROOT + "/4001/outcomes").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendationId").value("4001"))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].marketReturnPercentage").value("2.000000000000"))
+                .andExpect(jsonPath("$.items[1].evaluationStatus").value("PARTIAL"))
+                .andExpect(jsonPath("$.items[1].endPrice").isEmpty());
+        mvc.perform(get(ROOT + "/4002/outcomes").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(ROOT + "/4004/outcomes").session(session)).andExpect(status().isNotFound());
+    }
     @Test void realSessionAndStringSafeContractForExistingUserRemainCompatible() throws Exception {
         mvc.perform(get(ROOT + "/4001")).andExpect(status().isUnauthorized());
         mvc.perform(get(ROOT + "/4001").with(httpBasic("fixture-admin", "wrong"))).andExpect(status().isUnauthorized());

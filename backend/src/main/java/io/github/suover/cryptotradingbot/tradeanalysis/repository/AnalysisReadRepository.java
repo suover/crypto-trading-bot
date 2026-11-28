@@ -55,6 +55,13 @@ public class AnalysisReadRepository {
         return Optional.ofNullable(query.select(R).from(R).join(A).on(R.analysisRunId.eq(A.id))
                 .where(owned(scope), R.id.eq(id)).fetchOne());
     }
+    public List<OutcomeRecord> outcomes(Scope scope, RecommendationRecord recommendation) {
+        var o = QOutcomeRecord.outcomeRecord;
+        return query.selectFrom(o).where(o.recommendationId.eq(recommendation.getId()),
+                        o.userId.eq(scope.tradingUserId()), o.exchange.eq(scope.exchange()),
+                        o.market.eq(recommendation.getMarket()), o.horizonMinutes.in(60, 240, 1440))
+                .orderBy(o.horizonMinutes.asc()).fetch();
+    }
     public AnalysisRecord analysis(Scope scope, long id) {
         return query.selectFrom(A).where(A.id.eq(id), A.userId.eq(scope.tradingUserId())).fetchOne();
     }

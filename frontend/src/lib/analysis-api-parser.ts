@@ -93,6 +93,35 @@ function marketMatches(market: string, s: Scope) {
     market.length > s.quoteAsset.length + 1
   );
 }
+export function parseAnalysisOutcomes(raw: string) {
+  return decode(raw, (v) => {
+    const o = object(v);
+    const items = array(
+      o.items,
+      (entry) => {
+        const row = object(entry);
+        const horizonMinutes = integer(row.horizonMinutes);
+        if (![60, 240, 1440].includes(horizonMinutes)) return invalid();
+        const evaluationStatus = choice(row.evaluationStatus, ['COMPLETE', 'PARTIAL'] as const);
+        const readPrice =
+          evaluationStatus === 'COMPLETE' ? decimal : (v: unknown) => nullable(v, decimal);
+        return {
+          horizonMinutes,
+          evaluationStatus,
+          referencePrice: readPrice(row.referencePrice),
+          endPrice: readPrice(row.endPrice),
+          marketReturnPercentage: readPrice(row.marketReturnPercentage),
+          directionalResult: nullable(row.directionalResult, (v) =>
+            choice(v, ['WIN', 'LOSS', 'FLAT', 'NOT_APPLICABLE'] as const),
+          ),
+        };
+      },
+      3,
+    );
+    if (new Set(items.map((row) => row.horizonMinutes)).size !== items.length) return invalid();
+    return { scope: scope(o.scope), recommendationId: id(o.recommendationId), items };
+  });
+}
 function recommendation(v: unknown): Recommendation {
   const o = object(v);
   return {

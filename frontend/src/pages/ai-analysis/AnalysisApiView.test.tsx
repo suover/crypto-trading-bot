@@ -74,6 +74,46 @@ function setup(path = '/ai-analysis') {
 }
 
 describe('AI Analysis local read view', () => {
+  it.each([
+    ['SELL', 'WIN', '추천 방향 일치'],
+    ['HOLD', 'NOT_APPLICABLE', '해당 없음'],
+  ])('shows stored 24-hour market movement for %s', async (action, direction, label) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://local');
+        if (url.pathname.endsWith('/outcomes'))
+          return json({
+            scope: analysisDetail.scope,
+            recommendationId: analysisBigId,
+            items: [
+              {
+                horizonMinutes: 1440,
+                evaluationStatus: 'COMPLETE',
+                referencePrice: '100',
+                endPrice: '98',
+                marketReturnPercentage: '-2.000000000000',
+                directionalResult: direction,
+              },
+            ],
+          });
+        if (url.pathname.endsWith('/' + analysisBigId))
+          return json({
+            ...analysisDetail,
+            recommendation: { ...analysisDetail.recommendation, action },
+          });
+        return new Response(analysisFixtureResponse(url), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+    setup('/ai-analysis?recommendation=' + analysisBigId);
+    const table = await screen.findByRole('table', { name: '추천 이후 시장 변화' });
+    const row = within(table).getByRole('row', { name: /24시간/ });
+    expect(within(row).getByText('-2%')).toBeInTheDocument();
+    expect(within(row).getByText(label)).toBeInTheDocument();
+    expect(within(table).getAllByText('평가 기록 없음')).toHaveLength(2);
+  });
   it('reads AI analysis in the production build without a development flag', async () => {
     vi.stubEnv('DEV', false);
     vi.stubEnv('PROD', true);

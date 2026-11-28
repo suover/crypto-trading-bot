@@ -48,7 +48,7 @@ class AnalysisControllerTest {
         mvc.perform(get(ROOT + "/5/candidates").with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
         verify(service).candidates(5, new AnalysisQuery.Pagination(0, 20));
     }
-    @ParameterizedTest @ValueSource(strings = {"", "/1", "/1/candidates"})
+    @ParameterizedTest @ValueSource(strings = {"", "/1", "/1/candidates", "/1/outcomes"})
     void everyRouteRequiresAdminAndRejectsWrites(String suffix) throws Exception {
         mvc.perform(get(ROOT + suffix)).andExpect(status().isUnauthorized());
         mvc.perform(get(ROOT + suffix).with(httpBasic("fixture-admin", "wrong"))).andExpect(status().isUnauthorized());

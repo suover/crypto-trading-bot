@@ -14,6 +14,29 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: 'Strict' });
   await page.reload();
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await page.goto('/ai-analysis?recommendation=4001');
+  const outcomes = page.getByRole('table', { name: '추천 이후 시장 변화' });
+  await expect(outcomes.getByRole('row', { name: /^1시간 / })).toContainText('추천 방향 일치');
+  await expect(outcomes.getByRole('row', { name: /^1시간 / })).toContainText('2%');
+  await expect(outcomes.getByRole('row', { name: /^4시간 / })).toContainText('데이터 부족');
+  await expect(outcomes.getByRole('row', { name: /^24시간 / })).toContainText('평가 기록 없음');
+  await outcomes.screenshot({ path: test.info().outputPath('recommendation-market-outcomes.png') });
+  await page.goto('/ai-analysis?recommendation=4003');
+  for (const [hours, price, change] of [
+    [1, '102', '2%'],
+    [4, '97', '-3%'],
+    [24, '100', '0%'],
+  ] as const) {
+    const row = outcomes.getByRole('row', { name: new RegExp('^' + hours + '시간 ') });
+    await expect(row.getByRole('cell')).toHaveText([
+      '평가 완료',
+      '100',
+      price,
+      change,
+      '해당 없음',
+    ]);
+  }
+  await outcomes.screenshot({ path: test.info().outputPath('completed-market-outcomes.png') });
   for (const path of ['/research', '/ai-analysis', '/portfolio', '/operations']) {
     await page.goto(path);
     await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
@@ -114,6 +137,9 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     await expect(row.getByRole('cell', { name: funds, exact: true })).toBeVisible();
   }
   expect((await request.get('/api/v1/ai-trade-analysis/recommendations/4001')).status()).toBe(404);
+  expect(
+    (await request.get('/api/v1/ai-trade-analysis/recommendations/4003/outcomes')).status(),
+  ).toBe(404);
   const ownedFills = await request.get('/api/v1/portfolio/orders/9701/fills');
   expect(ownedFills.status()).toBe(200);
   expect(ownedFills.headers()['cache-control']).toBe('no-store');
@@ -127,6 +153,10 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   });
   expect((await request.get('/api/v1/portfolio/orders/9704/fills')).status()).toBe(404);
   await page.keyboard.press('Escape');
+  await page.goto('/ai-analysis?recommendation=4003');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('조회 범위 밖');
+  await expect(page.getByRole('table', { name: '추천 이후 시장 변화' })).toHaveCount(0);
+  await page.goto('/portfolio');
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('heading', { name: '자산의 흐름을 읽다' })).toBeVisible();
   await expect(orders).toHaveCount(0);

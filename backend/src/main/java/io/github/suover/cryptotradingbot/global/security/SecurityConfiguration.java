@@ -39,6 +39,7 @@ public class SecurityConfiguration {
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/ai-trade-analysis/recommendations",
                                 "/api/v1/ai-trade-analysis/recommendations/{id}",
+                                "/api/v1/ai-trade-analysis/recommendations/{id}/outcomes",
                                 "/api/v1/ai-trade-analysis/recommendations/{id}/candidates")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/portfolio/orders",

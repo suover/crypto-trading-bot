@@ -10,6 +10,14 @@ public final class AnalysisResponses {
     private AnalysisResponses() {}
     private static String id(Long value) { return value == null ? null : value.toString(); }
     private static String decimal(BigDecimal value) { return value == null ? null : value.toPlainString(); }
+    public record Outcomes(Scope scope, String recommendationId, List<Outcome> items) {}
+    public record Outcome(int horizonMinutes, String evaluationStatus, String referencePrice, String endPrice,
+                          String marketReturnPercentage, String directionalResult) {
+        public static Outcome from(OutcomeRecord r) {
+            return new Outcome(r.getHorizonMinutes(), r.getEvaluationStatus(), decimal(r.getReferencePrice()),
+                    decimal(r.getEndPrice()), decimal(r.getMarketReturnPercentage()), r.getDirectionalResult());
+        }
+    }
     public record Scope(String userId, String exchange, String quoteAsset) {}
     public record Page<T>(Scope scope, List<T> items, int page, int size, long totalElements,
                           long totalPages, Instant generatedAt) {

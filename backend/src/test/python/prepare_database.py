@@ -25,6 +25,7 @@ from crypto_trading_bot.db.models import (
     PortfolioPositionSnapshot,
     PortfolioPerformanceSnapshot,
     BotTradingPnlSummary,
+    TradeRecommendationOutcome,
     TradeRecommendation,
     ResearchCandidateAutomationState,
     ResearchPolicyCandidate,
@@ -245,6 +246,7 @@ def main():
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         for name in (
             "portfolio_fill_permissions.sql",
+            "recommendation_outcome_permissions.sql",
             "portfolio_pnl_permissions.sql",
             "operations_alert_permissions.sql",
         ):
@@ -427,6 +429,56 @@ def prepare_overview(session, time):
                 reason="private-reason-not-exposed",
                 ai_response={"private": "not-exposed"},
                 created_at=time + timedelta(days=age),
+            )
+        )
+
+    session.flush()
+    for horizon, user, status in [
+        (60, 1, "COMPLETE"),
+        (240, 1, "PARTIAL"),
+        (1440, 2, "COMPLETE"),
+    ]:
+        session.add(
+            TradeRecommendationOutcome(
+                recommendation_id=4001,
+                user_id=user,
+                exchange="UPBIT",
+                market="KRW-BTC",
+                horizon_minutes=horizon,
+                recommendation_at=time,
+                target_at=time + timedelta(minutes=horizon),
+                evaluated_at=time + timedelta(minutes=horizon),
+                reference_price=Decimal("100"),
+                reference_price_source="FIXTURE",
+                end_price=Decimal("102") if status == "COMPLETE" else None,
+                end_price_source="FIXTURE" if status == "COMPLETE" else "UNAVAILABLE",
+                market_return_percentage=Decimal("2") if status == "COMPLETE" else None,
+                directional_result="WIN" if status == "COMPLETE" else None,
+                evaluation_status=status,
+            )
+        )
+
+
+    # A second recommendation exercises all three completed horizons in the browser.
+    for horizon, change in [(60, 2), (240, -3), (1440, 0)]:
+        target = time + timedelta(minutes=horizon)
+        session.add(
+            TradeRecommendationOutcome(
+                recommendation_id=4003,
+                user_id=1,
+                exchange="UPBIT",
+                market="KRW-XRP",
+                horizon_minutes=horizon,
+                recommendation_at=time,
+                target_at=target,
+                evaluated_at=target,
+                reference_price=Decimal("100"),
+                reference_price_source="FIXTURE",
+                end_price=Decimal(100 + change),
+                end_price_source="FIXTURE",
+                market_return_percentage=Decimal(change),
+                directional_result="NOT_APPLICABLE",
+                evaluation_status="COMPLETE",
             )
         )
 

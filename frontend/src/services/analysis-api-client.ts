@@ -3,6 +3,7 @@ import {
   InvalidAnalysisData,
   parseAnalysisRecommendations,
   parseAnalysisDetail,
+  parseAnalysisOutcomes,
   parseAnalysisCandidates,
 } from '@/lib/analysis-api-parser';
 import { sameScope } from '@/lib/overview-api-parser';
@@ -104,6 +105,18 @@ export const analysisApi = {
         if (d.recommendation.id !== ref.id || (ref.scope && !sameScope(ref.scope, d.scope)))
           throw new AnalysisApiError('consistency');
         return d;
+      },
+      signal,
+    );
+  },
+  outcomes(d: Detail, signal?: AbortSignal) {
+    return get(
+      '/' + d.recommendation.id + '/outcomes',
+      (raw) => {
+        const result = parseAnalysisOutcomes(raw);
+        if (!sameScope(result.scope, d.scope) || result.recommendationId !== d.recommendation.id)
+          throw new AnalysisApiError('consistency');
+        return result.items;
       },
       signal,
     );

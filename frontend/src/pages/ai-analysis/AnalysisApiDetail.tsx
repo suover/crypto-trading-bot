@@ -1,3 +1,4 @@
+import { MarketOutcomes } from './MarketOutcomes';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAnalysisDetail, useAnalysisCandidates } from '@/hooks/use-analysis-api';
@@ -252,6 +253,7 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
           <p>{universeText[d.universe.status]}</p>
           {d.selectedCandidate && <CandidateFeatures candidate={d.selectedCandidate} />}
           <CandidatesPanel key={d.universe.analysisRunId ?? 'none'} detail={d} />
+          <MarketOutcomes detail={d} />
           <Execution detail={d} />
           <Button
             variant="outline"

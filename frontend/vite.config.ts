@@ -10,7 +10,8 @@ const readPaths = {
     /^\/api\/v1\/research\/(summary|candidates(?:\/[1-9]\d*)?|snapshots|automation-status)$/,
   overview:
     /^\/api\/v1\/(?:overview\/(?:summary|positions|performance|recommendations)|portfolio\/(?:orders(?:\/[1-9]\d{0,18}\/fills)?|realized-pnl)|operations\/alerts)$/,
-  analysis: /^\/api\/v1\/ai-trade-analysis\/recommendations(?:\/[1-9]\d{0,18}(?:\/candidates)?)?$/,
+  analysis:
+    /^\/api\/v1\/ai-trade-analysis\/recommendations(?:\/[1-9]\d{0,18}(?:\/(?:candidates|outcomes))?)?$/,
 };
 
 function dashboardApiBoundary(apis: ReturnType<typeof resolveDashboardApis>): Plugin {

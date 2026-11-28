@@ -21,6 +21,12 @@ export const useAnalysisDetail = (ref: DetailReference) =>
     queryKey: [...analysisApiKey, 'detail', ref],
     queryFn: ({ signal }) => analysisApi.detail(ref, signal),
   });
+export const useAnalysisOutcomes = (detail: Detail) =>
+  useQuery({
+    ...options,
+    queryKey: [...analysisApiKey, 'outcomes', detail.scope, detail.recommendation.id],
+    queryFn: ({ signal }) => analysisApi.outcomes(detail, signal),
+  });
 export const useAnalysisCandidates = (detail: Detail, page: number) =>
   useQuery({
     ...options,

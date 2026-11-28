@@ -28,6 +28,12 @@ public class AnalysisReadService {
         long total = repository.count(scope, filter);
         return new Page<>(responseScope(scope), items, filter.page(), filter.size(), total, pages(total, filter.size()), clock.instant());
     }
+    public Outcomes outcomes(long id) {
+        var scope = tradingScope.resolve();
+        var recommendation = recommendation(scope, id);
+        return new Outcomes(responseScope(scope), Long.toString(id),
+                repository.outcomes(scope, recommendation).stream().map(Outcome::from).toList());
+    }
     public Detail detail(long id) {
         var scope = tradingScope.resolve();
         var r = recommendation(scope, id);
