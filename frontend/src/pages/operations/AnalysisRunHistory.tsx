@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { EmptyState, Panel } from '@/components/common';
+import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { analysisStages, parseAnalysisRunHistory } from '@/lib/overview-api-parser';
 import { QueryContent, Time } from '@/pages/overview/api-components';
@@ -26,6 +28,7 @@ function stageStatus(status: string) {
 }
 
 export function AnalysisRunHistory() {
+  const analysis = useAnalysisSource();
   const history = useQuery({
     ...accountReadOptions,
     queryKey: ['operations-analysis-runs-api'],
@@ -83,7 +86,31 @@ export function AnalysisRunHistory() {
                           return records.map((record) => (
                             <tr key={record.id}>
                               <th scope="row">{stageNames[stage]}</th>
-                              <td>{stageStatus(record.status)}</td>
+                              <td>
+                                {stageStatus(record.status)}
+                                {stage === 'AI_RECOMMENDATION' &&
+                                  (record.recommendations.length ? (
+                                    record.recommendations.map((rec) => (
+                                      <div key={rec.id}>
+                                        {rec.market} · {rec.action}{' '}
+                                        {analysis.available && (
+                                          <Link
+                                            className="text-button"
+                                            to={`/ai-analysis?recommendation=${rec.id}`}
+                                            state={{
+                                              analysisReference: { id: rec.id, scope: data.scope },
+                                            }}
+                                            aria-label={`${rec.market} ${rec.action} 추천 ${rec.id} 상세 보기`}
+                                          >
+                                            추천 상세 보기
+                                          </Link>
+                                        )}
+                                      </div>
+                                    ))
+                                  ) : (
+                                    <div className="small text-muted">연결된 추천 없음</div>
+                                  ))}
+                              </td>
                               <td>
                                 <Time value={record.startedAt} />
                               </td>

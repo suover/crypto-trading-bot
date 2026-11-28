@@ -276,6 +276,8 @@ def prepare_analysis_history(session, time):
     for day in range(1, 20):
         at = time - timedelta(days=day)
         add(1, f"older-{day}", "ACCOUNT_SNAPSHOT", "SUCCESS", at, at)
+    retry_start = time - timedelta(days=1) + timedelta(minutes=2)
+    add(1, "older-1", "AI_RECOMMENDATION", "FAILED", retry_start, retry_start)
     for minute, stage in enumerate(
         ["ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION"]
     ):
@@ -492,20 +494,28 @@ def prepare_overview(session, time):
         (4007, 1, "UPBIT", "XKRW-BTC", "BUY", 1),
         (4008, 1, "UPBIT", "KRW-", "BUY", 1),
     ]:
+        # Two distinct recommendation attempts in the same pipeline, with an empty retry between them.
+        history_attempt = rid in (4001, 4003)
+        run_id = 10000 + rid if history_attempt else rid
+        started = time - timedelta(days=1) + timedelta(minutes=1 if rid == 4001 else 3)
         session.add(
             AnalysisRun(
-                id=rid,
+                id=run_id,
                 user_id=user,
-                run_type="TEST",
+                run_type="AI_RECOMMENDATION" if history_attempt else "TEST",
+                pipeline_run_id="older-1" if history_attempt else None,
                 trading_mode="AI_APPROVAL",
                 status="SUCCESS",
+                started_at=started if history_attempt else time,
+                finished_at=started if history_attempt else None,
             )
         )
         session.flush()
         session.add(
             TradeRecommendation(
                 id=rid,
-                analysis_run_id=rid,
+                # These rows share an attempt but fail the detail reader's owner or market scope.
+                analysis_run_id=14001 if 4004 <= rid <= 4008 else run_id,
                 user_id=user,
                 exchange=exchange,
                 market=market,

@@ -55,6 +55,15 @@ public class AnalysisReadRepository {
         return Optional.ofNullable(query.select(R).from(R).join(A).on(R.analysisRunId.eq(A.id))
                 .where(owned(scope), R.id.eq(id)).fetchOne());
     }
+    public record RunRecommendation(Long analysisRunId, Long id, String market, String action) {}
+
+    public List<RunRecommendation> recommendationsForAttempts(Scope scope, List<Long> attemptIds) {
+        if (attemptIds.isEmpty()) return List.of();
+        return query.select(Projections.constructor(RunRecommendation.class, R.analysisRunId, R.id, R.market, R.action))
+                .from(R).join(A).on(R.analysisRunId.eq(A.id))
+                .where(owned(scope), A.runType.eq("AI_RECOMMENDATION"), A.id.in(attemptIds))
+                .orderBy(R.id.asc()).fetch();
+    }
     public List<OutcomeRecord> outcomes(Scope scope, RecommendationRecord recommendation) {
         var o = QOutcomeRecord.outcomeRecord;
         return query.selectFrom(o).where(o.recommendationId.eq(recommendation.getId()),

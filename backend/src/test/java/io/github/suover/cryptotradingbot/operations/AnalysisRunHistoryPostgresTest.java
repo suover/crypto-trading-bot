@@ -38,6 +38,23 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath(sameId).value(org.hamcrest.Matchers.contains("AI_RECOMMENDATION")));
     }
 
+    @Test void linksOnlyReadableRecommendationsToTheirExactAttempts() throws Exception {
+        String records = "$.items[2].records";
+        mvc.perform(get(PATH).session(adminSession(mvc)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[2].pipelineRunId").value("older-1"))
+                .andExpect(jsonPath(records + ".length()").value(4))
+                .andExpect(jsonPath(records + "[0].recommendations").isEmpty())
+                .andExpect(jsonPath(records + "[1].recommendations.length()").value(1))
+                .andExpect(jsonPath(records + "[1].recommendations[0].id").value("4001"))
+                .andExpect(jsonPath(records + "[2].status").value("FAILED"))
+                .andExpect(jsonPath(records + "[2].recommendations").isEmpty())
+                .andExpect(jsonPath(records + "[3].recommendations.length()").value(1))
+                .andExpect(jsonPath(records + "[3].recommendations[0].id").value("4003"))
+                .andExpect(jsonPath(records + "[3].recommendations[0].market").value("KRW-XRP"))
+                .andExpect(jsonPath(records + "[3].recommendations[0].action").value("HOLD"));
+    }
+
     @Test void rejectsAnonymousReadsOtherRolesOverridesAndWrites() throws Exception {
         var session = adminSession(mvc);
         mvc.perform(get(PATH)).andExpect(status().isUnauthorized());

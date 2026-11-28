@@ -86,6 +86,27 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(stages).toBeHidden();
   await runs.nth(1).locator('summary').click();
   await expect(runs.nth(1).getByRole('row', { name: /성공/ })).toHaveCount(4);
+  const retries = runs.filter({ has: page.getByText('older-1', { exact: true }) });
+  await retries.locator('summary').click();
+  const attempts = retries.getByRole('row', { name: /AI 추천 생성/ });
+  await expect(attempts).toHaveCount(3);
+  await expect(attempts.nth(0).getByRole('link')).toHaveAttribute(
+    'href',
+    '/ai-analysis?recommendation=4001',
+  );
+  await expect(attempts.nth(1)).toContainText('연결된 추천 없음');
+  await expect(attempts.nth(1).getByRole('link')).toHaveCount(0);
+  await expect(attempts.nth(2).getByRole('link')).toHaveAttribute(
+    'href',
+    '/ai-analysis?recommendation=4003',
+  );
+  await retries.screenshot({ path: test.info().outputPath('analysis-recommendation-links.png') });
+  await attempts.nth(2).getByRole('link').click();
+  await expect(page).toHaveURL(/\/ai-analysis\?recommendation=4003$/);
+  await expect(page.getByRole('dialog')).toContainText(
+    '추천 4003 · 분석 실행 14003 · KRW-XRP · HOLD',
+  );
+  await page.goto('/operations');
   const alerts = page.getByRole('table', { name: '내 운영 알림' });
   await expect(alerts).toContainText('Fixture analysis failure');
   await expect(alerts).toContainText('전송 실패');
@@ -177,6 +198,11 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   await shared.locator('summary').click();
   await expect(shared.getByRole('row', { name: /계좌 잔고 수집/ })).toContainText('기록 없음');
   await expect(shared.getByRole('row', { name: /AI 추천 생성/ })).toContainText('성공');
+  await expect(shared.getByRole('row', { name: /AI 추천 생성/ })).toContainText('연결된 추천 없음');
+  await expect(page.locator('details.analysis-run a[href$="recommendation=4003"]')).toHaveCount(0);
+  expect((await page.request.get('/api/v1/ai-trade-analysis/recommendations/4003')).status()).toBe(
+    404,
+  );
   await page.goto('/portfolio');
   await page.getByRole('button', { name: '계좌 활동' }).click();
   const activities = page.getByRole('table', { name: '내 계좌 활동' });

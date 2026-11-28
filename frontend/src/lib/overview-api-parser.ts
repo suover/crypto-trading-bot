@@ -249,6 +249,10 @@ export function parseAnalysisRunHistory(raw: string) {
           status: text(row.status),
           startedAt: timestamp(row.startedAt),
           finishedAt: nullable(row.finishedAt, timestamp),
+          recommendations: list(row.recommendations, (item) => {
+            const rec = object(item);
+            return { id: id(rec.id), market: text(rec.market), action: text(rec.action) };
+          }),
         };
       });
       if (!records.length) return invalid();
