@@ -267,12 +267,13 @@ Unix에서는 `cd frontend` 후 `VITE_ENABLE_AI_ANALYSIS_API=true npm run dev`�
 - 목록: 추천 생성 시각의 KST 기간, 정확한 market, BUY/SELL/HOLD, 서버 pagination. 최신순 고정이며 승인 상태 필터·전체 행동별 집계는 제공하지 않습니다. 목록 행마다 상세를 호출하지 않습니다.
 - 상세 주소는 `?recommendation=<추천 ID>`입니다. DEMO의 `?analysis=<분석 ID>`와 다릅니다. 직접 주소 입력·reload 시 유효한 세션이 있으면 실제 상세를 읽습니다. 비로그인이면 DEMO에 실제 추천 링크 안내를 표시하고 로그인 후 원래 상세로 돌아옵니다. Overview의 실제 추천 상세 링크는 AI Analysis API를 사용할 수 있을 때 표시됩니다.
 - 추천과 분석 실행 ID, 최종 판단 사유, 추천 sizing, 당시 후보, 승인 기록, MOCK/LIVE 시도와 체결 요약을 구분합니다. 최종 판단 사유는 애플리케이션 안전 규칙 반영 후 기록이며 원본 AI 응답이 아닙니다.
+- 연결된 주문의 **개별 체결 내역 보기**를 펼치면 자산 및 거래 화면과 같은 표에서 원장 기록 시각(KST), 체결 수량·가격·금액을 조회합니다. 연결된 주문이 없으면 펼치기 항목이 없고, 주문은 있지만 개별 기록이 없으면 주문 요약과 함께 빈 상태를 표시합니다.
 - Universe의 VERIFIED / NO_REFERENCE / INVALID_REFERENCE를 구분하고, VERIFIED일 때만 후보 페이지를 조회합니다. 상세·후보 응답의 사용자 범위와 Universe 실행/선택 후보 ID를 대조합니다. 불일치하면 해당 영역을 차단하고 다른 분석으로 대체하지 않습니다. 별도 HTTP 요청이 하나의 DB snapshot이라는 보장은 없습니다.
 - 금액·수량·ID는 문자열, 큰 count는 lossless JSON/BigInt로 유지합니다. 지표는 원본 단위이며 저장 당시 가격을 현재가로 표현하지 않습니다. 없는 지표는 미기록, 데이터 품질과 파싱 품질은 별도로 표시합니다. 후보 eligibility는 분석 당시 값입니다.
 - HOLD는 정상적인 관망 판단, LIVE_UNKNOWN은 미확정, LIVE_EXECUTED_CANCELLED는 **실거래 체결 확인 (미체결 잔량 취소)**로 표시합니다. 미기록 체결을 0으로 채우거나 추천값으로 보충하지 않습니다. 검증된 관련 기록 부재는 실제 주문 부재의 증명이 아닙니다.
 - 401 세션 만료는 캐시를 제거하고 DEMO로 전환합니다. 그 외 API 실패는 DEMO로 대체하지 않습니다. 새 요청 중/갱신 실패에는 이전 성공값을 현재 정상값처럼 표시하지 않습니다. 화면·상세·출처 전환 시 요청을 취소하고 미사용 cache를 제거합니다. 자동 polling/자동 오류 retry는 없습니다.
 
-사용자 조작은 조회·필터·페이지 이동·새로고침뿐입니다. 승인/거절/주문/취소/reconciliation 기능, 개별 fills·FIFO·성과 재계산, Runtime 정책·worker 상태, Production 인증·배포는 포함하지 않습니다.
+사용자 조작은 조회·필터·페이지 이동·새로고침뿐입니다. 승인/거절/주문/취소/reconciliation 기능, FIFO·성과 재계산, Runtime 정책·worker 상태, Production 인증·배포는 포함하지 않습니다.
 
 ## 개발 검증
 

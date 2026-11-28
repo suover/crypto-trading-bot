@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAnalysisDetail, useAnalysisCandidates } from '@/hooks/use-analysis-api';
 import { Source, Time, Pages } from '@/pages/overview/api-components';
+import { OrderFills } from '@/pages/portfolio/OrderFills';
 import { decimalText, moneyText, ratioText } from '@/lib/overview-format';
 import type { Detail, DetailReference, Candidate, Timeframe } from '@/types/analysis-api';
 import { metrics } from '@/types/analysis-api';
@@ -137,6 +138,7 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
 }
 function Execution({ detail: d }: { detail: Detail }) {
   const o = d.order;
+  const [showFills, setShowFills] = useState(false);
   return (
     <section className="drawer-section">
       <h3>승인 · 주문 시도 · 체결 기록</h3>
@@ -204,6 +206,10 @@ function Execution({ detail: d }: { detail: Detail }) {
             체결 동기화 <Time value={o.executionSyncedAt} /> · 주문 갱신{' '}
             <Time value={o.updatedAt} />
           </p>
+          <details onToggle={(event) => setShowFills(event.currentTarget.open)}>
+            <summary>개별 체결 내역 보기</summary>
+            {showFills && <OrderFills orderId={o.id} scope={d.scope} />}
+          </details>
         </>
       ) : (
         <p>검증된 주문 기록 없음</p>
@@ -254,7 +260,7 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
           {d.selectedCandidate && <CandidateFeatures candidate={d.selectedCandidate} />}
           <CandidatesPanel key={d.universe.analysisRunId ?? 'none'} detail={d} />
           <MarketOutcomes detail={d} />
-          <Execution detail={d} />
+          <Execution key={d.order?.id ?? 'no-order'} detail={d} />
           <Button
             variant="outline"
             onClick={() => {

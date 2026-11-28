@@ -255,6 +255,57 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(401);
 });
 
+test('recommendation details show the same owned fills as the portfolio on expansion', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page.getByLabel('관리자 아이디').fill('fixture-other');
+  await page.getByLabel('비밀번호').fill('admin-fixture-only');
+  await page.getByLabel('비밀번호').press('Enter');
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await page.goto('/portfolio');
+  await page.getByRole('button', { name: '주문·체결 이력' }).click();
+  await page.getByRole('button', { name: '주문 9701 체결 상세' }).click();
+  const fills = page.getByRole('table', { name: '개별 체결 내역' });
+  await expect(fills.locator('tbody tr')).toHaveCount(2);
+  const portfolioRows = await fills.locator('tbody tr').allTextContents();
+  const requests: string[] = [];
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname.endsWith('/fills')) requests.push(new URL(req.url()).pathname);
+  });
+  const toggle = page.locator('summary').filter({ hasText: '개별 체결 내역 보기' });
+  const panel = page.locator('details').filter({ has: toggle });
+
+  await page.goto('/ai-analysis?recommendation=5001');
+  await expect(toggle).toBeVisible();
+  expect(requests).toEqual([]);
+  await toggle.click();
+  await expect(fills.locator('tbody tr')).toHaveText(portfolioRows);
+  await panel.screenshot({ path: test.info().outputPath('recommendation-fills.png') });
+  await toggle.click();
+  await expect(fills).toHaveCount(0);
+
+  await page.goto('/ai-analysis?recommendation=5002');
+  await expect(toggle).toBeVisible();
+  expect(requests).toEqual(['/api/v1/portfolio/orders/9701/fills']);
+  await toggle.click();
+  await expect(panel.getByText('저장된 개별 체결 기록이 없습니다')).toBeVisible();
+  await expect(page.getByText(/실거래 결과 미확정입니다/)).toBeVisible();
+  await panel.screenshot({ path: test.info().outputPath('recommendation-empty-fills.png') });
+
+  await page.goto('/ai-analysis?recommendation=5003');
+  await expect(page.getByText('검증된 주문 기록 없음')).toBeVisible();
+  await expect(toggle).toHaveCount(0);
+  expect(requests).toEqual([
+    '/api/v1/portfolio/orders/9701/fills',
+    '/api/v1/portfolio/orders/9702/fills',
+  ]);
+  await page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '승인 · 주문 시도 · 체결 기록' }) })
+    .screenshot({ path: test.info().outputPath('recommendation-no-order.png') });
+});
+
 test('realized PnL opens the owned SELL and fills from the overview link', async ({ page }) => {
   await page.goto('/overview');
   await page.getByRole('link', { name: '관리자 로그인' }).click();

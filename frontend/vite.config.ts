@@ -9,7 +9,7 @@ const readPaths = {
   research:
     /^\/api\/v1\/research\/(summary|candidates(?:\/[1-9]\d*)?|snapshots|automation-status)$/,
   overview:
-    /^\/api\/v1\/(?:overview\/(?:summary|positions|performance|recommendations)|portfolio\/(?:orders(?:\/[1-9]\d{0,18}\/fills)?|activities(?:\/sync-status)?|realized-pnl)|operations\/(?:alerts|analysis-runs))$/,
+    /^\/api\/v1\/(?:overview\/(?:summary|positions|performance|recommendations)|portfolio\/(?:orders|activities(?:\/sync-status)?|realized-pnl)|operations\/(?:alerts|analysis-runs))$/,
   analysis:
     /^\/api\/v1\/ai-trade-analysis\/recommendations(?:\/[1-9]\d{0,18}(?:\/(?:candidates|outcomes))?)?$/,
 };
@@ -18,6 +18,8 @@ function dashboardApiBoundary(apis: ReturnType<typeof resolveDashboardApis>): Pl
   const enabledReads = (Object.keys(readPaths) as (keyof typeof readPaths)[])
     .filter((api) => apis[api])
     .map((api) => readPaths[api]);
+  if (apis.overview || apis.analysis)
+    enabledReads.push(/^\/api\/v1\/portfolio\/orders\/[1-9]\d{0,18}\/fills$/);
   const boundary: Connect.NextHandleFunction = (request, response, next) => {
     const path = request.url?.split('?', 1)[0] ?? '';
     if (path !== '/api' && !path.startsWith('/api/')) return next();

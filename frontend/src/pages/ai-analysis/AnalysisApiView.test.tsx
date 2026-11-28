@@ -122,6 +122,26 @@ describe('AI Analysis local read view', () => {
     await screen.findByRole('table', { name: 'API AI 추천' }, { timeout: 5000 });
     expect(requests.some((path) => path.startsWith('/api/v1/ai-trade-analysis/'))).toBe(true);
   });
+  it('keeps the order summary and rejects fills returned for a different order', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://local');
+        if (url.pathname === '/api/v1/portfolio/orders/9701/fills')
+          return json({ ...analysisPage([]), orderId: '9702' });
+        return new Response(analysisFixtureResponse(url), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+    const { user } = setup('/ai-analysis?recommendation=' + analysisBigId);
+    await user.click(await screen.findByText('개별 체결 내역 보기'));
+    expect(
+      await screen.findByText('조회 기준이 변경되었습니다. 계좌 데이터를 새로고침하세요.'),
+    ).toBeVisible();
+    expect(screen.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
+    expect(screen.queryByText('저장된 개별 체결 기록이 없습니다')).not.toBeInTheDocument();
+  });
   it('opens authenticated real-ID deep links automatically without DEMO mixing', async () => {
     setup(`/ai-analysis?recommendation=${analysisBigId}`);
     expect(await screen.findByText('Application safety checked reason')).toBeInTheDocument();
