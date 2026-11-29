@@ -38,18 +38,30 @@ public class PortfolioHistoryController {
 
     @GetMapping("/orders")
     public Page<Order> orders(@RequestParam MultiValueMap<String, String> params) {
+        if (params.containsKey("orderId")) return history.orderById(lookupOrderId(params));
         return history.orders(pagination(params));
     }
 
     @GetMapping("/orders/{id}/fills")
     public FillsPage fills(@PathVariable String id, @RequestParam MultiValueMap<String, String> params) {
-        if (!id.matches("[1-9][0-9]{0,18}")) throw new IllegalArgumentException("Invalid order ID");
-        return history.fills(Long.parseLong(id), pagination(params));
+        return history.fills(parseOrderId(id), pagination(params));
     }
 
     @GetMapping("/realized-pnl")
     public Page<RealizedSell> realizedSells(@RequestParam MultiValueMap<String, String> params) {
+        if (params.containsKey("orderId")) return history.realizedSellByOrderId(lookupOrderId(params));
         return history.realizedSells(pagination(params));
+    }
+
+    private static long lookupOrderId(MultiValueMap<String, String> params) {
+        if (params.size() != 1 || params.get("orderId").size() != 1)
+            throw new IllegalArgumentException("Expected only one orderId");
+        return parseOrderId(params.getFirst("orderId"));
+    }
+
+    private static long parseOrderId(String id) {
+        if (id == null || !id.matches("[1-9][0-9]{0,18}")) throw new IllegalArgumentException("Invalid order ID");
+        return Long.parseLong(id);
     }
 
     private static Pagination pagination(MultiValueMap<String, String> params) {

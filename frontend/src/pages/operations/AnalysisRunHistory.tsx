@@ -98,6 +98,7 @@ export function AnalysisRunHistory() {
                                             className="text-button"
                                             to={`/ai-analysis?recommendation=${rec.id}`}
                                             state={{
+                                              analysisDetailFromApp: true,
                                               analysisReference: { id: rec.id, scope: data.scope },
                                             }}
                                             aria-label={`${rec.market} ${rec.action} 추천 ${rec.id} 상세 보기`}

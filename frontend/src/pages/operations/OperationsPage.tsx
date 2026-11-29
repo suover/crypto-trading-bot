@@ -164,6 +164,7 @@ function OperationsDemoView() {
                   <Link
                     className="stat-value text-button mono"
                     to={`/ai-analysis?analysis=${schedule.lastRunId}`}
+                    state={{ analysisDetailFromApp: true }}
                   >
                     {schedule.lastRunId} →
                   </Link>

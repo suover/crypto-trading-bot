@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
 import { useSearchParams } from 'react-router';
-import { Button } from '@/components/ui/button';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneyText } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
@@ -13,11 +11,12 @@ import type { Scope } from '@/types/overview-api';
 import { AccountActivityHistory } from './AccountActivityHistory';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
 import { RealizedPnlHistory } from './RealizedPnlHistory';
+import { useOrderHistoryNavigation } from './use-order-history-navigation';
 import '@/pages/overview/overview.css';
 
 function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
-  const [page, setPage] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { page, setPage, selectedId, selectedScope, openOrder, closeOrder } =
+    useOrderHistoryNavigation();
   const query = useQuery({
     ...accountReadOptions,
     queryKey: ['portfolio-api', 'orders', page],
@@ -39,26 +38,30 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
                     <caption className="sr-only">봇 주문 이력</caption>
                     <thead>
                       <tr>
-                        <th>주문 기록 시각 · KST</th>
                         <th>마켓 / 거래 모드</th>
+                        <th>주문 기록 시각 · KST</th>
                         <th>방향</th>
                         <th>주문 상태</th>
                         <th className="numeric">체결 수량</th>
                         <th className="numeric">체결 금액</th>
-                        <th>
-                          <span className="sr-only">체결 상세</span>
-                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.items.map((order) => (
                         <tr key={order.id}>
                           <td>
-                            <Time value={order.createdAt} />
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`${order.market} 주문 ${order.id} 체결 상세`}
+                              onClick={() => openOrder(order.id, data.scope)}
+                            >
+                              {order.market}
+                            </button>
+                            <span className="table-subtext">{order.tradingMode}</span>
                           </td>
                           <td>
-                            {order.market}
-                            <span className="table-subtext">{order.tradingMode}</span>
+                            <Time value={order.createdAt} />
                           </td>
                           <td>
                             <StatusBadge status={order.side} />
@@ -68,15 +71,6 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
                           </td>
                           <td className="numeric">{decimalText(order.executedQuantity)}</td>
                           <td className="numeric">{moneyText(order.executedFundsKrw)}</td>
-                          <td>
-                            <Button
-                              variant="ghost"
-                              aria-label={`주문 ${order.id} 체결 상세`}
-                              onClick={() => setSelectedId(order.id)}
-                            >
-                              상세
-                            </Button>
-                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -86,11 +80,14 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
                 <EmptyState title="저장된 봇 주문이 없습니다" />
               )}
               <Pages data={data} label="주문" change={setPage} />
-              {selected && (
+              {selectedId && (
                 <OrderDetailDrawer
-                  order={selected}
+                  source="orders"
+                  orderId={selectedId}
+                  pageItem={selected}
                   scope={data.scope}
-                  onClose={() => setSelectedId(null)}
+                  selectedScope={selectedScope}
+                  onClose={closeOrder}
                 />
               )}
             </>

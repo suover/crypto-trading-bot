@@ -114,10 +114,14 @@ for (const width of [375, 1440]) {
     await page.getByRole('button', { name: '라이트 모드로 전환' }).click();
     await expect(page.locator('html')).toHaveClass('light');
     await page.screenshot({ path: testInfo.outputPath('api-light.png'), fullPage: true });
-    await page.getByRole('button', { name: 'API Policy API 상세보기', exact: true }).click();
+    const policy = page.getByRole('button', { name: 'API Policy', exact: true });
+    await policy.click();
     await expect(
       page.getByRole('dialog').getByText('0.123456789123456789', { exact: true }),
     ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(policy).toBeFocused();
+    expect(await policy.evaluate((el) => el.closest('.table-scroll')?.scrollLeft)).toBe(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);

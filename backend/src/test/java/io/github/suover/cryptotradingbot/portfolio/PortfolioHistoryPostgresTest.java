@@ -30,6 +30,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         var body = mvc.perform(get(ORDERS).session(session).param("page", "1").param("size", "2"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].id").value("9701"))
+                .andExpect(jsonPath("$.items[0].recommendationId").value("5001"))
                 .andExpect(jsonPath("$.items[0].status").value("LIVE_EXECUTED_CANCELLED"))
                 .andExpect(jsonPath("$.items[0].quantity").value("2.0000000000"))
                 .andExpect(jsonPath("$.items[0].executedQuantity").value("1.0000000000"))
@@ -62,6 +63,45 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         for (long invalid : List.of(9704L, 9705L, 9706L, 9707L, 999999L)) {
             mvc.perform(get(ORDERS + "/" + invalid + "/fills").session(session))
                     .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        }
+    }
+
+    private void assertExactLookupRestoresAnOrderAndItsFifoOutsideTheFirstPage(MockHttpSession session)
+            throws Exception {
+        for (String route : List.of(ORDERS, PNL)) {
+            mvc.perform(get(route).session(session).param("size", "1"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value("9713"));
+            mvc.perform(get(route).session(session).param("orderId", "9712"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.scope.userId").value("22"))
+                    .andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.size").value(1))
+                    .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.totalPages").value(1))
+                    .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value("9712"));
+        }
+        mvc.perform(get(ORDERS).session(session).param("orderId", "9712"))
+                .andExpect(jsonPath("$.items[0].recommendationId").value("5402"));
+        mvc.perform(get(PNL).session(session).param("orderId", "9712"))
+                .andExpect(jsonPath("$.items[0].order.recommendationId").value("5402"))
+                .andExpect(jsonPath("$.items[0].status").value("PARTIALLY_MATCHED"))
+                .andExpect(jsonPath("$.items[0].recognizedRealizedPnlKrw").value("98.0000000000"));
+        // An owned buy is a valid order but cannot have a realized SELL detail.
+        mvc.perform(get(ORDERS).session(session).param("orderId", "9710")).andExpect(status().isOk());
+        mvc.perform(get(PNL).session(session).param("orderId", "9710")).andExpect(status().isNotFound());
+    }
+
+    private void assertExactLookupVerifiesOwnershipAndRejectsMalformedOrMixedParameters(MockHttpSession other)
+            throws Exception {
+        for (String route : List.of(ORDERS, PNL)) {
+            for (String id : List.of("9712", "9704", "9705", "9706", "9707", "999999")) {
+                mvc.perform(get(route).session(other).param("orderId", id))
+                        .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+            }
+            for (String id : List.of("", "0", "-1", "01", "9223372036854775808")) {
+                mvc.perform(get(route).session(other).param("orderId", id)).andExpect(status().isBadRequest());
+            }
+            for (String extra : List.of("page", "size", "userId", "orderId")) {
+                mvc.perform(get(route).session(other).param("orderId", "9701").param(extra, "1"))
+                        .andExpect(status().isBadRequest());
+            }
         }
     }
 
@@ -129,6 +169,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
 
     @Test void realizedPnlUsesStoredFifoResultsAndScopedSourceOrders() throws Exception {
         var session = adminSession(mvc, "fixture-pnl");
+        assertExactLookupRestoresAnOrderAndItsFifoOutsideTheFirstPage(session);
         mvc.perform(get(PNL).session(session).param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope.userId").value("22"))
@@ -138,6 +179,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath("$.items[0].status").value("UNMATCHED"))
                 .andExpect(jsonPath("$.items[0].recognizedRealizedPnlKrw").value(nullValue()))
                 .andExpect(jsonPath("$.items[1].order.id").value("9712"))
+                .andExpect(jsonPath("$.items[1].order.recommendationId").value("5402"))
                 .andExpect(jsonPath("$.items[1].order.side").value("SELL"))
                 .andExpect(jsonPath("$.items[1].status").value("PARTIALLY_MATCHED"))
                 .andExpect(jsonPath("$.items[1].soldQuantity").value("2.0000000000"))
@@ -152,6 +194,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(ORDERS + "/9712/fills").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].fundsKrw").value("400.0000000000"));
         var other = adminSession(mvc, "fixture-other");
+        assertExactLookupVerifiesOwnershipAndRejectsMalformedOrMixedParameters(other);
         mvc.perform(get(PNL).session(other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(ORDERS + "/9712/fills").session(other)).andExpect(status().isNotFound());

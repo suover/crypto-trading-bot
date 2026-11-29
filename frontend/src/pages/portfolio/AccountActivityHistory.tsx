@@ -16,6 +16,14 @@ const states: Record<string, string> = {
   PROCESSING: '처리 중',
 };
 
+function activityState(row: Awaited<ReturnType<typeof portfolioApi.activities>>['items'][number]) {
+  if (row.activityType !== 'ORDER' || row.state !== 'cancel') return states[row.state] ?? row.state;
+  if (row.executedQuantity === null) return '취소 · 체결 수량 미기록';
+  if (decimalText(row.executedQuantity) === '0') return '미체결 취소';
+  if (row.executedQuantity.startsWith('-')) return '취소 · 체결 수량 확인 필요';
+  return '체결 확인 · 미체결 잔량 취소';
+}
+
 const syncSources = {
   ORDER: 'UPBIT_CLOSED_ORDER',
   DEPOSIT: 'UPBIT_DEPOSIT',
@@ -177,7 +185,7 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                             decimalText(row.transferAmount) + ' ' + row.currency
                           )}
                         </td>
-                        <td>{states[row.state] ?? row.state}</td>
+                        <td>{activityState(row)}</td>
                         <td>
                           {row.activityType === 'ORDER' ? '—' : <Time value={row.completedAt} />}
                         </td>

@@ -97,14 +97,35 @@ public class PortfolioHistoryService {
                 Math.ceilDiv(total, pagination.size()), clock.instant());
     }
 
+    public Page<Order> orderById(long orderId) {
+        var scope = tradingScope.resolve();
+        var order = orders.orderById(scope, orderId).orElseThrow(OrderNotFoundException::new);
+        return singleItem(scope, Order.from(order));
+    }
+
+    private static boolean supportsRealizedSells(CurrentTradingScope.Scope scope) {
+        return scope.exchange().equals("UPBIT") && scope.quoteAsset().equals("KRW");
+    }
+
     public Page<RealizedSell> realizedSells(Pagination pagination) {
         var scope = tradingScope.resolve();
-        boolean supported = scope.exchange().equals("UPBIT") && scope.quoteAsset().equals("KRW");
+        boolean supported = supportsRealizedSells(scope);
         List<RealizedSell> rows = supported
                 ? orders.realizedSells(scope, pagination).stream().map(RealizedSell::from).toList() : List.of();
         long total = supported ? orders.realizedSellCount(scope) : 0;
         return new Page<>(responseScope(scope), rows, pagination.page(), pagination.size(), total,
                 Math.ceilDiv(total, pagination.size()), clock.instant());
+    }
+
+    public Page<RealizedSell> realizedSellByOrderId(long orderId) {
+        var scope = tradingScope.resolve();
+        if (!supportsRealizedSells(scope)) throw new OrderNotFoundException();
+        var sell = orders.realizedSellByOrderId(scope, orderId).orElseThrow(OrderNotFoundException::new);
+        return singleItem(scope, RealizedSell.from(sell));
+    }
+
+    private <T> Page<T> singleItem(CurrentTradingScope.Scope scope, T item) {
+        return new Page<>(responseScope(scope), List.of(item), 0, 1, 1, 1, clock.instant());
     }
 
     public FillsPage fills(long orderId, Pagination pagination) {

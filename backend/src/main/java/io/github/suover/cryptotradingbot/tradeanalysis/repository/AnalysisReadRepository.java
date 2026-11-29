@@ -121,6 +121,9 @@ public class AnalysisReadRepository {
         return ownedOrders(scope, O).orderBy(O.createdAt.desc(), O.id.desc())
                 .offset((long) page.page() * page.size()).limit(page.size()).fetch();
     }
+    public Optional<OrderRecord> orderById(Scope scope, long orderId) {
+        return Optional.ofNullable(ownedOrders(scope, O).where(O.id.eq(orderId)).fetchOne());
+    }
     public long orderCount(Scope scope) {
         return ownedOrders(scope, O.id.count()).fetchOne();
     }
@@ -134,9 +137,15 @@ public class AnalysisReadRepository {
                         O.status.in("LIVE_DONE", "LIVE_EXECUTED_CANCELLED"));
     }
     public List<RealizedSell> realizedSells(Scope scope, AnalysisQuery.Pagination page) {
-        return ownedRealizedSells(scope, Projections.constructor(RealizedSell.class, S, O))
+        return realizedSellRows(scope)
                 .orderBy(O.createdAt.desc(), O.id.desc())
                 .offset((long) page.page() * page.size()).limit(page.size()).fetch();
+    }
+    public Optional<RealizedSell> realizedSellByOrderId(Scope scope, long orderId) {
+        return Optional.ofNullable(realizedSellRows(scope).where(O.id.eq(orderId)).fetchOne());
+    }
+    private JPAQuery<RealizedSell> realizedSellRows(Scope scope) {
+        return ownedRealizedSells(scope, Projections.constructor(RealizedSell.class, S, O));
     }
     public long realizedSellCount(Scope scope) {
         return ownedRealizedSells(scope, S.id.count()).fetchOne();

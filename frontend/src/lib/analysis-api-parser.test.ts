@@ -82,6 +82,7 @@ describe('AI Analysis wire contract', () => {
     { analysis: { ...analysisDetail.analysis, pipelineRunId: null } },
     { scope: { ...analysisDetail.scope, exchange: 'BINANCE' } },
     { order: { ...analysisDetail.order, market: 'KRW-ETH' } },
+    { order: { ...analysisDetail.order, recommendationId: '9701' } },
     { order: { ...analysisDetail.order, approvalRequestId: '999' } },
     { executionAttempts: [{ ...analysisDetail.executionAttempts[0], approvalRequestId: '999' }] },
     { executionAttempts: [{ ...analysisDetail.executionAttempts[0], orderLogId: '999' }] },

@@ -96,6 +96,7 @@ test('chart range changes actual point count and Demo scenario switching', async
 test('analysis filters, pages, detail drawer keyboard and mobile bounds', async ({
   page,
 }, testInfo) => {
+  await page.goto('/overview');
   await page.goto('/ai-analysis');
   await page.getByLabel('마켓 검색').fill('BTC');
   await page.getByLabel('판단 필터').selectOption('HOLD');
@@ -109,7 +110,8 @@ test('analysis filters, pages, detail drawer keyboard and mobile bounds', async 
   await page.getByLabel('분석 정렬').selectOption('oldest');
   await page.getByLabel('분석 정렬').selectOption('newest');
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole('button', { name: /RUN-1280 분석 상세/ }).click();
+  const market = page.getByRole('button', { name: /RUN-1280 보기$/ });
+  await market.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -118,9 +120,20 @@ test('analysis filters, pages, detail drawer keyboard and mobile bounds', async 
   await expect(dialog).toContainText('15m');
   await expect(dialog).toContainText('HOLD');
   await page.screenshot({ path: testInfo.outputPath('analysis-mobile-detail.png') });
-  await page.keyboard.press('Escape');
+  const body = dialog.locator('.drawer-body');
+  await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const close = dialog.getByRole('button', { name: '닫기' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const target = await close.boundingBox();
+  expect(target?.width).toBeGreaterThanOrEqual(44);
+  expect(target?.height).toBeGreaterThanOrEqual(44);
+  await close.click();
   await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'RUN-1280 분석 상세', exact: true })).toBeFocused();
+  await expect(market).toBeFocused();
+  expect(await market.evaluate((el) => el.closest('.table-scroll')?.scrollLeft)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/overview$/);
 });
 
 test('portfolio tabs, holdings pagination, execution provenance and partial NAV', async ({
@@ -132,8 +145,9 @@ test('portfolio tabs, holdings pagination, execution provenance and partial NAV'
   await expect(page.locator('#portfolio-holdings tbody tr')).toHaveCount(1);
   await page.getByLabel('보유 자산 정렬').selectOption('value-asc');
   await page.getByRole('button', { name: /주문 · 체결/ }).click();
+  await page.setViewportSize({ width: 375, height: 812 });
   await page
-    .getByRole('button', { name: /ORDER-.* 체결 상세/ })
+    .getByRole('button', { name: /ORDER-.* 보기$/ })
     .first()
     .click();
   await expect(page.getByRole('dialog')).toContainText('추천 ID');
@@ -162,6 +176,32 @@ test('light theme remains readable across all routes', async ({ page }, testInfo
   }
 });
 
+test('Back from a demo AI decision restores its order, tab, filters and page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/portfolio');
+  await page.getByRole('button', { name: /주문 · 체결/ }).click();
+  await page.getByLabel('체결 마켓 검색').pressSequentially('KRW');
+  await expect(page.getByLabel('체결 마켓 검색')).toHaveValue('KRW');
+  await page.getByLabel('체결 정렬').selectOption('oldest');
+  await page.getByRole('button', { name: '다음 페이지', exact: true }).click();
+  await expect(page.getByRole('button', { name: '이전 페이지', exact: true })).toBeEnabled();
+  const firstRow = page.locator('#portfolio-orders tbody tr').first();
+  const market = firstRow.getByRole('button', { name: /ORDER-.* 보기$/ });
+  const orderId = await firstRow.locator('td').first().locator('.mono').innerText();
+  await market.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('link', { name: '연결된 AI 분석 보기' }).click();
+  await expect(page).toHaveURL(/\/ai-analysis\?analysis=RUN-/);
+  await page.goBack();
+  await expect(dialog).toContainText(orderId);
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByLabel('체결 마켓 검색')).toHaveValue('KRW');
+  await expect(page.getByLabel('체결 정렬')).toHaveValue('oldest');
+  await expect(firstRow).toContainText(orderId);
+  await expect(page.getByRole('button', { name: '이전 페이지', exact: true })).toBeEnabled();
+});
+
 test('research Gate evidence and operations filters remain read only', async ({
   page,
 }, testInfo) => {
@@ -188,4 +228,33 @@ test('research Gate evidence and operations filters remain read only', async ({
   await expect(
     page.getByRole('button', { name: /승인|활성화|주문 생성|워커 시작|해결 처리/ }),
   ).toHaveCount(0);
+});
+
+test('mobile Forward detail keeps weights in view and scrolls only the evidence table', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/research');
+  await page.getByRole('button', { name: 'Trend Confirmation', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('tab', { name: 'Forward' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 });
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const values = dialog.locator('.research-weight-values');
+    await expect(values.first()).toBeVisible();
+    const rightEdge = await values.evaluateAll((els) =>
+      Math.max(...els.map((el) => el.getBoundingClientRect().right)),
+    );
+    expect(rightEdge).toBeLessThanOrEqual(width);
+    expect(
+      await dialog.locator('.research-evidence-table').evaluate((table) => {
+        const scroller = table.closest('.table-scroll')!;
+        return scroller.scrollWidth > scroller.clientWidth;
+      }),
+    ).toBe(true);
+  }
 });

@@ -244,6 +244,7 @@ function order(v: unknown): Order {
   const o = object(v);
   return {
     id: id(o.id),
+    recommendationId: id(o.recommendationId),
     approvalRequestId: nullable(o.approvalRequestId, id),
     tradingMode: text(o.tradingMode),
     market: text(o.market),
@@ -477,7 +478,8 @@ export const parseAnalysisDetail = (raw: string): Detail =>
     const approvalIds = new Set(d.approvals.map((a) => a.id));
     if (
       d.order &&
-      (d.order.market !== d.recommendation.market ||
+      (d.order.recommendationId !== d.recommendation.id ||
+        d.order.market !== d.recommendation.market ||
         (d.order.approvalRequestId !== null && !approvalIds.has(d.order.approvalRequestId)))
     )
       return invalid();

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { orderPageFixture } from './order-page-fixture';
 
 test('real HTTPS guest → own data → reload → logout → demo', async ({ page, context }) => {
   const errors: string[] = [];
@@ -33,6 +34,9 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   const filter = page.getByLabel('활동 유형');
   await filter.selectOption('ORDER');
   await expect(activities.getByRole('row')).toHaveCount(3);
+  await expect(activities.getByRole('row').filter({ hasText: '0.125 BTC' })).toContainText(
+    '체결 확인 · 미체결 잔량 취소',
+  );
   await filter.selectOption('DEPOSIT');
   await expect(activities.getByRole('row')).toHaveCount(2);
   await expect(activities).toContainText('입금 완료');
@@ -161,6 +165,8 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/research/candidates/204')).status()).toBe(404);
   expect((await request.get('/api/v1/ai-trade-analysis/recommendations/4004')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(404);
+  expect((await request.get('/api/v1/portfolio/orders?orderId=9701')).status()).toBe(404);
+  expect((await request.get('/api/v1/portfolio/realized-pnl?orderId=9712')).status()).toBe(404);
   csrf = await (await request.get('/api/v1/auth/csrf')).json();
   for (const path of [
     '/api/v1/orders',
@@ -330,6 +336,88 @@ test('realized PnL opens the owned SELL and fills from the overview link', async
   await expect(pnl).toHaveCount(0);
   expect((await page.request.get('/api/v1/portfolio/realized-pnl')).status()).toBe(401);
 });
+
+for (const flow of [
+  { width: 375, height: 812, tab: 'orders', username: 'fixture-other', order: '9701', rec: '5001' },
+  { width: 1440, height: 900, tab: 'pnl', username: 'fixture-pnl', order: '9712', rec: '5402' },
+]) {
+  test(`Back restores the owned order displaced to page two at ${flow.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: flow.width, height: flow.height });
+    await page.goto('/login');
+    await page.getByLabel('관리자 아이디').fill(flow.username);
+    await page.getByLabel('비밀번호').fill('admin-fixture-only');
+    await page.getByLabel('비밀번호').press('Enter');
+    await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+    const endpoint = '/api/v1/portfolio/' + (flow.tab === 'pnl' ? 'realized-pnl' : 'orders');
+    const initial = await page.request.get(endpoint + '?page=0&size=20');
+    expect(initial.status()).toBe(200);
+    const { size, items } = await initial.json();
+    const index = items.findIndex((item: { id: string }) => item.id === flow.order);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const firstId = Number(flow.order) * 100;
+    const nextId = firstId + size - index - 1;
+    // Put the selected order in the final slot of the first page.
+    orderPageFixture(flow.order, firstId, nextId - 1, 'insert');
+    try {
+      await page.goto(`/portfolio?tab=${flow.tab}`);
+      const title = `KRW-BTC 주문 ${flow.order} 체결 상세`;
+      const trigger = page.getByRole('button', { name: title });
+      const table = page.getByRole('table', {
+        name: flow.tab === 'pnl' ? '매도별 봇 실현손익' : '봇 주문 이력',
+      });
+      await expect(
+        table.locator('tbody tr').last().getByRole('button', { name: title }),
+      ).toBeVisible();
+      await trigger.scrollIntoViewIfNeeded();
+      await trigger.click();
+      const order = page.getByRole('dialog', { name: `주문 ${flow.order} 체결 상세` });
+      const orderFills = order.getByRole('table', { name: '개별 체결 내역' });
+      await expect(orderFills).toBeVisible();
+      const initialFills = await orderFills.locator('tbody tr').allTextContents();
+      const link = order.getByRole('link', { name: '이 주문의 AI 추천 보기' });
+      await expect(link).toHaveAttribute('href', `/ai-analysis?recommendation=${flow.rec}`);
+      await link.click();
+      const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
+      await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
+      await recommendation.locator('summary').filter({ hasText: '개별 체결 내역 보기' }).click();
+      const fills = recommendation.getByRole('table', { name: '개별 체결 내역' });
+      await expect(fills).toBeVisible();
+      await fills.scrollIntoViewIfNeeded();
+      const close = recommendation.getByRole('button', { name: '닫기', exact: true });
+      await expect(close).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: test.info().outputPath(`recommendation-${flow.width}.png`) });
+      await close.click();
+      await expect(link).toBeVisible();
+      await link.click();
+      await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
+      orderPageFixture(flow.order, nextId, nextId, 'insert');
+      const lookup = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === endpoint && url.searchParams.get('orderId') === flow.order;
+      });
+      await page.goBack();
+      expect((await lookup).status()).toBe(200);
+      await expect(link).toBeVisible();
+      await expect(orderFills.locator('tbody tr')).toHaveText(initialFills);
+      if (flow.tab === 'pnl')
+        await expect(order.getByRole('region', { name: 'FIFO 매칭분 손익' })).toContainText('98원');
+      await page.screenshot({ path: test.info().outputPath(`returned-order-${flow.width}.png`) });
+      await order.getByRole('button', { name: '닫기' }).click();
+      await expect(order).not.toBeVisible();
+      await expect(trigger).toHaveCount(0);
+      await page
+        .getByRole('button', {
+          name: flow.tab === 'pnl' ? '다음 실현손익 페이지' : '다음 주문 페이지',
+        })
+        .click();
+      await expect(trigger).toBeVisible();
+    } finally {
+      orderPageFixture(flow.order, firstId, nextId, 'remove');
+    }
+  });
+}
 
 test('API errors never become SPA HTML and missing static files stay 404', async ({ request }) => {
   const denied = await request.get('/api/v1/unlisted', { headers: { Accept: 'text/html' } });

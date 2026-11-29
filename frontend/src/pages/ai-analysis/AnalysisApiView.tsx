@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useSearchParams, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { DetailDrawer, EmptyState, Panel, SectionHeading } from '@/components/common';
 import { useAnalysisRecommendations } from '@/hooks/use-analysis-api';
+import { useAnalysisDetailNavigation } from '@/hooks/use-analysis-detail-navigation';
 import { Source, Time, Pages } from '@/pages/overview/api-components';
 import { ratioText, kstInstant } from '@/lib/overview-format';
-import type { Search, DetailReference } from '@/types/analysis-api';
+import type { Search } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
 import AnalysisApiDetail from './AnalysisApiDetail';
 const initial: Search = { from: '', to: '', market: '', action: '', page: 0, size: 20 };
@@ -18,15 +18,14 @@ export default function AnalysisApiView() {
     action: '' as Search['action'],
   });
   const [inputError, setInputError] = useState(false);
-  const [params, setParams] = useSearchParams();
-  const location = useLocation();
-  const linked = (location.state as { analysisReference?: DetailReference } | null)
-    ?.analysisReference;
-  const [selected, setSelected] = useState<DetailReference | null>(null);
+  const {
+    id,
+    reference: linked,
+    openDetail: openRecommendation,
+    closeDetail,
+  } = useAnalysisDetailNavigation('recommendation');
   const query = useAnalysisRecommendations(filter);
-  const id = params.get('recommendation');
-  const reference =
-    id !== null ? (selected?.id === id ? selected : linked?.id === id ? linked : { id }) : null;
+  const reference = id !== null ? (linked?.id === id ? linked : { id }) : null;
   return (
     <div className="page-stack">
       <SectionHeading
@@ -139,7 +138,16 @@ export default function AnalysisApiView() {
                             <Time value={r.createdAt} />
                             <div className="small mono">{r.id}</div>
                           </td>
-                          <td>{r.market}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`${r.market} · 추천 ${r.id} 보기`}
+                              onClick={() => openRecommendation(r.id, data.scope)}
+                            >
+                              {r.market}
+                            </button>
+                          </td>
                           <td>{r.action}</td>
                           <td>{ratioText(r.tradeRatio)}</td>
                           <td>{ratioText(r.confidence)}</td>
@@ -148,14 +156,7 @@ export default function AnalysisApiView() {
                             <Button
                               variant="ghost"
                               aria-label={`${r.id} 추천 상세`}
-                              onClick={() => {
-                                setSelected({ id: r.id, scope: data.scope });
-                                setParams((p) => {
-                                  const next = new URLSearchParams(p);
-                                  next.set('recommendation', r.id);
-                                  return next;
-                                });
-                              }}
+                              onClick={() => openRecommendation(r.id, data.scope)}
                             >
                               상세
                             </Button>
@@ -184,12 +185,7 @@ export default function AnalysisApiView() {
         sourceLabel="DETAIL VIEW · API · READ ONLY"
         open={id !== null}
         onOpenChange={(open) => {
-          if (!open)
-            setParams((p) => {
-              const next = new URLSearchParams(p);
-              next.delete('recommendation');
-              return next;
-            });
+          if (!open) closeDetail();
         }}
         title="추천 상세 · 조회 전용"
         description="저장된 판단과 검증된 관련 기록"

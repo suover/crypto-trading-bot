@@ -77,13 +77,14 @@ public final class AnalysisResponses {
                     a.getStatus(), a.getErrorCode(), a.getAttemptedAt(), a.getNextRetryAt());
         }
     }
-    public record Order(String id, String approvalRequestId, String tradingMode, String market,
+    public record Order(String id, String recommendationId, String approvalRequestId, String tradingMode, String market,
                         String side, String orderType, String status, String amountKrw, String quantity,
                         String price, String executedQuantity, String executedFundsKrw,
                         String averageExecutionPrice, String paidFee, String remainingQuantity,
                         Integer tradesCount, Instant executionSyncedAt, Instant createdAt, Instant updatedAt) {
         public static Order from(OrderRecord o) {
-            return new Order(AnalysisResponses.id(o.getId()), AnalysisResponses.id(o.getApprovalRequestId()),
+            return new Order(AnalysisResponses.id(o.getId()), AnalysisResponses.id(o.getRecommendationId()),
+                    AnalysisResponses.id(o.getApprovalRequestId()),
                     o.getTradingMode(), o.getMarket(), o.getSide(), o.getOrderType(), o.getStatus(),
                     decimal(o.getAmountKrw()), decimal(o.getQuantity()), decimal(o.getPrice()),
                     decimal(o.getExecutedQuantity()), decimal(o.getExecutedFundsKrw()),

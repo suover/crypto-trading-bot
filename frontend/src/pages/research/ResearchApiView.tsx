@@ -202,6 +202,10 @@ function Candidates() {
   const [selected, setSelected] = useState<LongString | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const query = useResearchCandidates(filters);
+  function showCandidate(id: LongString, button: HTMLButtonElement) {
+    opener.current = button;
+    setSelected(id);
+  }
   function update(patch: Partial<CandidateFilters>) {
     setFilters((previous) => ({ ...previous, ...patch, page: 0 }));
   }
@@ -334,7 +338,15 @@ function Candidates() {
                   <tbody>
                     {data.items.map((c) => (
                       <tr key={c.id}>
-                        <th scope="row">{c.policyName}</th>
+                        <th scope="row">
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={(e) => showCandidate(c.id, e.currentTarget)}
+                          >
+                            {c.policyName}
+                          </button>
+                        </th>
                         <td>{c.id}</td>
                         <td>
                           <Time value={c.registeredAt} />
@@ -347,10 +359,7 @@ function Candidates() {
                           <Button
                             variant="ghost"
                             aria-label={c.policyName + ' API 상세보기'}
-                            onClick={(e) => {
-                              opener.current = e.currentTarget;
-                              setSelected(c.id);
-                            }}
+                            onClick={(e) => showCandidate(c.id, e.currentTarget)}
                           >
                             상세보기
                           </Button>

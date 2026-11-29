@@ -66,7 +66,7 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   await expect(page.getByRole('columnheader', { name: '원장 기록 시각 · KST' })).toBeVisible();
   const title = `주문 ${order.id} 체결 상세`;
   const drawer = page.getByRole('dialog', { name: title });
-  const close = drawer.getByRole('button', { name: 'Close' });
+  const close = drawer.getByRole('button', { name: '닫기' });
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 720 });
     await expect(drawer).toBeInViewport({ ratio: 1 });
@@ -77,7 +77,8 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   await close.click();
   await expect(drawer).toHaveCount(0);
   await page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }).click();
-  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
+  await close.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();

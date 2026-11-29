@@ -102,6 +102,7 @@ export const analysisDetail = {
   ],
   order: {
     id: '9701',
+    recommendationId: analysisBigId,
     approvalRequestId: '9501',
     tradingMode: 'LIVE',
     market: 'KRW-BTC',

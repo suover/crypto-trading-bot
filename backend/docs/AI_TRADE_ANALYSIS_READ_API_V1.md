@@ -88,7 +88,7 @@ feature_data 전체를 반환하지 않습니다. timeframes 중 15m/1h/4h/1d만
 
 - approvals: id/status/expiresAt/approvedAt/rejectedAt/createdAt/updatedAt. 서버 현재 시각으로 EXPIRED를 재판정하지 않습니다.
 - executionAttempts: id/approvalRequestId/orderLogId/tradingMode/attemptNumber/status/errorCode/attemptedAt/nextRetryAt.
-- order: id/approvalRequestId/tradingMode/market/side/orderType/status/amountKrw/quantity/price 및 executedQuantity/executedFundsKrw/averageExecutionPrice/paidFee/remainingQuantity/tradesCount/executionSyncedAt/createdAt/updatedAt.
+- order: id/recommendationId/approvalRequestId/tradingMode/market/side/orderType/status/amountKrw/quantity/price 및 executedQuantity/executedFundsKrw/averageExecutionPrice/paidFee/remainingQuantity/tradesCount/executionSyncedAt/createdAt/updatedAt.
 - amountKrw/quantity/price의 기존 의미는 유지하고 executed*와 구분합니다. 평균가·수수료·수량을 다른 필드에서 보충 계산하지 않습니다.
 - LIVE_UNKNOWN은 미확정으로 남습니다. LIVE_EXECUTED_CANCELLED의 양수 체결은 취소된 체결이 아니며 미체결 잔량 취소 상태와 구분해야 합니다.
 - MOCK/LIVE를 합산하지 않습니다. 분석의 AI_APPROVAL은 주문 tradingMode를 대신하지 않습니다.

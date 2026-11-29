@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -21,6 +20,7 @@ import {
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
+import { useAnalysisDetailNavigation } from '@/hooks/use-analysis-detail-navigation';
 import { dateTime, krw, quantity, ratio, percent } from '@/lib/format';
 import type { AnalysisRun, ApprovalStatus, DashboardData, TradeAction } from '@/types/dashboard';
 import { selectAnalyses, type AnalysisFilters } from './analysis-selectors';
@@ -243,14 +243,13 @@ export default function AnalysisDemoView() {
   const { data } = useDashboardData();
   const [filters, setFilters] = useState<AnalysisFilters>(initialFilters);
   const [page, setPage] = useState(1);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { id: selectedId, openDetail, closeDetail } = useAnalysisDetailNavigation('analysis');
   if (!data) return null;
 
   const filtered = selectAnalyses(data.analyses, filters, data.asOf);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const selectedId = searchParams.get('analysis');
   const selected = data.analyses.find((analysis) => analysis.id === selectedId);
   const counts = (action: TradeAction) =>
     data.analyses.filter((analysis) => analysis.recommendation.action === action).length;
@@ -258,14 +257,6 @@ export default function AnalysisDemoView() {
   function updateFilters(next: Partial<AnalysisFilters>) {
     setFilters((current) => ({ ...current, ...next }));
     setPage(1);
-  }
-
-  function closeDetail() {
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      next.delete('analysis');
-      return next;
-    });
   }
 
   return (
@@ -424,7 +415,14 @@ export default function AnalysisDemoView() {
                             {symbol.slice(0, 1)}
                           </span>
                           <div>
-                            <strong>{symbol}</strong>
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`${recommendation.market} · ${analysis.id} 보기`}
+                              onClick={() => openDetail(analysis.id)}
+                            >
+                              {symbol}
+                            </button>
                             <span className="table-subtext">{recommendation.market}</span>
                           </div>
                         </div>
@@ -455,13 +453,7 @@ export default function AnalysisDemoView() {
                           variant="ghost"
                           size="icon"
                           aria-label={`${analysis.id} 분석 상세`}
-                          onClick={() =>
-                            setSearchParams((previous) => {
-                              const next = new URLSearchParams(previous);
-                              next.set('analysis', analysis.id);
-                              return next;
-                            })
-                          }
+                          onClick={() => openDetail(analysis.id)}
                         >
                           <Eye size={16} />
                         </Button>

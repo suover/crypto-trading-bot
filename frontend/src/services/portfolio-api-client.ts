@@ -22,6 +22,8 @@ function checkedPage<T extends Page<unknown>>(data: T, page: number) {
 }
 
 export type ActivityType = ReturnType<typeof parseActivityPage>['items'][number]['activityType'];
+export type OrderHistorySource = 'orders' | 'realized-pnl';
+export type RealizedSell = ReturnType<typeof parseRealizedPnlPage>['items'][number];
 
 export const portfolioApi = {
   activitySyncStatus(signal?: AbortSignal) {
@@ -56,6 +58,26 @@ export const portfolioApi = {
     return readAccountApi(
       `/api/v1/portfolio/orders?${pageQuery(page)}`,
       (raw) => checkedPage(parseOrderPage(raw), page),
+      signal,
+    );
+  },
+  orderById(source: OrderHistorySource, orderId: string, scope: Scope, signal?: AbortSignal) {
+    if (!validId(orderId)) throw new OverviewApiError('input');
+    return readAccountApi(
+      `/api/v1/portfolio/${source}?orderId=${orderId}`,
+      (raw) => {
+        const result = source === 'orders' ? parseOrderPage(raw) : parseRealizedPnlPage(raw);
+        const [item] = result.items;
+        if (
+          result.page !== 0 ||
+          result.size !== 1 ||
+          result.totalElements !== '1' ||
+          item?.id !== orderId ||
+          !sameScope(result.scope, scope)
+        )
+          throw new OverviewApiError('consistency');
+        return { scope: result.scope, item, generatedAt: result.generatedAt };
+      },
       signal,
     );
   },

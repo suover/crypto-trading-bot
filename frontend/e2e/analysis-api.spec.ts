@@ -110,6 +110,17 @@ test('outcome failure leaves the recommendation and execution visible', async ({
   );
   await expect(page.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
 });
+test('closing a directly entered recommendation replaces the URL with its list', async ({
+  page,
+}) => {
+  await page.goto('/overview');
+  await page.goto(`/ai-analysis?recommendation=${analysisBigId}`);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/ai-analysis$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/overview$/);
+});
 test('Overview actual link enters API mode with expected scope', async ({ page }) => {
   await page.goto('/overview');
   await page
@@ -135,12 +146,16 @@ for (const width of [375, 1440]) {
     await page.screenshot({ path: info.outputPath('analysis-api-dark.png'), fullPage: true });
     await page.getByRole('button', { name: '라이트 모드로 전환' }).click();
     await expect(page.locator('html')).toHaveClass('light');
-    await page.getByRole('button', { name: `${analysisBigId} 추천 상세` }).click();
+    const market = page.getByRole('button', { name: `KRW-BTC · 추천 ${analysisBigId} 보기` });
+    await market.click();
     await expect(page.getByRole('table', { name: 'API 당시 후보' })).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
     await page.screenshot({ path: info.outputPath('analysis-detail-light.png'), fullPage: true });
+    await page.keyboard.press('Escape');
+    await expect(market).toBeFocused();
+    expect(await market.evaluate((el) => el.closest('.table-scroll')?.scrollLeft)).toBe(0);
     expect(errors).toEqual([]);
   });
 }

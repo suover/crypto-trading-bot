@@ -242,6 +242,8 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 
 Portfolio 경로는 `page`(0부터 시작)와 `size`로 페이지를 조회합니다. 주문과 실현손익은 주문 생성 시각과 주문 ID 내림차순, 개별 체결은 원장 ID 오름차순입니다. `recordedAt`은 봇이 체결을 원장에 저장한 시각입니다. 주문 수수료는 주문 단위로 반환하며, 누락된 체결 값은 `null`로 유지합니다. 다른 사용자의 주문 및 없는 주문의 체결 조회는 동일한 404를 반환합니다.
 
+주문 이력과 실현손익은 `?orderId=9712`처럼 주문 ID 하나로도 조회할 수 있습니다. 로그인한 사용자의 조회 범위에서 일치하는 항목을 기존 페이지 형식(`page=0`, `size=1`)으로 반환합니다. 해당 주문이나 매도 손익이 없거나 다른 사용자의 기록이면 404입니다. ID 조회에 다른 파라미터를 함께 보내거나 ID가 중복되거나 유효하지 않으면 400입니다.
+
 실현손익 응답은 `FULLY_MATCHED`, `PARTIALLY_MATCHED`, `UNMATCHED` 상태와 인식 매도 순액·수수료·매수 원가·실현손익을 저장값 그대로 반환합니다. 항목 ID는 연결된 매도 주문 ID입니다. 부분 매칭의 금액은 매칭분에 해당하고, 미매칭 금액은 `null`입니다.
 
 파라미터·응답·오류의 전체 계약은 [Research Read API v1](docs/RESEARCH_READ_API_V1.md), [Overview Read API v1](docs/OVERVIEW_READ_API_V1.md), [AI Trade Analysis Read API v1](docs/AI_TRADE_ANALYSIS_READ_API_V1.md)을 참고하세요. Overview는 nullable 지표와 PARTIAL/BASELINE을 보존하며 성과를 재계산하지 않습니다. Bot PnL은 계좌 수익률이 아닌 user/exchange 단위 FIFO 인식 실현손익입니다.

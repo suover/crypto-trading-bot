@@ -185,6 +185,7 @@ export default function OverviewDemoView() {
                           className="text-button"
                           style={{ color: 'var(--text)' }}
                           to={`/ai-analysis?analysis=${run.id}`}
+                          state={{ analysisDetailFromApp: true }}
                         >
                           {dateTime(run.startedAt)}
                         </Link>
@@ -207,6 +208,7 @@ export default function OverviewDemoView() {
                           aria-label={`${run.id} 분석 상세`}
                           className="text-button"
                           to={`/ai-analysis?analysis=${run.id}`}
+                          state={{ analysisDetailFromApp: true }}
                         >
                           <ArrowUpRight size={16} />
                         </Link>

@@ -397,7 +397,10 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
                             <Link
                               className="text-button"
                               to={`/ai-analysis?recommendation=${r.id}`}
-                              state={{ analysisReference: { id: r.id, scope: data.scope } }}
+                              state={{
+                                analysisDetailFromApp: true,
+                                analysisReference: { id: r.id, scope: data.scope },
+                              }}
                               aria-label={`${r.id} 실제 추천 상세`}
                             >
                               상세 조회

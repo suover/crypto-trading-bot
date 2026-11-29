@@ -1,5 +1,5 @@
 import { lazy, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowUpRight, CircleHelp, Eye, Search, ShieldCheck, Wallet } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import {
@@ -29,6 +29,13 @@ import {
 import './portfolio.css';
 
 type PortfolioTab = 'holdings' | 'orders' | 'pnl';
+interface DemoOrderView {
+  orderSearch: string;
+  orderSide: string;
+  orderSort: string;
+  orderPage: number;
+  selectedOrderId: string;
+}
 const PAGE_SIZE = 4;
 const PortfolioApiView = lazy(() => import('./PortfolioApiView'));
 
@@ -130,7 +137,11 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
         )}
       </div>
       {analysisId && (
-        <Link className="text-link" to={`/ai-analysis?analysis=${encodeURIComponent(analysisId)}`}>
+        <Link
+          className="text-link"
+          to={`/ai-analysis?analysis=${encodeURIComponent(analysisId)}`}
+          state={{ analysisDetailFromApp: true }}
+        >
           연결된 AI 분석 보기 <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
       )}
@@ -151,16 +162,32 @@ export default function PortfolioPage() {
 
 function PortfolioDemoView() {
   const { data } = useDashboardData();
-  const [tab, setTab] = useState<PortfolioTab>('holdings');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const orderView: DemoOrderView | undefined = location.state?.demoOrderView;
+  const selectedOrderId = orderView?.selectedOrderId;
+  const [tab, setTab] = useState<PortfolioTab>(orderView ? 'orders' : 'holdings');
   const [positionSearch, setPositionSearch] = useState('');
   const [positionSort, setPositionSort] = useState<PositionSort>('value-desc');
   const [positionPage, setPositionPage] = useState(1);
-  const [orderSearch, setOrderSearch] = useState('');
-  const [orderSide, setOrderSide] = useState('ALL');
-  const [orderSort, setOrderSort] = useState('newest');
-  const [orderPage, setOrderPage] = useState(1);
+  const [orderSearch, setOrderSearch] = useState(orderView?.orderSearch ?? '');
+  const [orderSide, setOrderSide] = useState(orderView?.orderSide ?? 'ALL');
+  const [orderSort, setOrderSort] = useState(orderView?.orderSort ?? 'newest');
+  const [orderPage, setOrderPage] = useState(orderView?.orderPage ?? 1);
   const [pnlStatus, setPnlStatus] = useState('ALL');
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  function openOrder(id: string) {
+    const demoOrderView: DemoOrderView = {
+      selectedOrderId: id,
+      orderSearch,
+      orderSide,
+      orderSort,
+      orderPage,
+    };
+    void navigate(location.pathname + location.search, {
+      preventScrollReset: true,
+      state: { ...location.state, demoOrderView },
+    });
+  }
   if (!data) return null;
 
   const { summary, positions, performance, orders, botPnl } = data.portfolio;
@@ -536,7 +563,16 @@ function PortfolioDemoView() {
                           {dateTime(order.createdAt)}
                           <div className="table-subtext mono">{order.id}</div>
                         </td>
-                        <td className="mono">{order.market}</td>
+                        <td className="mono">
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-label={`${order.market} · ${order.id} 보기`}
+                            onClick={() => openOrder(order.id)}
+                          >
+                            {order.market}
+                          </button>
+                        </td>
                         <td>
                           <StatusBadge status={order.side} />
                         </td>
@@ -552,7 +588,7 @@ function PortfolioDemoView() {
                             variant="ghost"
                             size="icon"
                             aria-label={`${order.id} 체결 상세`}
-                            onClick={() => setSelectedOrderId(order.id)}
+                            onClick={() => openOrder(order.id)}
                           >
                             <Eye size={16} />
                           </Button>
@@ -674,7 +710,7 @@ function PortfolioDemoView() {
       <DetailDrawer
         open={Boolean(selectedOrderId)}
         onOpenChange={(open) => {
-          if (!open) setSelectedOrderId(null);
+          if (!open) void navigate(-1);
         }}
         title={selectedOrder ? `${selectedOrder.market} 체결 기록` : '체결 기록 없음'}
         description="Execution & Fill Ledger · Demo / Mock · 조회 전용"

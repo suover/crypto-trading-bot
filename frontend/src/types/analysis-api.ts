@@ -93,6 +93,7 @@ export interface Attempt {
 }
 export interface Order {
   id: string;
+  recommendationId: string;
   approvalRequestId: string | null;
   tradingMode: string;
   market: string;

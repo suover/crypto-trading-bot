@@ -249,7 +249,10 @@ DROP EXTENSION pgcrypto;
             f"https://127.0.0.1:{port}/healthz", context=context
         ) as response:
             assert response.status == 200
-        browser_env = env | {"WEB_TEST_URL": f"https://127.0.0.1:{port}"}
+        browser_env = env | {
+            "WEB_TEST_URL": f"https://127.0.0.1:{port}",
+            "WEB_TEST_DB_CONTAINER": name,
+        }
         print("Testing browser and HTTP security through HTTPS", flush=True)
         print(
             run(
