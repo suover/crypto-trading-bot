@@ -87,11 +87,54 @@ test('chart range changes actual point count and Demo scenario switching', async
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByLabel('데모 데이터 상태').selectOption('empty');
   await expect(page.getByText('선택한 기간의 자산 데이터가 없습니다')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '데모 예시' })).toHaveCount(0);
   await page.getByLabel('데모 데이터 상태').selectOption('partial');
   await expect(page.locator('.metric-highlight .metric-value')).toHaveText('—');
   await page.getByLabel('데모 데이터 상태').selectOption('normal');
   await expect(page.locator('.metric-highlight .metric-value')).toHaveText('₩24,851,600');
 });
+
+for (const width of [375, 1440]) {
+  test(`public home opens the trade and research examples at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/');
+    const examples = page.getByRole('navigation', { name: '데모 예시' });
+    const tradeLink = examples.getByRole('link', { name: 'AI 추천에서 체결까지 보기' });
+    const researchLink = examples.getByRole('link', { name: '전략 후보 탈락 이유 보기' });
+    await expect(tradeLink).toBeInViewport({ ratio: 1 });
+    await expect(researchLink).toBeInViewport({ ratio: 1 });
+
+    await tradeLink.click();
+    const recommendation = page.getByRole('dialog');
+    await expect(recommendation).toContainText('RUN-1270');
+    await recommendation.getByRole('link', { name: '주문 상세 보기' }).click();
+    const order = page.getByRole('dialog', { name: 'KRW-BTC 체결 기록' });
+    await expect(order).toContainText('ORDER-270');
+    await expect(order.getByRole('heading', { name: '개별 체결 · 1건' })).toBeVisible();
+    await page.goBack();
+    await expect(recommendation).toContainText('RUN-1270');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/overview$/);
+
+    await researchLink.click();
+    const candidate = page.getByRole('dialog', { name: 'Momentum Balanced' });
+    await expect(candidate).toContainText(
+      '1시간 비용 차감 승률과 평균 초과수익이 기준에 미달합니다.',
+    );
+    await expect(candidate.getByRole('tab', { name: 'Forward' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(candidate.getByText('FORWARD_COST_WIN_RATE', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(candidate).toBeVisible();
+    await candidate.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(candidate).not.toBeVisible();
+    await expect(page).toHaveURL(/\/research$/);
+    await page.goBack();
+    await expect(researchLink).toBeVisible();
+  });
+}
 
 test('analysis filters, pages, detail drawer keyboard and mobile bounds', async ({
   page,

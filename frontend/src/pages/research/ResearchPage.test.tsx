@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { dashboardData } from '../../data/mock/dashboard';
 import ResearchPage from './ResearchPage';
@@ -8,9 +9,13 @@ vi.mock('../../hooks/use-dashboard-data', () => ({
   useDashboardData: () => ({ data: dashboardData }),
 }));
 
+function renderResearch() {
+  render(<ResearchPage />, { wrapper: MemoryRouter });
+}
+
 describe('Research workspace', () => {
   it('keeps research candidates inactive and renders source lifecycle records', () => {
-    render(<ResearchPage />);
+    renderResearch();
     expect(
       screen.getByRole('heading', { name: '증거를 쌓고, 정책을 검증합니다.' }),
     ).toBeInTheDocument();
@@ -27,7 +32,7 @@ describe('Research workspace', () => {
 
   it('filters by real Gate status and searches candidate IDs with an empty state', async () => {
     const user = userEvent.setup();
-    render(<ResearchPage />);
+    renderResearch();
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Promotion Gate 상태 필터' }),
       'NOT_ELIGIBLE',
@@ -50,7 +55,7 @@ describe('Research workspace', () => {
 
   it('changes comparison data without changing the active runtime policy', async () => {
     const user = userEvent.setup();
-    render(<ResearchPage />);
+    renderResearch();
     await user.selectOptions(screen.getByRole('combobox', { name: '비교할 연구 후보' }), 'RPC-103');
     expect(screen.getByLabelText('후보 Liquidity')).toHaveTextContent('40%');
     expect(screen.getByText('BASELINE')).toBeInTheDocument();
@@ -63,7 +68,7 @@ describe('Research workspace', () => {
 
   it('opens provenance and Gate details, supports keyboard tabs and closes with Escape', async () => {
     const user = userEvent.setup();
-    render(<ResearchPage />);
+    renderResearch();
     await user.click(screen.getByRole('button', { name: 'Momentum Balanced 상세보기' }));
     const dialog = screen.getByRole('dialog', { name: 'Momentum Balanced' });
     expect(within(dialog).getByText('RS-1082')).toBeInTheDocument();
@@ -86,7 +91,7 @@ describe('Research workspace', () => {
 
   it('shows Shadow enrollment independently of human approval and Full LIVE activation', async () => {
     const user = userEvent.setup();
-    render(<ResearchPage />);
+    renderResearch();
     await user.click(screen.getByRole('button', { name: 'Liquidity Defensive 상세보기' }));
     const dialog = screen.getByRole('dialog', { name: 'Liquidity Defensive' });
     await user.click(within(dialog).getByRole('tab', { name: 'Shadow' }));
@@ -98,7 +103,7 @@ describe('Research workspace', () => {
 
   it('does not label missing integrity checks as a successful Gate', async () => {
     const user = userEvent.setup();
-    render(<ResearchPage />);
+    renderResearch();
     await user.selectOptions(screen.getByRole('combobox', { name: '비교할 연구 후보' }), 'RPC-105');
     expect(screen.getByText(/제공된 검증 항목이 없습니다/)).toBeInTheDocument();
     expect(

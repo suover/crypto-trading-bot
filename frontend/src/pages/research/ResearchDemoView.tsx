@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   ArrowRight,
   Check,
@@ -545,6 +546,7 @@ function CandidateDetail({
 
 export default function ResearchDemoView() {
   const { data } = useDashboardData();
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [gateFilter, setGateFilter] = useState('ALL');
   const [sort, setSort] = useState('newest');
@@ -553,7 +555,10 @@ export default function ResearchDemoView() {
   if (!data) return null;
 
   const { candidates, baselineWeights, runtimePolicy, lifecycle } = data.research;
-  const selected = candidates.find((candidate) => candidate.id === selectedId) ?? candidates[0];
+  const linkedId = params.get('demoCandidate');
+  const linkedCandidate = candidates.find((candidate) => candidate.id === linkedId);
+  const selected =
+    linkedCandidate ?? candidates.find((candidate) => candidate.id === selectedId) ?? candidates[0];
   const filtered = candidates
     .filter((candidate) => {
       const matchesSearch = `${candidate.id} ${candidate.name}`
@@ -864,8 +869,16 @@ export default function ResearchDemoView() {
       </div>
 
       <DetailDrawer
-        open={drawerOpen && !!selected}
-        onOpenChange={setDrawerOpen}
+        open={!!selected && (drawerOpen || !!linkedCandidate)}
+        onOpenChange={(open) => {
+          setDrawerOpen(open);
+          if (!open && linkedCandidate) {
+            setSelectedId(linkedCandidate.id);
+            const next = new URLSearchParams(params);
+            next.delete('demoCandidate');
+            setParams(next, { replace: true, preventScrollReset: true });
+          }
+        }}
         title={selected?.name ?? '정책 상세'}
         description="후보 provenance와 검증 근거 · Mock 조회 전용"
       >

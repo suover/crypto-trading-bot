@@ -24,6 +24,9 @@ import { PortfolioChart } from '@/components/charts/PortfolioChart';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
 import { dateOnly, dateTime, krw, percent, quantity, ratio, toNumber } from '@/lib/format';
 
+const tradeExampleId = 'RUN-1270';
+const researchExampleId = 'RPC-104';
+
 export default function OverviewDemoView() {
   const { data } = useDashboardData();
   if (!data) return null;
@@ -36,6 +39,13 @@ export default function OverviewDemoView() {
   const latestGate = research.candidates
     .slice()
     .sort((a, b) => b.gate.evaluatedAt.localeCompare(a.gate.evaluatedAt))[0]?.gate;
+  const exampleOrderId = analyses.find((run) => run.id === tradeExampleId)?.recommendation.orderId;
+  const hasTradeExample = portfolio.orders.some(
+    (order) => order.id === exampleOrderId && order.fills.length > 0,
+  );
+  const hasResearchExample = research.candidates.some(
+    (candidate) => candidate.id === researchExampleId && candidate.gate.status === 'NOT_ELIGIBLE',
+  );
   return (
     <div className="page-stack">
       <SectionHeading
@@ -49,6 +59,27 @@ export default function OverviewDemoView() {
           </span>
         }
       />
+      {(hasTradeExample || hasResearchExample) && (
+        <nav aria-label="데모 예시" className="flex flex-wrap gap-2">
+          {hasTradeExample && (
+            <Button variant="outline" asChild>
+              <Link
+                to={`/ai-analysis?analysis=${tradeExampleId}`}
+                state={{ analysisDetailFromApp: true }}
+              >
+                AI 추천에서 체결까지 보기 <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+          {hasResearchExample && (
+            <Button variant="outline" asChild>
+              <Link to={`/research?demoCandidate=${researchExampleId}`}>
+                전략 후보 탈락 이유 보기 <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+        </nav>
+      )}
       <div className="grid-metrics">
         <MetricCard
           className="metric-highlight"

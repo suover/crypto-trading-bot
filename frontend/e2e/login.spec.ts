@@ -41,6 +41,8 @@ for (const width of [375, 1440]) {
     });
     await page.goto('/overview');
     await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
+    const examples = page.getByRole('navigation', { name: '데모 예시' });
+    await expect(examples.getByRole('link')).toHaveCount(2);
     await page.getByRole('link', { name: '관리자 로그인' }).click();
     await expect(page).toHaveURL(/\/login$/);
     expect(reads).toBe(0);
@@ -50,6 +52,7 @@ for (const width of [375, 1440]) {
     await page.getByLabel('비밀번호').press('Enter');
     await expect(page).toHaveURL(/\/overview$/);
     await expect(page.getByRole('table', { name: 'API 성과 이력' })).toBeVisible();
+    await expect(examples).toHaveCount(0);
     const storage = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
     expect(storage).not.toContain('fixture-only-password');
     expect(storage).not.toContain('masked-fixture');
@@ -66,6 +69,7 @@ for (const width of [375, 1440]) {
       true,
     );
     await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
+    await expect(examples.getByRole('link')).toHaveCount(2);
   });
 }
 
