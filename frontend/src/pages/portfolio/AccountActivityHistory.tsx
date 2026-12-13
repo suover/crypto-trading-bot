@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Panel } from '@/components/common';
 import { accountReadOptions } from '@/hooks/use-overview-api';
-import { decimalText, moneyText } from '@/lib/overview-format';
+import { decimalText, moneySummary, moneyText } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { portfolioApi, type ActivityType } from '@/services/portfolio-api-client';
 import type { Scope } from '@/types/overview-api';
@@ -176,11 +176,18 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                               {decimalText(row.executedQuantity)}
                               {row.executedQuantity !== null && ' ' + row.market.split('-')[1]}
                               {row.executedFundsKrw !== null && (
-                                <span className="table-subtext">
-                                  {moneyText(row.executedFundsKrw)}
+                                <span
+                                  className="table-subtext"
+                                  title={moneyText(row.executedFundsKrw)}
+                                >
+                                  {moneySummary(row.executedFundsKrw)}
                                 </span>
                               )}
                             </>
+                          ) : row.currency === 'KRW' ? (
+                            <span title={moneyText(row.transferAmount)}>
+                              {moneySummary(row.transferAmount)}
+                            </span>
                           ) : (
                             decimalText(row.transferAmount) + ' ' + row.currency
                           )}

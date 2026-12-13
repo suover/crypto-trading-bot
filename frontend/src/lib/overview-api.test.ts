@@ -7,8 +7,12 @@ import {
 } from './overview-api-parser';
 import {
   decimalText,
+  moneySummary,
   moneyText,
+  percentSummary,
   percentText,
+  priceSummary,
+  ratioSummary,
   ratioText,
   valueTone,
   kstInstant,
@@ -149,6 +153,34 @@ describe('exact decimal display', () => {
     expect(kstInstant('2026-01-01T09:00')).toBe('2026-01-01T00:00:00.000Z');
     expect(kstInstant('')).toBe('');
     expect(() => kstInstant('2026-02-30T09:00')).toThrow();
+  });
+});
+
+describe('display precision for summaries', () => {
+  it.each([
+    ['94156.70032481', '94,157원'],
+    ['9007199254740999.5', '9,007,199,254,741,000원'],
+    ['-12345.5000', '-12,346원'],
+    ['0.00030504', '1원 미만'],
+    ['-0.00030504', '-(1원 미만)'],
+    ['-0.0000', '0원'],
+    [null, '미기록'],
+  ])('summarizes won %s as %s', (value, expected) => {
+    expect(moneySummary(value)).toBe(expected);
+  });
+
+  it('keeps percentage units, signs and small prices meaningful', () => {
+    expect(moneySummary('737.6118760488', true)).toBe('+738원');
+    expect(percentSummary('-17.3294430393')).toBe('-17.33%');
+    expect(percentSummary('0.00001')).toBe('0.01% 미만');
+    expect(percentSummary('-0.00001')).toBe('-(0.01% 미만)');
+    expect(percentSummary('0')).toBe('0%');
+    expect(ratioSummary('0.123456789')).toBe('12.35%');
+    expect(ratioSummary('0.00000001')).toBe('0.01% 미만');
+    expect(priceSummary('0.00030504', '원')).toBe('0.000305원');
+    expect(priceSummary('-0.00000000012345')).toBe('-0.000000000123');
+    expect(priceSummary('0')).toBe('0');
+    expect(priceSummary(null, '원')).toBe('미기록');
   });
 });
 describe('stored performance chart segments', () => {

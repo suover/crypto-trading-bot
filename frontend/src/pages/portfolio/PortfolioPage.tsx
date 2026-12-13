@@ -20,6 +20,7 @@ import { useLinkedOrderNavigation } from '@/hooks/use-linked-order-navigation';
 import { useOverviewSource } from '@/hooks/use-overview-source';
 import { ApiSessionBoundary } from '@/components/auth/ApiSessionBoundary';
 import { dateTime, krw, percent, quantity, toNumber } from '@/lib/format';
+import { decimalText, moneyText } from '@/lib/overview-format';
 import type { OrderExecution } from '@/types/dashboard';
 import {
   allocationGroups,
@@ -75,19 +76,19 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
         </div>
         <div>
           <span className="stat-label">총 체결 수량</span>
-          <strong className="stat-value">{quantity(order.executedQuantity)}</strong>
+          <strong className="stat-value">{decimalText(order.executedQuantity)}</strong>
         </div>
         <div>
           <span className="stat-label">평균 체결가</span>
-          <strong className="stat-value">{krw(order.averagePriceKrw)}</strong>
+          <strong className="stat-value">{moneyText(order.averagePriceKrw)}</strong>
         </div>
         <div>
           <span className="stat-label">체결 금액</span>
-          <strong className="stat-value">{krw(order.executedFundsKrw)}</strong>
+          <strong className="stat-value">{moneyText(order.executedFundsKrw)}</strong>
         </div>
         <div>
           <span className="stat-label">지불 수수료</span>
-          <strong className="stat-value">{krw(order.feeKrw)}</strong>
+          <strong className="stat-value">{moneyText(order.feeKrw)}</strong>
         </div>
       </div>
       {order.status === 'LIVE_UNKNOWN' && (
@@ -121,10 +122,10 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
                       {dateTime(fill.filledAt)}
                       <div className="table-subtext mono">{fill.id}</div>
                     </td>
-                    <td className="numeric">{quantity(fill.quantity)}</td>
-                    <td className="numeric">{krw(fill.priceKrw)}</td>
-                    <td className="numeric">{krw(fill.fundsKrw)}</td>
-                    <td className="numeric">{krw(fill.feeKrw)}</td>
+                    <td className="numeric">{decimalText(fill.quantity)}</td>
+                    <td className="numeric">{moneyText(fill.priceKrw)}</td>
+                    <td className="numeric">{moneyText(fill.fundsKrw)}</td>
+                    <td className="numeric">{moneyText(fill.feeKrw)}</td>
                   </tr>
                 ))}
               </tbody>

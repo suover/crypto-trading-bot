@@ -111,7 +111,8 @@ export default function OverviewDemoView() {
           icon={<ArrowUpRight />}
           detail={
             <span>
-              입증된 FIFO 매칭분 <StatusBadge status={portfolio.botPnl.accountingStatus} />
+              {portfolio.botPnl.accountingStatus === 'PARTIAL' && '일부 거래 반영 · '}
+              원가를 확인한 체결만 반영
             </span>
           }
         />
@@ -123,7 +124,7 @@ export default function OverviewDemoView() {
               <span
                 style={{ fontSize: 14, fontWeight: 400, color: 'var(--text-muted)', marginLeft: 6 }}
               >
-                assets
+                종
               </span>
             </>
           }
@@ -198,7 +199,7 @@ export default function OverviewDemoView() {
                     <th>마켓</th>
                     <th>판단</th>
                     <th className="numeric">
-                      Confidence{' '}
+                      모델 신뢰도{' '}
                       <InfoTip label="모델이 보고한 신뢰도입니다. 통계적으로 검증된 성공 확률이 아닙니다." />
                     </th>
                     <th className="numeric">거래 비율</th>

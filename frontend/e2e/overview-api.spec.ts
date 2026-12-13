@@ -40,9 +40,12 @@ test('session-selected API, exact values, server filters/pages, missing capabili
   const valuation = page.getByRole('article').filter({ hasText: '총 계좌 평가금액' });
   await expect(valuation).toContainText('평가 기준 시각 · 2026.01.04 09:00 KST');
   await expect(valuation.locator('time')).toHaveAttribute('datetime', observedAt);
+  await expect(page.getByText('12,345,678,901,234,567,890원', { exact: true })).toBeVisible();
+  await page.getByText('계좌 평가·성과 집계 상세', { exact: true }).click();
   await expect(
     page.getByText('12,345,678,901,234,567,890.123456789원', { exact: true }),
   ).toBeVisible();
+  await page.getByText('계좌 평가·성과 집계 상세', { exact: true }).click();
   await expect(
     page
       .getByRole('table', { name: 'API 보유 자산' })
@@ -154,12 +157,50 @@ for (const width of [375, 1440]) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width, height: 1000 });
+    const portfolio = {
+      ...overviewSummary.portfolio!,
+      valuationStatus: 'COMPLETE',
+      totalValueKrw: '94156.70032481',
+      cashTotalKrw: '53152.37914832',
+    };
+    await page.route('**/api/v1/overview/summary', (route) =>
+      route.fulfill({
+        json: {
+          ...overviewSummary,
+          portfolio,
+          performance: {
+            ...overviewSummary.performance!,
+            performanceStatus: 'COMPLETE',
+            cumulativeReturnPercentage: '-17.3294430393',
+            performanceIndex: '82.6705569607',
+            safeReason: null,
+          },
+          botPnl: { ...overviewSummary.botPnl!, recognizedRealizedPnlKrw: '737.6118760488' },
+        },
+      }),
+    );
+    await page.route('**/api/v1/overview/positions', (route) =>
+      route.fulfill({
+        json: {
+          ...overviewPositions,
+          portfolio,
+          items: [{ ...overviewPositions.items[0], marketValueKrw: '0.00030504' }],
+        },
+      }),
+    );
     await page.goto('/overview');
     await expect(page.getByRole('table', { name: 'API 성과 이력' })).toBeVisible();
+    await expect(page.getByText('94,157원', { exact: true })).toBeVisible();
+    await expect(page.getByText('-17.33%', { exact: true })).toBeVisible();
+    await expect(page.getByText('+738원', { exact: true })).toBeVisible();
+    await expect(page.getByTitle('0.00030504원')).toHaveText('1원 미만');
+    await expect(page.getByText('평가가 가능한 자산과 현금의 합계', { exact: true })).toHaveCount(
+      0,
+    );
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('overview-api-dark.png'), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath('overview-api-dark.png') });
     await page.getByRole('button', { name: '라이트 모드로 전환' }).click();
     await expect(page.locator('html')).toHaveClass('light');
     await page.screenshot({ path: testInfo.outputPath('overview-api-light.png'), fullPage: true });

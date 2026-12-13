@@ -97,7 +97,8 @@ describe('Overview API view', () => {
     setup();
     await screen.findByRole('table', { name: 'API 보유 자산' });
     expect(screen.getByText('12,345,678,901,234,567,890.123456789원')).toBeInTheDocument();
-    expect(screen.getByText('-12,345.6789원')).toHaveClass('negative');
+    expect(screen.getByText('12,345,678,901,234,567,890원')).toBeVisible();
+    expect(screen.getByText('-12,346원')).toHaveClass('negative');
     expect(screen.getAllByText('PARTIAL').length).toBeGreaterThan(0);
     expect(screen.getAllByText('0.0000000001')).toHaveLength(3);
     expect(screen.getByText('평가 불가')).toBeInTheDocument();
@@ -140,7 +141,10 @@ describe('Overview API view', () => {
     expect(
       await screen.findByText('이 snapshot에 저장된 보유 자산이 없습니다'),
     ).toBeInTheDocument();
-    expect(screen.getByText('0원')).toBeInTheDocument();
+    const valuation = screen
+      .getByText('총 계좌 평가금액', { selector: '.metric-label' })
+      .closest('article')!;
+    expect(within(valuation).getByText('0원')).toBeVisible();
     expect(screen.getByText(/새 기준점 · 검증된 성과 아님/)).toBeInTheDocument();
     expect(screen.getByText('회계 요약 미기록')).toBeInTheDocument();
   });

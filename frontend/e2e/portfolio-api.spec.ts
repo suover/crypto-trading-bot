@@ -4,10 +4,14 @@ import { observedAt, overviewPositions, overviewScope } from '../src/test/overvi
 
 test('portfolio switches from demo to scoped holdings and fills and back on logout', async ({
   page,
-}) => {
+}, testInfo) => {
   let signedIn = false;
   const reads: string[] = [];
-  const order = analysisDetail.order;
+  const order = {
+    ...analysisDetail.order,
+    executedFundsKrw: '1500.123456789',
+    paidFee: '0.00030504',
+  };
   const ordersUrl = '/api/v1/portfolio/orders';
   const fillsUrl = `${ordersUrl}/${order.id}/fills`;
   await page.setViewportSize({ width: 375, height: 900 });
@@ -60,12 +64,15 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   expect(reads).not.toContain(ordersUrl);
   await page.getByRole('button', { name: '주문·체결 이력' }).click();
   await expect(page.getByRole('table', { name: '봇 주문 이력' })).toContainText('LIVE');
+  await expect(page.getByTitle('1,500.123456789원')).toHaveText('1,500원');
   expect(reads).not.toContain(fillsUrl);
   await page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }).click();
   await expect(page.getByRole('table', { name: '개별 체결 내역' })).toContainText('1,500원');
   await expect(page.getByRole('columnheader', { name: '원장 기록 시각 · KST' })).toBeVisible();
   const title = `주문 ${order.id} 체결 상세`;
   const drawer = page.getByRole('dialog', { name: title });
+  await expect(drawer.getByText('0.00030504', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('1,500.123456789원', { exact: true })).toBeVisible();
   const close = drawer.getByRole('button', { name: '닫기' });
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 720 });
@@ -73,6 +80,7 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
     expect(await drawer.evaluate((e) => e.getBoundingClientRect().right)).toBe(width);
     await expect(drawer.getByRole('heading', { name: title })).toBeInViewport({ ratio: 1 });
     await expect(close).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath(`portfolio-order-${width}.png`) });
   }
   await close.click();
   await expect(drawer).toHaveCount(0);

@@ -4,7 +4,7 @@ import { DetailDrawer, EmptyState, Panel, SectionHeading } from '@/components/co
 import { useAnalysisRecommendations } from '@/hooks/use-analysis-api';
 import { useAnalysisDetailNavigation } from '@/hooks/use-analysis-detail-navigation';
 import { Source, Time, Pages } from '@/pages/overview/api-components';
-import { ratioText, kstInstant } from '@/lib/overview-format';
+import { ratioSummary, ratioText, kstInstant } from '@/lib/overview-format';
 import type { Search } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
 import AnalysisApiDetail from './AnalysisApiDetail';
@@ -126,7 +126,7 @@ export default function AnalysisApiView() {
                         <th>마켓</th>
                         <th>판단</th>
                         <th>거래 비율</th>
-                        <th>Confidence</th>
+                        <th>모델 신뢰도</th>
                         <th>추천 상태</th>
                         <th>상세</th>
                       </tr>
@@ -149,8 +149,8 @@ export default function AnalysisApiView() {
                             </button>
                           </td>
                           <td>{r.action}</td>
-                          <td>{ratioText(r.tradeRatio)}</td>
-                          <td>{ratioText(r.confidence)}</td>
+                          <td title={ratioText(r.tradeRatio)}>{ratioSummary(r.tradeRatio)}</td>
+                          <td title={ratioText(r.confidence)}>{ratioSummary(r.confidence)}</td>
                           <td>{r.status}</td>
                           <td>
                             <Button

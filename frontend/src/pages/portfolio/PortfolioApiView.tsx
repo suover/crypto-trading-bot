@@ -3,7 +3,7 @@ import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/com
 import { useSearchParams } from 'react-router';
 import { useLinkedOrderNavigation } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
-import { decimalText, moneyText } from '@/lib/overview-format';
+import { decimalText, moneySummary, moneyText } from '@/lib/overview-format';
 import { validId } from '@/lib/research-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { StoredPositions } from '@/pages/overview/StoredPositions';
@@ -75,7 +75,9 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
                             <StatusBadge status={order.status} />
                           </td>
                           <td className="numeric">{decimalText(order.executedQuantity)}</td>
-                          <td className="numeric">{moneyText(order.executedFundsKrw)}</td>
+                          <td className="numeric" title={moneyText(order.executedFundsKrw)}>
+                            {moneySummary(order.executedFundsKrw)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -166,13 +168,17 @@ export default function PortfolioApiView() {
                     <div>
                       <dt>총 계좌 평가금액</dt>
                       <dd>
-                        {moneyText(data.portfolio.totalValueKrw)} ·{' '}
-                        <StatusBadge status={data.portfolio.valuationStatus} />
+                        <span title={moneyText(data.portfolio.totalValueKrw)}>
+                          {moneySummary(data.portfolio.totalValueKrw)}
+                        </span>{' '}
+                        · <StatusBadge status={data.portfolio.valuationStatus} />
                       </dd>
                     </div>
                     <div>
                       <dt>보유 현금 · KRW</dt>
-                      <dd>{moneyText(data.portfolio.cashTotalKrw)}</dd>
+                      <dd title={moneyText(data.portfolio.cashTotalKrw)}>
+                        {moneySummary(data.portfolio.cashTotalKrw)}
+                      </dd>
                     </div>
                   </dl>
                 )}

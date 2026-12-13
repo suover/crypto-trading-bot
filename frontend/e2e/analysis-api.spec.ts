@@ -50,8 +50,8 @@ test('authenticated API, server filters/pages and historical detail with no demo
   await expect(dialog.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
   await expect(dialog.getByRole('table', { name: 'API 당시 후보' })).toBeVisible();
   await expect(
-    dialog.getByText('71.1234567890123456789012345678', { exact: true }).first(),
-  ).toBeVisible();
+    dialog.getByTitle('71.1234567890123456789012345678', { exact: true }).first(),
+  ).toHaveText('71.12');
   await expect(dialog.getByText('HELD', { exact: true })).toBeVisible();
   await expect(dialog.getByText('DETAIL VIEW · DEMO')).toHaveCount(0);
   await page.keyboard.press('Escape');

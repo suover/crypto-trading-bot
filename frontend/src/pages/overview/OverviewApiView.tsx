@@ -15,6 +15,10 @@ import {
   moneyText,
   percentText,
   decimalText,
+  decimalSummary,
+  moneySummary,
+  percentSummary,
+  ratioSummary,
   ratioText,
   valueTone,
   kstInstant,
@@ -29,12 +33,11 @@ function SummaryCards({ data }: { data: Summary }) {
   const { portfolio: p, performance: f, botPnl: b } = data;
   return (
     <>
-      <Source data={data} />
       {!p && <p className="notice">계좌 snapshot이 없습니다. 0원 계좌를 의미하지 않습니다.</p>}
       <div className="grid-metrics overview-api-metrics">
         <MetricCard
           label="총 계좌 평가금액"
-          value={moneyText(p?.totalValueKrw ?? null)}
+          value={moneySummary(p?.totalValueKrw ?? null)}
           detail={
             p ? (
               <>
@@ -42,7 +45,7 @@ function SummaryCards({ data }: { data: Summary }) {
                   평가 기준 시각 · <Time value={p.capturedAt} />
                 </span>
                 <br />
-                <StatusBadge status={p.valuationStatus} /> · 저장된 총액
+                <StatusBadge status={p.valuationStatus} />
               </>
             ) : (
               'Snapshot 미기록'
@@ -57,7 +60,7 @@ function SummaryCards({ data }: { data: Summary }) {
                 f?.performanceStatus === 'COMPLETE' ? valueTone(f.cumulativeReturnPercentage) : ''
               }
             >
-              {percentText(f?.cumulativeReturnPercentage ?? null)}
+              {percentSummary(f?.cumulativeReturnPercentage ?? null)}
             </span>
           }
           detail={
@@ -68,7 +71,9 @@ function SummaryCards({ data }: { data: Summary }) {
                   ? '새 기준점 · 검증된 성과 아님'
                   : f.performanceStatus === 'PARTIAL'
                     ? '성과 자료 불완전'
-                    : f.returnMethod}
+                    : f.returnMethod === 'MODIFIED_DIETZ'
+                      ? '입출금 반영'
+                      : '계좌 성과'}
               </>
             ) : (
               '현재 snapshot의 성과 미기록'
@@ -76,16 +81,17 @@ function SummaryCards({ data }: { data: Summary }) {
           }
         />
         <MetricCard
-          label="봇 인식 실현손익"
+          label="봇 실현손익"
           value={
             <span className={valueTone(b?.recognizedRealizedPnlKrw ?? null)}>
-              {moneyText(b?.recognizedRealizedPnlKrw ?? null)}
+              {moneySummary(b?.recognizedRealizedPnlKrw ?? null, true)}
             </span>
           }
           detail={
             b ? (
               <>
-                <StatusBadge status={b.accountingStatus} /> · FIFO 매칭분
+                {b.accountingStatus === 'PARTIAL' && '일부 거래 반영 · '}
+                원가를 확인한 체결만 반영
                 <br />
                 <Link className="text-link" to="/portfolio?tab=pnl">
                   봇 실현손익 내역
@@ -99,80 +105,121 @@ function SummaryCards({ data }: { data: Summary }) {
           }
         />
         <MetricCard
-          label="저장된 보유 자산 수"
+          label="보유 자산 수"
           value={p?.positionCount ?? '미기록'}
-          detail={<>KRW 현금 · {moneyText(p?.cashTotalKrw ?? null)}</>}
+          detail={<>KRW 현금 · {moneySummary(p?.cashTotalKrw ?? null)}</>}
         />
       </div>
       {p && (
         <dl className="overview-provenance">
+          {p.valuationStatus === 'PARTIAL' && (
+            <div>
+              <dt>평가가 가능한 자산과 현금의 합계</dt>
+              <dd title={moneyText(p.knownTotalValueKrw)}>{moneySummary(p.knownTotalValueKrw)}</dd>
+            </div>
+          )}
           <div>
-            <dt>Snapshot / 관측 시각</dt>
-            <dd>
-              {p.snapshotId}
-              <br />
-              <Time value={p.capturedAt} />
+            <dt>평가 가능한 보유 자산 금액</dt>
+            <dd title={moneyText(p.pricedPositionsValueKrw)}>
+              {moneySummary(p.pricedPositionsValueKrw)}
             </dd>
           </div>
           <div>
-            <dt>평가 가능한 부분 금액 · 전체 총액 대체 아님</dt>
-            <dd>{moneyText(p.knownTotalValueKrw)}</dd>
-          </div>
-          <div>
-            <dt>평가 가능 position / 평가손익</dt>
-            <dd>
-              {moneyText(p.pricedPositionsValueKrw)} / {moneyText(p.unrealizedPnlKrw)}
-            </dd>
-          </div>
-          <div>
-            <dt>평가 불가 / 원가 미확인</dt>
-            <dd>
-              {p.unpricedAssetCount} / {p.missingCostBasisCount}
+            <dt>미실현 손익</dt>
+            <dd className={valueTone(p.unrealizedPnlKrw)} title={moneyText(p.unrealizedPnlKrw)}>
+              {moneySummary(p.unrealizedPnlKrw, true)}
             </dd>
           </div>
         </dl>
       )}
-      {f && (
+      <details className="panel-body">
+        <summary>계좌 평가·성과 집계 상세</summary>
+        <Source data={data} />
+        {p && (
+          <dl className="overview-provenance">
+            <div>
+              <dt>평가 기록 ID</dt>
+              <dd>{p.snapshotId}</dd>
+            </div>
+            <div>
+              <dt>총 계좌 평가금액</dt>
+              <dd>{moneyText(p.totalValueKrw)}</dd>
+            </div>
+            {p.valuationStatus === 'PARTIAL' && (
+              <div>
+                <dt>평가가 가능한 자산과 현금의 합계</dt>
+                <dd>{moneyText(p.knownTotalValueKrw)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>현금</dt>
+              <dd>{moneyText(p.cashTotalKrw)}</dd>
+            </div>
+            <div>
+              <dt>평가 가능한 보유 자산 금액</dt>
+              <dd>{moneyText(p.pricedPositionsValueKrw)}</dd>
+            </div>
+            <div>
+              <dt>미실현 손익</dt>
+              <dd>{moneyText(p.unrealizedPnlKrw)}</dd>
+            </div>
+            <div>
+              <dt>평가 불가 자산</dt>
+              <dd>{p.unpricedAssetCount}개</dd>
+            </div>
+            <div>
+              <dt>원가 미확인 자산</dt>
+              <dd>{p.missingCostBasisCount}개</dd>
+            </div>
+          </dl>
+        )}
+        {f && (
+          <p className="small text-muted">
+            누적 수익률 {percentText(f.cumulativeReturnPercentage)} · {f.returnMethod} · 성과 계산{' '}
+            <Time value={f.calculatedAt} /> · 기간 종료 <Time value={f.periodEndAt} /> ·{' '}
+            {f.safeReason ?? '추가 사유 없음'}
+          </p>
+        )}
+        {b && (
+          <dl className="overview-provenance">
+            <div>
+              <dt>봇 인식 실현손익</dt>
+              <dd>{moneyText(b.recognizedRealizedPnlKrw)}</dd>
+            </div>
+            <div>
+              <dt>Bot PnL 범위</dt>
+              <dd>
+                User {b.scope.userId} · {b.scope.exchange} · {b.scope.amountCurrency} 회계 · quote별
+                집계 아님
+              </dd>
+            </div>
+            <div>
+              <dt>회계 계산 / 원본 최종 갱신</dt>
+              <dd>
+                <Time value={b.calculatedAt} />
+                <br />
+                <Time value={b.sourceLastUpdatedAt} />
+              </dd>
+            </div>
+            <div>
+              <dt>인식 실현 수익률 / 수수료</dt>
+              <dd>
+                {percentText(b.recognizedRealizedReturnPercentage)} / {moneyText(b.totalFeesKrw)}
+              </dd>
+            </div>
+            <div>
+              <dt>처리 주문 / 완전·부분·미매칭 SELL / 불완전 주문</dt>
+              <dd>
+                {b.processedOrderCount} / {b.fullyMatchedSellCount} · {b.partiallyMatchedSellCount}{' '}
+                · {b.unmatchedSellCount} / {b.incompleteOrderCount}
+              </dd>
+            </div>
+          </dl>
+        )}
         <p className="small text-muted">
-          성과 계산 <Time value={f.calculatedAt} /> · 기간 종료 <Time value={f.periodEndAt} /> ·{' '}
-          {f.safeReason ?? '추가 사유 없음'}
+          계좌 성과와 Bot PnL은 별개입니다. 각 관측·계산 시각은 다를 수 있고 서로 합산하지 않습니다.
         </p>
-      )}
-      {b && (
-        <dl className="overview-provenance">
-          <div>
-            <dt>Bot PnL 범위</dt>
-            <dd>
-              User {b.scope.userId} · {b.scope.exchange} · {b.scope.amountCurrency} 회계 · quote별
-              집계 아님
-            </dd>
-          </div>
-          <div>
-            <dt>회계 계산 / 원본 최종 갱신</dt>
-            <dd>
-              <Time value={b.calculatedAt} />
-              <br />
-              <Time value={b.sourceLastUpdatedAt} />
-            </dd>
-          </div>
-          <div>
-            <dt>인식 실현 수익률 / 수수료</dt>
-            <dd>
-              {percentText(b.recognizedRealizedReturnPercentage)} / {moneyText(b.totalFeesKrw)}
-            </dd>
-          </div>
-          <div>
-            <dt>처리 주문 / 완전·부분·미매칭 SELL / 불완전 주문</dt>
-            <dd>
-              {b.processedOrderCount} / {b.fullyMatchedSellCount} · {b.partiallyMatchedSellCount} ·{' '}
-              {b.unmatchedSellCount} / {b.incompleteOrderCount}
-            </dd>
-          </div>
-        </dl>
-      )}
-      <p className="small text-muted">
-        계좌 성과와 Bot PnL은 별개입니다. 각 관측·계산 시각은 다를 수 있고 서로 합산하지 않습니다.
-      </p>
+      </details>
     </>
   );
 }
@@ -281,12 +328,23 @@ function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
                             <StatusBadge status={p.performanceStatus} />
                             <span className="table-subtext">{p.safeReason ?? p.returnMethod}</span>
                           </td>
-                          <td className="numeric">{percentText(p.periodReturnPercentage)}</td>
-                          <td className="numeric">{percentText(p.cumulativeReturnPercentage)}</td>
-                          <td className="numeric">{decimalText(p.performanceIndex)}</td>
+                          <td className="numeric" title={percentText(p.periodReturnPercentage)}>
+                            {percentSummary(p.periodReturnPercentage)}
+                          </td>
+                          <td className="numeric" title={percentText(p.cumulativeReturnPercentage)}>
+                            {percentSummary(p.cumulativeReturnPercentage)}
+                          </td>
+                          <td className="numeric" title={decimalText(p.performanceIndex)}>
+                            {decimalSummary(p.performanceIndex)}
+                          </td>
                           <td className="numeric">
-                            {percentText(p.drawdownPercentage)} /{' '}
-                            {percentText(p.maxDrawdownPercentage)}
+                            <span title={percentText(p.drawdownPercentage)}>
+                              {percentSummary(p.drawdownPercentage)}
+                            </span>{' '}
+                            /{' '}
+                            <span title={percentText(p.maxDrawdownPercentage)}>
+                              {percentSummary(p.maxDrawdownPercentage)}
+                            </span>
                           </td>
                           <td>
                             <Time value={p.calculatedAt} />
@@ -364,7 +422,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
                       <th>생성 시각 · KST / 추천 ID</th>
                       <th>분석 ID / 마켓</th>
                       <th>판단</th>
-                      <th className="numeric">Confidence</th>
+                      <th className="numeric">모델 신뢰도</th>
                       <th className="numeric">Trade ratio</th>
                       <th>모델</th>
                       <th>저장된 추천 status</th>
@@ -384,11 +442,11 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
                         <td>
                           <StatusBadge status={r.action} />
                         </td>
-                        <td className="numeric" title={r.confidence ?? '미기록'}>
-                          {ratioText(r.confidence)}
+                        <td className="numeric" title={ratioText(r.confidence)}>
+                          {ratioSummary(r.confidence)}
                         </td>
-                        <td className="numeric" title={r.tradeRatio ?? '미기록'}>
-                          {ratioText(r.tradeRatio)}
+                        <td className="numeric" title={ratioText(r.tradeRatio)}>
+                          {ratioSummary(r.tradeRatio)}
                         </td>
                         <td>{r.aiModel ?? '미기록'}</td>
                         <td>
@@ -420,7 +478,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
         )}
       </QueryContent>
       <p className="small text-muted">
-        Confidence는 검증된 성공 확률이 아니고 trade ratio는 실제 체결 비율이 아닙니다. 추천
+        모델 신뢰도는 검증된 성공 확률이 아니고 거래 비율은 실제 체결 비율이 아닙니다. 추천
         status만으로 실제 체결을 확정하지 않습니다. AI Analysis 로컬 API가 활성화된 경우에만 실제
         추천 상세로 연결합니다. DEMO 상세로 대체하지 않습니다.
       </p>
@@ -450,15 +508,12 @@ export default function OverviewApiView() {
       <Panel title="계좌 평가와 성과">
         <QueryContent query={summary}>{(data) => <SummaryCards data={data} />}</QueryContent>
       </Panel>
-      <Panel
-        title="최신 Snapshot 보유 자산"
-        description="계좌 요약과 같은 snapshot만 표시 · 현금은 요약에서 확인"
-      >
+      <Panel title="보유 자산" description="계좌 요약과 같은 시점의 보유 자산">
         {!ready ? (
           <p role="status">계좌 요약 조회가 성공하면 동일 snapshot의 보유 자산을 확인합니다.</p>
         ) : (
           <QueryContent query={positions} expectedScope={summary.data.scope} retry={refresh}>
-            {(data) => <StoredPositions data={data} />}
+            {(data) => <StoredPositions data={data} showObservation={false} />}
           </QueryContent>
         )}
       </Panel>

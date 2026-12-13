@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Panel, StatusBadge } from '@/components/common';
 import { accountReadOptions } from '@/hooks/use-overview-api';
-import { decimalText, moneyText, valueTone } from '@/lib/overview-format';
+import { decimalText, moneySummary, moneyText, valueTone } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { portfolioApi } from '@/services/portfolio-api-client';
 import type { Scope } from '@/types/overview-api';
@@ -76,10 +76,17 @@ export function RealizedPnlHistory({ expectedScope }: { expectedScope?: Scope })
                           <td className="numeric">{decimalText(row.soldQuantity)}</td>
                           <td className="numeric">{decimalText(row.matchedQuantity)}</td>
                           <td className="numeric">{decimalText(row.unmatchedQuantity)}</td>
-                          <td className={`numeric ${valueTone(row.recognizedRealizedPnlKrw)}`}>
+                          <td
+                            className={`numeric ${valueTone(row.recognizedRealizedPnlKrw)}`}
+                            title={
+                              row.recognizedRealizedPnlKrw === null
+                                ? undefined
+                                : moneyText(row.recognizedRealizedPnlKrw)
+                            }
+                          >
                             {row.recognizedRealizedPnlKrw === null
                               ? '미확인'
-                              : moneyText(row.recognizedRealizedPnlKrw)}
+                              : moneySummary(row.recognizedRealizedPnlKrw, true)}
                           </td>
                         </tr>
                       ))}

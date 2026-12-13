@@ -1,5 +1,5 @@
 import { useAnalysisOutcomes } from '@/hooks/use-analysis-api';
-import { decimalText, percentText } from '@/lib/overview-format';
+import { decimalText, percentSummary, percentText, priceSummary } from '@/lib/overview-format';
 import type { Detail } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
 
@@ -44,9 +44,13 @@ export function MarketOutcomes({ detail }: { detail: Detail }) {
                           <td>
                             {row.evaluationStatus === 'COMPLETE' ? '평가 완료' : '데이터 부족'}
                           </td>
-                          <td>{decimalText(row.referencePrice)}</td>
-                          <td>{decimalText(row.endPrice)}</td>
-                          <td>{percentText(row.marketReturnPercentage)}</td>
+                          <td title={decimalText(row.referencePrice)}>
+                            {priceSummary(row.referencePrice)}
+                          </td>
+                          <td title={decimalText(row.endPrice)}>{priceSummary(row.endPrice)}</td>
+                          <td title={percentText(row.marketReturnPercentage)}>
+                            {percentSummary(row.marketReturnPercentage)}
+                          </td>
                           <td>
                             {detail.recommendation.action === 'HOLD'
                               ? '해당 없음'

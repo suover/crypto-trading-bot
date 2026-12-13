@@ -157,8 +157,8 @@ describe('AI Analysis local read view', () => {
       await within(dialog).findByText('실거래 체결 확인 (미체결 잔량 취소)'),
     ).toBeInTheDocument();
     expect(await within(dialog).findByRole('table', { name: 'API 당시 후보' })).toBeInTheDocument();
-    expect(within(dialog).getAllByText('71.1234567890123456789012345678').length).toBeGreaterThan(
-      0,
+    expect(within(dialog).getAllByTitle('71.1234567890123456789012345678')[0]).toHaveTextContent(
+      '71.12',
     );
     expect(within(dialog).getByText('HELD')).toBeInTheDocument();
     expect(within(dialog).getByText('불가 / 가능')).toBeInTheDocument();

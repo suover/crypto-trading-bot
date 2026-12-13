@@ -7,7 +7,17 @@ import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { useOverviewSource } from '@/hooks/use-overview-source';
 import { Source, Time, Pages } from '@/pages/overview/api-components';
 import { OrderFills } from '@/pages/portfolio/OrderFills';
-import { decimalText, moneyText, ratioText } from '@/lib/overview-format';
+import {
+  decimalSummary,
+  decimalText,
+  moneySummary,
+  moneyText,
+  percentSummary,
+  percentText,
+  priceSummary,
+  ratioSummary,
+  ratioText,
+} from '@/lib/overview-format';
 import type { Detail, DetailReference, Candidate, Timeframe } from '@/types/analysis-api';
 import { metrics } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
@@ -31,10 +41,18 @@ const labels: Record<(typeof metrics)[number], string> = {
   macd_signal: 'MACD Signal',
   macd_histogram: 'MACD Histogram',
   atr_14: 'ATR 14',
-  atr_percentage: 'ATR percentage',
+  atr_percentage: '가격 대비 ATR',
   realized_volatility: '실현 변동성',
   max_drawdown: '최대 낙폭',
 };
+const percentageMetrics = new Set([
+  'recent_change_rate',
+  'volume_ratio',
+  'atr_percentage',
+  'realized_volatility',
+  'max_drawdown',
+]);
+
 function Frame({ frame }: { frame: Timeframe }) {
   return (
     <section className="drawer-section">
@@ -48,12 +66,26 @@ function Frame({ frame }: { frame: Timeframe }) {
         <p role="status">읽기 불가 필드: {frame.invalidFields.join(', ')}</p>
       )}
       <dl className="detail-grid">
-        {metrics.map((metric) => (
-          <div key={metric}>
-            <dt className="stat-label">{labels[metric]}</dt>
-            <dd className="stat-value mono">{decimalText(frame.indicators[metric] ?? null)}</dd>
-          </div>
-        ))}
+        {metrics.map((metric) => {
+          const value = frame.indicators[metric] ?? null;
+          const isPercent = percentageMetrics.has(metric);
+          const display = isPercent
+            ? percentSummary(value)
+            : metric === 'rsi_14'
+              ? decimalSummary(value)
+              : priceSummary(value);
+          return (
+            <div key={metric}>
+              <dt className="stat-label">{labels[metric]}</dt>
+              <dd
+                className="stat-value mono"
+                title={isPercent ? percentText(value) : decimalText(value)}
+              >
+                {display}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </section>
   );
@@ -67,8 +99,7 @@ function CandidateFeatures({ candidate }: { candidate: Candidate }) {
         {candidate.features.projectionStatus}
       </p>
       <p className="small text-muted">
-        읽기 COMPLETE는 데이터 SUFFICIENT를 뜻하지 않습니다. 가격은 {candidate.quoteAsset} 단위,
-        나머지 지표는 저장된 원본 단위입니다. 현재가·지표를 재계산하지 않습니다.
+        가격·이동평균·MACD·ATR 14는 {candidate.quoteAsset} 단위입니다. 저장된 지표를 표시합니다.
       </p>
       {candidate.features.timeframes.length ? (
         candidate.features.timeframes.map((f) => <Frame key={f.timeframe} frame={f} />)
@@ -113,10 +144,21 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
                       </td>
                       <td>{c.selectionSource}</td>
                       <td>
-                        {c.rank ?? '미기록'} / {decimalText(c.score)}
+                        {c.rank ?? '미기록'} /{' '}
+                        <span title={decimalText(c.score)}>{decimalSummary(c.score)}</span>
                       </td>
                       <td>
-                        {decimalText(c.quoteTradeValue24h)} {c.quoteAsset}
+                        {c.quoteAsset === 'KRW' ? (
+                          <span title={moneyText(c.quoteTradeValue24h)}>
+                            {moneySummary(c.quoteTradeValue24h)}
+                          </span>
+                        ) : c.quoteTradeValue24h === null ? (
+                          '미기록'
+                        ) : (
+                          <span title={decimalText(c.quoteTradeValue24h)}>
+                            {priceSummary(c.quoteTradeValue24h)} {c.quoteAsset}
+                          </span>
+                        )}
                       </td>
                       <td>
                         {eligible(c.buyEligible)} / {eligible(c.sellEligible)}
@@ -254,18 +296,30 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
             {d.analysis.tradingMode} · {d.analysis.status}
           </p>
           <p>
-            거래 비율 {ratioText(d.recommendation.tradeRatio)} · Confidence{' '}
-            {ratioText(d.recommendation.confidence)}
+            거래 비율{' '}
+            <span title={ratioText(d.recommendation.tradeRatio)}>
+              {ratioSummary(d.recommendation.tradeRatio)}
+            </span>{' '}
+            · 모델 신뢰도{' '}
+            <span title={ratioText(d.recommendation.confidence)}>
+              {ratioSummary(d.recommendation.confidence)}
+            </span>
           </p>
           <p className="small text-muted">
-            Confidence는 모델 보고값이며 검증된 성공 확률이 아닙니다.
+            모델 신뢰도는 모델 보고값이며 검증된 성공 확률이 아닙니다.
           </p>
           <section>
             <h3>최종 판단 사유 · 애플리케이션 안전 규칙 반영</h3>
             <p className="reason-text">{d.finalDecisionReason}</p>
             <p>
-              추천 금액 {moneyText(d.recommendedAmountKrw)} · 추천 수량{' '}
-              {decimalText(d.recommendedQuantity)}
+              추천 금액{' '}
+              {d.recommendation.action === 'HOLD' && d.recommendedAmountKrw === null
+                ? '해당 없음'
+                : moneyText(d.recommendedAmountKrw)}{' '}
+              · 추천 수량{' '}
+              {d.recommendation.action === 'HOLD' && d.recommendedQuantity === null
+                ? '해당 없음'
+                : decimalText(d.recommendedQuantity)}
             </p>
             <p className="small text-muted">추천 당시 sizing이며 실제 주문·체결값과 구분합니다.</p>
           </section>

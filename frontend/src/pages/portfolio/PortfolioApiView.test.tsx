@@ -10,7 +10,12 @@ import type { Scope } from '@/types/overview-api';
 import PortfolioApiView from './PortfolioApiView';
 
 const orders = [
-  { ...analysisDetail.order, executedQuantity: '0.0000000001' },
+  {
+    ...analysisDetail.order,
+    executedQuantity: '0.0000000001',
+    executedFundsKrw: '1500.123456789',
+    paidFee: '0.00030504',
+  },
   {
     ...analysisDetail.order,
     id: '9700',
@@ -378,10 +383,15 @@ it('loads the selected tab, preserves partial valuations, and pages through scop
   expect(unknown).toHaveTextContent('확인 필요');
   expect(table).toHaveTextContent('MOCK');
   expect(table).toHaveTextContent('0.0000000001');
+  expect(within(table).getByTitle('1,500.123456789원')).toHaveTextContent('1,500원');
   expect(fetcher).toHaveBeenCalledTimes(2);
   await user.click(within(table).getByRole('button', { name: 'KRW-BTC 주문 9701 체결 상세' }));
   const drawer = within(screen.getByRole('dialog'));
   const detail = await drawer.findByRole('table', { name: '개별 체결 내역' });
+  expect(drawer.getByText('지불 수수료 · KRW').nextElementSibling).toHaveTextContent('0.00030504');
+  expect(drawer.getByText('체결 금액', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+    '1,500.123456789원',
+  );
   expect(detail).toHaveTextContent('원장 기록 시각');
   expect(detail).toHaveTextContent('2026.02.04 05:12 KST');
   expect(detail).toHaveTextContent('12,345,678,901,234,567,890.123456789');

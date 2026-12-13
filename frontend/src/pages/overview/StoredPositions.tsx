@@ -1,19 +1,35 @@
 import { EmptyState, StatusBadge } from '@/components/common';
-import { decimalText, moneyText, percentText, valueTone } from '@/lib/overview-format';
+import {
+  decimalText,
+  moneySummary,
+  moneyText,
+  percentSummary,
+  percentText,
+  priceSummary,
+  valueTone,
+} from '@/lib/overview-format';
 import type { Positions } from '@/types/overview-api';
 import { Source, Time } from './api-components';
 
-export function StoredPositions({ data }: { data: Positions }) {
+export function StoredPositions({
+  data,
+  showObservation = true,
+}: {
+  data: Positions;
+  showObservation?: boolean;
+}) {
   return (
     <>
-      <Source data={data} />
+      {showObservation && <Source data={data} />}
       {!data.portfolio ? (
         <EmptyState title="계좌 snapshot이 없습니다" />
       ) : (
         <>
-          <p className="small text-muted">
-            Snapshot {data.portfolio.snapshotId} · 관측 <Time value={data.portfolio.capturedAt} />
-          </p>
+          {showObservation && (
+            <p className="small text-muted">
+              평가 기준 시각 · <Time value={data.portfolio.capturedAt} />
+            </p>
+          )}
           {data.items.length ? (
             <div className="table-scroll">
               <table className="data-table">
@@ -46,13 +62,24 @@ export function StoredPositions({ data }: { data: Positions }) {
                           {decimalText(p.availableQuantity)} / {decimalText(p.lockedQuantity)}
                         </span>
                       </td>
-                      <td className="numeric">{moneyText(p.markPrice)}</td>
-                      <td className="numeric">{moneyText(p.marketValueKrw)}</td>
-                      <td className="numeric">{moneyText(p.estimatedCostBasisKrw)}</td>
+                      <td className="numeric" title={moneyText(p.markPrice)}>
+                        {priceSummary(p.markPrice, '원')}
+                      </td>
+                      <td className="numeric" title={moneyText(p.marketValueKrw)}>
+                        {moneySummary(p.marketValueKrw)}
+                      </td>
+                      <td className="numeric" title={moneyText(p.estimatedCostBasisKrw)}>
+                        {moneySummary(p.estimatedCostBasisKrw)}
+                      </td>
                       <td className={'numeric ' + valueTone(p.unrealizedPnlKrw)}>
-                        {moneyText(p.unrealizedPnlKrw)}
-                        <span className="table-subtext">
-                          {percentText(p.unrealizedPnlPercentage)}
+                        <span title={moneyText(p.unrealizedPnlKrw)}>
+                          {moneySummary(p.unrealizedPnlKrw, true)}
+                        </span>
+                        <span
+                          className="table-subtext"
+                          title={percentText(p.unrealizedPnlPercentage)}
+                        >
+                          {percentSummary(p.unrealizedPnlPercentage)}
                         </span>
                       </td>
                     </tr>

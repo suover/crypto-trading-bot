@@ -8,7 +8,7 @@ import {
   YAxis,
 } from 'recharts';
 import { dateOnly } from '@/lib/format';
-import { decimalText } from '@/lib/overview-format';
+import { decimalSummary, decimalText } from '@/lib/overview-format';
 import type { Performance } from '@/types/overview-api';
 import { performanceSeries } from './performance-series';
 export function PerformanceChart({ items }: { items: Performance[] }) {
@@ -40,7 +40,9 @@ export function PerformanceChart({ items }: { items: Performance[] }) {
                   <span>
                     {dateOnly(row.periodEndAt)} KST · {row.performanceStatus}
                   </span>
-                  <strong>{decimalText(row.performanceIndex)}</strong>
+                  <strong title={decimalText(row.performanceIndex)}>
+                    {decimalSummary(row.performanceIndex)}
+                  </strong>
                 </div>
               ) : null;
             }}

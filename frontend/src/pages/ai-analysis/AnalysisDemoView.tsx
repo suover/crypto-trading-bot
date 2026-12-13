@@ -24,6 +24,7 @@ import { useDashboardData } from '@/hooks/use-dashboard-data';
 import { useAnalysisDetailNavigation } from '@/hooks/use-analysis-detail-navigation';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { dateTime, krw, quantity, ratio, percent } from '@/lib/format';
+import { decimalText, moneyText } from '@/lib/overview-format';
 import type { AnalysisRun, ApprovalStatus, DashboardData, TradeAction } from '@/types/dashboard';
 import { selectAnalyses, type AnalysisFilters } from './analysis-selectors';
 import './analysis.css';
@@ -88,12 +89,12 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
         <div className="section-inline">
           <h3>AI 판단 사유</h3>
           <span className="chip">
-            <Sparkles size={13} aria-hidden="true" /> Confidence {ratio(recommendation.confidence)}
+            <Sparkles size={13} aria-hidden="true" /> 모델 신뢰도 {ratio(recommendation.confidence)}
           </span>
         </div>
         <p className="reason-text">{recommendation.reason}</p>
         <p className="text-muted small">
-          Confidence는 모델이 보고한 수치이며 검증된 성공 확률이 아닙니다. 정확한 주문 금액·수량은
+          모델 신뢰도는 모델이 보고한 수치이며 검증된 성공 확률이 아닙니다. 정확한 주문 금액·수량은
           애플리케이션이 별도로 계산합니다.
         </p>
       </div>
@@ -227,15 +228,15 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
             </div>
             <div>
               <span className="stat-label">체결 수량</span>
-              <strong className="stat-value">{quantity(order.executedQuantity)}</strong>
+              <strong className="stat-value">{decimalText(order.executedQuantity)}</strong>
             </div>
             <div>
               <span className="stat-label">평균 체결가</span>
-              <strong className="stat-value">{krw(order.averagePriceKrw)}</strong>
+              <strong className="stat-value">{moneyText(order.averagePriceKrw)}</strong>
             </div>
             <div>
               <span className="stat-label">체결 금액 · 수수료 별도</span>
-              <strong className="stat-value">{krw(order.executedFundsKrw)}</strong>
+              <strong className="stat-value">{moneyText(order.executedFundsKrw)}</strong>
             </div>
           </div>
         ) : (
@@ -304,7 +305,7 @@ export default function AnalysisDemoView() {
       </div>
       <Panel
         title="AI 분석 기록"
-        description="모든 값은 고정된 데모 스냅샷입니다. Confidence는 모델의 보고값입니다."
+        description="모든 값은 고정된 데모 스냅샷입니다. 모델 신뢰도는 모델의 보고값입니다."
         action={<span className="chip">UPBIT · KRW</span>}
       >
         <div className="toolbar">
@@ -390,7 +391,7 @@ export default function AnalysisDemoView() {
                   <th>분석 시각 · KST</th>
                   <th>선택 마켓</th>
                   <th>판단</th>
-                  <th className="numeric">Confidence</th>
+                  <th className="numeric">모델 신뢰도</th>
                   <th className="numeric">거래 비율</th>
                   <th>Telegram 승인</th>
                   <th>주문 상태</th>
