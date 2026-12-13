@@ -202,6 +202,38 @@ test('Back from a demo AI decision restores its order, tab, filters and page', a
   await expect(page.getByRole('button', { name: '이전 페이지', exact: true })).toBeEnabled();
 });
 
+for (const width of [375, 1440]) {
+  test(`demo recommendation opens its order from page two and returns at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/ai-analysis?analysis=RUN-1280');
+    const recommendation = page.getByRole('dialog');
+    const orderLink = recommendation.getByRole('link', { name: '주문 상세 보기' });
+    await expect(recommendation).toContainText('HOLD');
+    await expect(orderLink).toHaveCount(0);
+
+    const recommendationUrl = '/ai-analysis?analysis=RUN-1270';
+    const orderUrl = '/portfolio?tab=orders&order=ORDER-270';
+    await page.goto(recommendationUrl);
+    await expect(orderLink).toHaveAttribute('href', orderUrl);
+    await orderLink.click();
+    await expect(page).toHaveURL(/\/portfolio\?tab=orders&order=ORDER-270$/);
+    const order = page.getByRole('dialog', { name: 'KRW-BTC 체결 기록' });
+    await expect(order).toBeInViewport({ ratio: 1 });
+    await expect(order).toContainText('ORDER-270');
+    await expect(page.locator('#portfolio-orders tbody')).not.toContainText('ORDER-270');
+    await page.screenshot({ path: testInfo.outputPath(`linked-demo-order-${width}.png`) });
+    await order.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(recommendation).toContainText('RUN-1270');
+    await expect(page).toHaveURL(/\/ai-analysis\?analysis=RUN-1270$/);
+    await orderLink.click();
+    await expect(order).toBeVisible();
+    await page.goBack();
+    await expect(recommendation).toContainText('RUN-1270');
+  });
+}
+
 test('research Gate evidence and operations filters remain read only', async ({
   page,
 }, testInfo) => {

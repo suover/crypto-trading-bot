@@ -302,6 +302,7 @@ test('recommendation details show the same owned fills as the portfolio on expan
   await page.goto('/ai-analysis?recommendation=5003');
   await expect(page.getByText('검증된 주문 기록 없음')).toBeVisible();
   await expect(toggle).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '주문 상세 보기' })).toHaveCount(0);
   expect(requests).toEqual([
     '/api/v1/portfolio/orders/9701/fills',
     '/api/v1/portfolio/orders/9702/fills',
@@ -415,6 +416,57 @@ for (const flow of [
       await expect(trigger).toBeVisible();
     } finally {
       orderPageFixture(flow.order, firstId, nextId, 'remove');
+    }
+  });
+
+  test(`recommendation opens its owned order after pagination shifts at ${flow.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: flow.width, height: flow.height });
+    await page.goto('/login');
+    await page.getByLabel('관리자 아이디').fill(flow.username);
+    await page.getByLabel('비밀번호').fill('admin-fixture-only');
+    await page.getByLabel('비밀번호').press('Enter');
+    await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+
+    const endpoint = '/api/v1/portfolio/orders';
+    const firstPage = endpoint + '?page=0&size=20';
+    const initial = await page.request.get(firstPage);
+    expect(initial.status()).toBe(200);
+    const { size, items } = await initial.json();
+    const index = items.findIndex((item: { id: string }) => item.id === flow.order);
+    expect(index).toBeGreaterThanOrEqual(0);
+
+    const recommendationUrl = `/ai-analysis?recommendation=${flow.rec}`;
+    await page.goto(recommendationUrl);
+    const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
+    const orderLink = recommendation.getByRole('link', { name: '주문 상세 보기' });
+    await expect(orderLink).toHaveAttribute('href', `/portfolio?tab=orders&order=${flow.order}`);
+
+    const firstId = Number(flow.order) * 100;
+    const lastId = firstId + size - index - 1;
+    orderPageFixture(flow.order, firstId, lastId, 'insert');
+    try {
+      const moved = await (await page.request.get(firstPage)).json();
+      expect(moved.items.map((item: { id: string }) => item.id)).not.toContain(flow.order);
+      const lookup = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === endpoint && url.searchParams.get('orderId') === flow.order;
+      });
+      await orderLink.click();
+      expect((await lookup).status()).toBe(200);
+      const order = page.getByRole('dialog', { name: `주문 ${flow.order} 체결 상세` });
+      await expect(order).toBeInViewport({ ratio: 1 });
+      await expect(order.getByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`linked-api-order-${flow.width}.png`) });
+      await order.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
+      await orderLink.click();
+      await expect(order.getByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+      await page.goBack();
+      await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
+    } finally {
+      orderPageFixture(flow.order, firstId, lastId, 'remove');
     }
   });
 }

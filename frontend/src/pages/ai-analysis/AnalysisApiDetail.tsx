@@ -1,7 +1,10 @@
 import { MarketOutcomes } from './MarketOutcomes';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useAnalysisDetail, useAnalysisCandidates } from '@/hooks/use-analysis-api';
+import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
+import { useOverviewSource } from '@/hooks/use-overview-source';
 import { Source, Time, Pages } from '@/pages/overview/api-components';
 import { OrderFills } from '@/pages/portfolio/OrderFills';
 import { decimalText, moneyText, ratioText } from '@/lib/overview-format';
@@ -138,6 +141,7 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
 }
 function Execution({ detail: d }: { detail: Detail }) {
   const o = d.order;
+  const { available: portfolioAvailable } = useOverviewSource();
   const [showFills, setShowFills] = useState(false);
   return (
     <section className="drawer-section">
@@ -178,7 +182,16 @@ function Execution({ detail: d }: { detail: Detail }) {
       {o ? (
         <>
           <p>
-            주문 {o.id} · {o.tradingMode} · {o.side} · {o.orderType} · {o.status}
+            주문 {o.id} · {o.tradingMode} · {o.side} · {o.orderType} · {o.status}{' '}
+            {portfolioAvailable && (
+              <Link
+                className="text-button"
+                to={linkedOrderPath(o.id)}
+                state={{ orderDetailFromAnalysis: true, orderScope: d.scope }}
+              >
+                주문 상세 보기
+              </Link>
+            )}
           </p>
           {o.status === 'LIVE_EXECUTED_CANCELLED' && <p>실거래 체결 확인 (미체결 잔량 취소)</p>}
           {o.status === 'LIVE_UNKNOWN' && (

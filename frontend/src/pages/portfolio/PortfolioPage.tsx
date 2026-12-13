@@ -16,6 +16,7 @@ import {
 import { PortfolioChart } from '@/components/charts/PortfolioChart';
 import { Button } from '@/components/ui/button';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
+import { useLinkedOrderNavigation } from '@/hooks/use-linked-order-navigation';
 import { useOverviewSource } from '@/hooks/use-overview-source';
 import { ApiSessionBoundary } from '@/components/auth/ApiSessionBoundary';
 import { dateTime, krw, percent, quantity, toNumber } from '@/lib/format';
@@ -164,9 +165,11 @@ function PortfolioDemoView() {
   const { data } = useDashboardData();
   const location = useLocation();
   const navigate = useNavigate();
+  const { linkedOrderId, closeLinkedOrder } = useLinkedOrderNavigation();
   const orderView: DemoOrderView | undefined = location.state?.demoOrderView;
-  const selectedOrderId = orderView?.selectedOrderId;
-  const [tab, setTab] = useState<PortfolioTab>(orderView ? 'orders' : 'holdings');
+  const directId = linkedOrderId && /^ORDER-\d+$/.test(linkedOrderId) ? linkedOrderId : undefined;
+  const selectedOrderId = orderView?.selectedOrderId ?? directId;
+  const [tab, setTab] = useState<PortfolioTab>(selectedOrderId ? 'orders' : 'holdings');
   const [positionSearch, setPositionSearch] = useState('');
   const [positionSort, setPositionSort] = useState<PositionSort>('value-desc');
   const [positionPage, setPositionPage] = useState(1);
@@ -710,7 +713,9 @@ function PortfolioDemoView() {
       <DetailDrawer
         open={Boolean(selectedOrderId)}
         onOpenChange={(open) => {
-          if (!open) void navigate(-1);
+          if (open) return;
+          if (orderView) void navigate(-1);
+          else closeLinkedOrder();
         }}
         title={selectedOrder ? `${selectedOrder.market} 체결 기록` : '체결 기록 없음'}
         description="Execution & Fill Ledger · Demo / Mock · 조회 전용"

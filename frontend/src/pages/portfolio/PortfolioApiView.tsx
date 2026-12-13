@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
 import { useSearchParams } from 'react-router';
+import { useLinkedOrderNavigation } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneyText } from '@/lib/overview-format';
+import { validId } from '@/lib/research-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { StoredPositions } from '@/pages/overview/StoredPositions';
 import { overviewApi } from '@/services/overview-api-client';
@@ -17,6 +19,9 @@ import '@/pages/overview/overview.css';
 function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
   const { page, setPage, selectedId, selectedScope, openOrder, closeOrder } =
     useOrderHistoryNavigation();
+  const { linkedOrderId, closeLinkedOrder } = useLinkedOrderNavigation();
+  const directId = linkedOrderId && validId(linkedOrderId) ? linkedOrderId : undefined;
+  const orderId = selectedId ?? directId;
   const query = useQuery({
     ...accountReadOptions,
     queryKey: ['portfolio-api', 'orders', page],
@@ -80,14 +85,14 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
                 <EmptyState title="저장된 봇 주문이 없습니다" />
               )}
               <Pages data={data} label="주문" change={setPage} />
-              {selectedId && (
+              {orderId && (
                 <OrderDetailDrawer
                   source="orders"
-                  orderId={selectedId}
+                  orderId={orderId}
                   pageItem={selected}
                   scope={data.scope}
                   selectedScope={selectedScope}
-                  onClose={closeOrder}
+                  onClose={selectedId ? closeOrder : closeLinkedOrder}
                 />
               )}
             </>

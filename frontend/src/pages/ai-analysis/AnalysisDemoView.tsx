@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -21,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
 import { useAnalysisDetailNavigation } from '@/hooks/use-analysis-detail-navigation';
+import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { dateTime, krw, quantity, ratio, percent } from '@/lib/format';
 import type { AnalysisRun, ApprovalStatus, DashboardData, TradeAction } from '@/types/dashboard';
 import { selectAnalyses, type AnalysisFilters } from './analysis-selectors';
@@ -214,7 +216,14 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
           <div className="detail-grid">
             <div>
               <span className="stat-label">주문 ID</span>
-              <strong className="stat-value mono">{order.id}</strong>
+              <strong className="stat-value mono">{order.id}</strong>{' '}
+              <Link
+                className="text-button"
+                to={linkedOrderPath(order.id)}
+                state={{ orderDetailFromAnalysis: true }}
+              >
+                주문 상세 보기
+              </Link>
             </div>
             <div>
               <span className="stat-label">체결 수량</span>
