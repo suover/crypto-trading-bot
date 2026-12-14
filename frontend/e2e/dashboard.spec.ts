@@ -302,6 +302,9 @@ test('research Gate evidence and operations filters remain read only', async ({
   page,
 }, testInfo) => {
   await page.goto('/research');
+  await expect(
+    page.getByText('Telegram에서 검토 후 운영자 승인 필요', { exact: true }),
+  ).toBeVisible();
   await page.getByLabel('Promotion Gate 상태 필터').selectOption('NOT_ELIGIBLE');
   await page
     .getByRole('button', { name: /상세보기/ })

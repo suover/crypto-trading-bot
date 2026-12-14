@@ -3,6 +3,7 @@ import {
   observedAt,
   overviewFixtureResponse,
   overviewPositions,
+  overviewScope,
   overviewSummary,
 } from '../src/test/overview-api-fixtures';
 
@@ -27,9 +28,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('session-selected API, exact values, server filters/pages, missing capabilities and reload', async ({
-  page,
-}) => {
+test('session-selected API, exact values, server filters/pages and reload', async ({ page }) => {
   const urls: string[] = [];
   page.on('request', (r) => {
     if (r.url().includes('/api/') && !r.url().includes('/auth/')) urls.push(r.url());
@@ -53,7 +52,6 @@ test('session-selected API, exact values, server filters/pages, missing capabili
       .filter({ hasText: '0.0000000001' }),
   ).toHaveCount(3);
   await expect(page.getByText('계산 대상 제외')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '현재 API 미제공' })).toBeVisible();
   await expect(page.locator('a[href*="analysis="]')).toHaveCount(0);
   await page.getByRole('button', { name: '다음 성과 페이지' }).click();
   await expect.poll(() => urls.at(-1)).toContain('performance?page=1');
@@ -207,6 +205,22 @@ for (const width of [375, 1440]) {
     await page.getByLabel('추천 action').focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
+    const operationsGuide = page.locator('section').filter({
+      has: page.getByRole('heading', { name: '운영 기록', exact: true }),
+    });
+    await expect(operationsGuide).toContainText('저장된 AI 분석 실행 이력과 운영 알림');
+    await operationsGuide.screenshot({ path: testInfo.outputPath('operations-guide.png') });
+    const empty = { scope: overviewScope, items: [], generatedAt: observedAt };
+    await page.route('**/api/v1/operations/analysis-runs', (route) =>
+      route.fulfill({ json: empty }),
+    );
+    await page.route('**/api/v1/operations/alerts?*', (route) =>
+      route.fulfill({ json: { ...empty, page: 0, size: 20, totalPages: 0, totalElements: 0 } }),
+    );
+    await operationsGuide.getByRole('link', { name: '운영 모니터링 보기' }).click();
+    await expect(page).toHaveURL(/\/operations$/);
+    await expect(page.getByRole('heading', { name: '최근 AI 분석 실행 이력' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '운영 알림', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

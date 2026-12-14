@@ -70,7 +70,7 @@ function stages(kind: 'failed' | 'shadow' | 'insufficient' | 'invalid'): Lifecyc
       status: 'NOT_STARTED',
       detail:
         index === 9
-          ? '별도 사람 승인 필요 · Telegram 전략 승인 개발 예정'
+          ? 'Telegram에서 검토 후 운영자 승인 필요'
           : index === 10
             ? '명시적 활성화 필요 · 주문 생성과 별개'
             : '선행 단계 조건 필요',

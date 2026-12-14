@@ -238,7 +238,7 @@ Summary가 정상 조회된 뒤 Positions를 조회합니다. Scope가 다르면
 
 PARTIAL의 known total을 전체 총액으로 대체하지 않습니다. BASELINE은 기준점으로 표시하고, PARTIAL·새 BASELINE·periodStartAt 연속성을 확인할 수 없는 구간은 선으로 잇지 않습니다. 차트는 현재 조회 페이지의 기록만 사용하며 90개 row를 90일이나 전체 이력으로 표현하지 않습니다. 페이지 간 임의 누적 수익률 계산이나 보간도 없습니다. 긴 표는 내부 스크롤로 조회합니다.
 
-UNPRICED, EXCLUDED, null 원가·가격을 유지하며 계좌 비중·전일 증감은 재계산하지 않습니다. Bot PnL은 계좌 수익률과 별개인 user/exchange 단위 KRW 회계입니다. 추천 status와 거래 체결 상태를 구분합니다. AI Analysis opt-in이 활성화된 경우 실제 추천 상세로 이동하며 DEMO 상세로 대체하지 않습니다. 현재 Runtime 정책/Gate·worker 상태 등은 **현재 API 미제공**으로 표시합니다.
+UNPRICED, EXCLUDED, null 원가·가격을 유지하며 계좌 비중·전일 증감은 재계산하지 않습니다. Bot PnL은 계좌 수익률과 별개인 user/exchange 단위 KRW 회계입니다. 추천 status와 거래 체결 상태를 구분합니다. 실제 추천 상세 링크는 웹 배포 빌드와 AI Analysis opt-in이 활성화된 개발 환경에서 제공됩니다. 대시보드 하단의 **운영 기록**은 저장된 AI 분석 실행 이력과 운영 알림을 볼 수 있는 운영 모니터링으로 연결합니다.
 
 401은 세션 만료로 처리하여 캐시를 비우고 DEMO로 전환합니다. 403·500·잘못된 JSON/schema·네트워크 실패·snapshot 불일치는 조회 오류로 구분하며 오류 원문을 노출하지 않습니다. 이 경우 과거 성공 값을 현재 정상 데이터로 보여주거나 0/DEMO로 대체하지 않습니다. 자동 polling이나 인증 오류 재시도는 없습니다. Vite는 해당 flag가 켜진 경우 Overview 4개와 Portfolio 2개의 GET만 고정 loopback Backend로 전달하며 기존 Research 경계를 유지합니다.
 

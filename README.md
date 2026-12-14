@@ -4,6 +4,11 @@
 
 이 저장소의 중심은 실제로 동작하는 Python trading/research engine입니다. 단순한 GPT 호출 예제가 아니라 시장 선택, 승인, 주문, reconciliation, ledger, 성과 분석과 전략 승격을 PostgreSQL에 추적 가능한 경계로 분리합니다.
 
+[**공개 데모 열기**](https://crypto.suover.com/) · 로그인 없이 둘러볼 수 있습니다.
+
+- **AI 추천에서 체결까지 보기**에서 추천 근거, 연결 주문과 개별 체결 내역을 확인합니다.
+- **전략 후보 탈락 이유 보기**에서 후보의 관측값과 통과 기준을 비교합니다.
+
 ## 핵심 특징
 
 - Upbit public/authenticated API 기반 시장 데이터, 계좌 조회, 주문 실행 및 상태 조정
@@ -339,11 +344,15 @@ npm ci
 npm run dev
 ```
 
-개발 서버는 [localhost:5173](http://localhost:5173)입니다. 기본은 DEMO이며 개발 환경에서 `VITE_ENABLE_RESEARCH_API=true`, `VITE_ENABLE_OVERVIEW_API=true` 또는 `VITE_ENABLE_AI_ANALYSIS_API=true`를 명시하면 비로그인은 DEMO, 로그인 후에는 해당 화면의 로컬 Spring Boot GET API로 자동 전환합니다. 로그아웃하면 조회 캐시를 제거하고 DEMO로 돌아갑니다. Overview는 계좌 평가·보유 자산·저장된 성과·추천을 조회하며 PARTIAL/null과 각각의 기준 시각을 보존합니다. 같은 Overview 플래그로 `자산 및 거래`에서 보유 자산과 봇 주문·개별 체결·매도별 실현손익을, `운영 모니터링`에서 내 계정의 저장된 운영 알림을 조회합니다. `npm run build`가 만드는 `dist/`는 같은 주소의 `/api`를 통해 로그인과 조회를 지원합니다. [Frontend README](frontend/README.md#api-연결용-빌드-로컬-확인)에서 로컬 확인 절차와 HTTPS 웹 서버 구성을 확인할 수 있습니다.
+개발 서버는 [localhost:5173](http://localhost:5173)입니다. 기본은 DEMO이며 개발 환경에서 `VITE_ENABLE_RESEARCH_API=true`, `VITE_ENABLE_OVERVIEW_API=true` 또는 `VITE_ENABLE_AI_ANALYSIS_API=true`를 명시하면 비로그인은 DEMO, 로그인 후에는 해당 화면의 로컬 Spring Boot GET API로 자동 전환합니다. 로그아웃하면 조회 캐시를 제거하고 DEMO로 돌아갑니다. Overview는 계좌 평가·보유 자산·저장된 성과·추천을 조회하며 PARTIAL/null과 각각의 기준 시각을 보존합니다. 같은 Overview 플래그로 `자산 및 거래`에서 보유 자산, 봇 주문과 개별 체결, 매도별 실현손익, 계좌 활동과 동기화 상태를 조회할 수 있습니다. `운영 모니터링`에서는 내 계정의 AI 분석 실행 이력과 저장된 운영 알림을 조회합니다.
+
+`npm run build`가 만드는 `dist/`는 같은 주소의 `/api`를 통해 로그인과 조회를 지원합니다. [Frontend README](frontend/README.md#api-연결용-빌드-로컬-확인)에서 로컬 확인 절차와 HTTPS 웹 서버 구성을 확인할 수 있습니다.
 
 ## 설정
 
-Java Backend는 별도의 관리자 인증과 SELECT 전용 DB 계정으로 Research API 5개, Overview API 4개, AI Trade Analysis API 3개, Portfolio API 3개, Operations API 1개를 제공합니다. Overview는 저장된 계좌 평가·보유 자산·Modified Dietz 성과·추천 및 독립 FIFO Bot PnL을 조회하며 금융 지표를 재계산하지 않습니다. AI Trade Analysis는 추천 상세·검증된 당시 후보·승인·주문 시도·체결 요약을 읽으며 실행 기능은 없습니다. Python/Alembic 스키마를 검증만 하며, Production Compose에는 추가되지 않았습니다. Java 21 로컬 실행·검증은 [Backend README](backend/README.md), 요청·응답 계약은 [Research Read API v1](backend/docs/RESEARCH_READ_API_V1.md), [Overview Read API v1](backend/docs/OVERVIEW_READ_API_V1.md), [AI Trade Analysis Read API v1](backend/docs/AI_TRADE_ANALYSIS_READ_API_V1.md)을 참고하세요. Frontend CI는 기존 Python/Java job과 독립적으로 typecheck·lint·format·단위 테스트·build·mock API 브라우저 테스트를 수행합니다.
+Spring Boot 백엔드는 관리자 세션과 SELECT 전용 DB 계정을 통해 연구, 대시보드, AI 매매 분석, 자산 및 거래, 운영 모니터링 조회 API를 제공합니다. 대시보드는 저장된 계좌 평가·보유 자산·Modified Dietz 성과·추천 및 별도로 집계한 FIFO 실현손익을 조회합니다. AI 매매 분석에서는 추천 상세, 당시 후보, 승인·주문·체결 요약, 추천 이후 1·4·24시간 시장 변화를 확인할 수 있습니다. 백엔드는 Python/Alembic이 관리하는 스키마를 검증하며, React 프런트엔드와 함께 [별도 웹 Compose 구성](docs/WEB_DEPLOYMENT.md)으로 배포합니다.
+
+Java 21 로컬 실행·검증은 [Backend README](backend/README.md), 요청·응답 계약은 [Research Read API v1](backend/docs/RESEARCH_READ_API_V1.md), [Overview Read API v1](backend/docs/OVERVIEW_READ_API_V1.md), [AI Trade Analysis Read API v1](backend/docs/AI_TRADE_ANALYSIS_READ_API_V1.md)을 참고하세요. Frontend CI는 기존 Python/Java job과 독립적으로 typecheck·lint·format·단위 테스트·build·mock API 브라우저 테스트를 수행합니다.
 
 설정의 source of truth는 [.env.example](.env.example)과 [`Settings`](trading-engine/crypto_trading_bot/config/settings.py)입니다.
 

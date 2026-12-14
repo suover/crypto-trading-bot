@@ -105,7 +105,11 @@ describe('Overview API view', () => {
     expect(screen.getByText('계산 대상 제외')).toBeInTheDocument();
     expect(screen.queryByLabelText('예시 데이터 상태')).not.toBeInTheDocument();
     expect(screen.queryByText('전일 대비 · 입출금 포함')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '현재 API 미제공' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '운영 기록' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '운영 모니터링 보기' })).toHaveAttribute(
+      'href',
+      '/operations',
+    );
     expect(document.querySelector('a[href*="analysis="]')).toBeNull();
     expect(screen.getByRole('table', { name: 'API 최근 추천' })).toHaveTextContent('APPROVED');
   });

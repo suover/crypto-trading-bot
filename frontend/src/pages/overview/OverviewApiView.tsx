@@ -478,9 +478,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
         )}
       </QueryContent>
       <p className="small text-muted">
-        모델 신뢰도는 검증된 성공 확률이 아니고 거래 비율은 실제 체결 비율이 아닙니다. 추천
-        status만으로 실제 체결을 확정하지 않습니다. AI Analysis 로컬 API가 활성화된 경우에만 실제
-        추천 상세로 연결합니다. DEMO 상세로 대체하지 않습니다.
+        모델 신뢰도와 거래 비율은 모델이 제시한 값입니다. 승인과 체결은 각각의 기록으로 확인하세요.
       </p>
     </Panel>
   );
@@ -519,15 +517,15 @@ export default function OverviewApiView() {
       </Panel>
       <PerformanceHistory expectedScope={ready ? summary.data.scope : undefined} />
       <Recommendations expectedScope={ready ? summary.data.scope : undefined} />
-      <Panel title="현재 API 미제공">
-        <p>
-          전일 평가금액 증감, 현재 Runtime 정책·Gate 판정, worker 상태는 이 화면에서 조회하지
-          않습니다. DEMO 값으로 채우거나 운영 정상 상태로 추정하지 않습니다.
-        </p>
-        <p className="small text-muted">
-          다른 화면으로 이동하면 해당 화면의 DEMO / API 출처를 확인하세요. 거래·승인·정책 변경
-          기능은 없습니다.
-        </p>
+      <Panel
+        title="운영 기록"
+        action={
+          <Link className="text-button" to="/operations">
+            운영 모니터링 보기
+          </Link>
+        }
+      >
+        <p>저장된 AI 분석 실행 이력과 운영 알림을 확인할 수 있습니다.</p>
       </Panel>
     </div>
   );
