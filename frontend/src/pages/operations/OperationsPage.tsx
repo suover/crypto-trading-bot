@@ -39,7 +39,7 @@ function OperationsDemoView() {
       <SectionHeading
         eyebrow="OPERATIONS CENTER"
         title="운영 모니터링"
-        description="분석 파이프라인과 연구 워커의 흐름을 확인합니다. 모든 상태는 고정된 Demo 데이터입니다."
+        description="분석 실행과 연구 워커의 상태를 확인합니다."
         action={
           <span className="chip">
             <ShieldCheck size={13} />
@@ -51,7 +51,7 @@ function OperationsDemoView() {
         <MetricCard
           label="정상 실행 서비스"
           value={`${workers.filter((worker) => worker.status === 'RUNNING').length} / ${workers.length}`}
-          detail="Running · Demo 관측 상태"
+          detail="Running"
           icon={<Activity />}
         />
         <MetricCard
@@ -76,8 +76,8 @@ function OperationsDemoView() {
       <div className="notice">
         <Info />
         <span>
-          아래 Running은 서버에 연결해 측정한 값이 아닙니다. 서비스 container와 기능 활성화는 서로
-          다르며, Disabled는 설정상 정상 idle 상태일 수 있습니다.
+          이 화면의 서비스 상태는 예시입니다. Disabled는 설정에 따라 대기 중인 상태를 뜻할 수
+          있습니다.
         </span>
       </div>
       <Panel
@@ -130,7 +130,7 @@ function OperationsDemoView() {
                     </div>
                   </div>
                   <details className="worker-config">
-                    <summary>데모 설정 보기</summary>
+                    <summary>설정 보기</summary>
                     <dl>
                       <dt>Container</dt>
                       <dd className="mono">{worker.container}</dd>
@@ -196,14 +196,12 @@ function OperationsDemoView() {
           <div className="schedule-grid">
             <div>
               <span className="stat-label">자동 Gate 검증</span>
-              <strong className="stat-value">
-                {lifecycle.gateEnabled ? '활성 · Demo' : '비활성'}
-              </strong>
+              <strong className="stat-value">{lifecycle.gateEnabled ? '활성' : '비활성'}</strong>
             </div>
             <div>
               <span className="stat-label">자동 Shadow 등록</span>
               <strong className="stat-value">
-                {lifecycle.autoEnrollmentEnabled ? '조건부 활성 · Demo' : '비활성'}
+                {lifecycle.autoEnrollmentEnabled ? '조건부 활성' : '비활성'}
               </strong>
             </div>
             <div>
@@ -287,7 +285,7 @@ function OperationsDemoView() {
         </Panel>
         <Panel
           title="운영 경고"
-          description="해결 상태도 Mock 기록이며 변경할 수 없습니다"
+          description="저장된 경고와 해결 상태"
           action={
             <select
               className="field"

@@ -31,7 +31,11 @@ for (const width of [375, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(route);
       await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-      await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
+      await expect(page.getByRole('banner').getByText('DEMO', { exact: true })).toBeVisible();
+      await expect(page.getByText('DEMO', { exact: true })).toHaveCount(1);
+      await expect(page.getByRole('main')).not.toContainText(/데모|\bDemo\b|\bMock 데이터/i);
+      await expect(page.getByText('예시 상태 살펴보기', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('예시 데이터 상태')).toBeHidden();
       await expect
         .poll(() =>
           page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
@@ -56,6 +60,7 @@ test('redirect, sidebar, theme, mobile navigation and 404', async ({ page }) => 
   await page.getByRole('button', { name: '메뉴 열기' }).click();
   const dialog = page.getByRole('dialog', { name: '주요 메뉴' });
   await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(dialog).not.toContainText('DEMO');
   await dialog.getByRole('link', { name: 'AI 매매 분석', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(
@@ -79,18 +84,28 @@ test('chart range changes actual point count and Demo scenario switching', async
   await expect(page.getByRole('img', { name: /계좌 가치 추이, 7개 시점/ })).toBeVisible();
   await page.getByRole('button', { name: '90일', exact: true }).click();
   await expect(page.getByRole('img', { name: /계좌 가치 추이, 90개 시점/ })).toBeVisible();
-  await page.getByLabel('데모 데이터 상태').selectOption('loading');
+  const disclosure = page.getByText('예시 상태 살펴보기', { exact: true });
+  const scenario = page.getByLabel('예시 데이터 상태');
+  await expect(scenario).toBeHidden();
+  await disclosure.press('Enter');
+  await expect(scenario).toBeVisible();
+  await scenario.selectOption('loading');
   await expect(page.getByRole('status', { name: '데이터 불러오는 중' })).toBeVisible();
-  await page.getByLabel('데모 데이터 상태').selectOption('error');
+  await scenario.selectOption('error');
   await expect(page.getByRole('alert')).toContainText('데모 데이터를 불러오지 못했습니다');
   await page.getByRole('button', { name: '다시 시도' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await page.getByLabel('데모 데이터 상태').selectOption('empty');
+  await scenario.selectOption('empty');
   await expect(page.getByText('선택한 기간의 자산 데이터가 없습니다')).toBeVisible();
   await expect(page.getByRole('navigation', { name: '데모 예시' })).toHaveCount(0);
-  await page.getByLabel('데모 데이터 상태').selectOption('partial');
+  await scenario.selectOption('partial');
   await expect(page.locator('.metric-highlight .metric-value')).toHaveText('—');
-  await page.getByLabel('데모 데이터 상태').selectOption('normal');
+  await disclosure.click();
+  await expect(scenario).toBeHidden();
+  await expect(page.locator('.metric-highlight .metric-value')).toHaveText('—');
+  await disclosure.click();
+  await expect(scenario).toHaveValue('partial');
+  await scenario.selectOption('normal');
   await expect(page.locator('.metric-highlight .metric-value')).toHaveText('₩24,851,600');
 });
 
@@ -107,9 +122,13 @@ for (const width of [375, 1440]) {
     await tradeLink.click();
     const recommendation = page.getByRole('dialog');
     await expect(recommendation).toContainText('RUN-1270');
+    expect((await recommendation.innerText()).match(/데모|\b(?:DEMO|Mock)\b(?!-)/gi)).toEqual([
+      'DEMO',
+    ]);
     await recommendation.getByRole('link', { name: '주문 상세 보기' }).click();
     const order = page.getByRole('dialog', { name: 'KRW-BTC 체결 기록' });
     await expect(order).toContainText('ORDER-270');
+    expect((await order.innerText()).match(/데모|\b(?:DEMO|Mock)\b(?!-)/gi)).toEqual(['DEMO']);
     await expect(order.getByRole('heading', { name: '개별 체결 · 1건' })).toBeVisible();
     await page.goBack();
     await expect(recommendation).toContainText('RUN-1270');
@@ -121,6 +140,7 @@ for (const width of [375, 1440]) {
     await expect(candidate).toContainText(
       '1시간 비용 차감 승률과 평균 초과수익이 기준에 미달합니다.',
     );
+    expect((await candidate.innerText()).match(/데모|\b(?:DEMO|Mock)\b(?!-)/gi)).toEqual(['DEMO']);
     await expect(candidate.getByRole('tab', { name: 'Forward' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -198,7 +218,8 @@ test('portfolio tabs, holdings pagination, execution provenance and partial NAV'
   await page.getByRole('button', { name: /Bot Trading PnL/ }).click();
   await page.getByLabel('FIFO 매칭 상태').selectOption('UNMATCHED');
   await expect(page.locator('#portfolio-pnl tbody')).toContainText('매칭 불가');
-  await page.getByLabel('데모 데이터 상태').selectOption('partial');
+  await page.getByText('예시 상태 살펴보기', { exact: true }).click();
+  await page.getByLabel('예시 데이터 상태').selectOption('partial');
   await expect(page.getByText(/일부 자산의 평가 정보가 부족합니다/)).toBeVisible();
   await expect(page.locator('.donut-center strong')).toHaveText('4 / 5 coins');
 });
@@ -294,6 +315,8 @@ test('research Gate evidence and operations filters remain read only', async ({
   await page.screenshot({ path: testInfo.outputPath('research-detail.png') });
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: '운영 모니터링', exact: true }).click();
+  await expect(page.getByText(/이 화면의 서비스 상태는 예시입니다/)).toHaveCount(1);
+  await expect(page.getByText('설정 보기', { exact: true })).toHaveCount(12);
   await page.getByLabel('서비스 상태 필터').selectOption('ERROR');
   await expect(page.locator('.worker-grid .worker-card')).toHaveCount(1);
   await page.getByLabel('활동 유형 필터').selectOption('SHADOW');

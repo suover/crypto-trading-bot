@@ -47,9 +47,7 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
     <div className="stack">
       <div className="notice">
         <ShieldCheck size={17} aria-hidden="true" />
-        <span>
-          조회 전용 데모입니다. BUY/SELL 추천과 Telegram 승인, 주문 체결은 서로 다른 단계입니다.
-        </span>
+        <span>BUY/SELL 추천과 Telegram 승인, 주문 체결은 서로 다른 단계입니다.</span>
       </div>
       <div className="detail-grid">
         <div>
@@ -282,11 +280,7 @@ export default function AnalysisDemoView() {
         }
       />
       <div className="grid-metrics">
-        <MetricCard
-          label="전체 분석 기록"
-          value={`${data.analyses.length}회`}
-          detail="데모 데이터 전체 기간"
-        />
+        <MetricCard label="전체 분석 기록" value={`${data.analyses.length}회`} />
         <MetricCard
           label="BUY · 매수 판단"
           value={`${counts('BUY')}회`}
@@ -305,7 +299,7 @@ export default function AnalysisDemoView() {
       </div>
       <Panel
         title="AI 분석 기록"
-        description="모든 값은 고정된 데모 스냅샷입니다. 모델 신뢰도는 모델의 보고값입니다."
+        description="모델 신뢰도는 모델의 보고값입니다."
         action={<span className="chip">UPBIT · KRW</span>}
       >
         <div className="toolbar">
@@ -535,8 +529,8 @@ export default function AnalysisDemoView() {
         title={selected ? `${selected.recommendation.market} 분석 상세` : '분석을 찾을 수 없습니다'}
         description={
           selected
-            ? `${dateTime(selected.startedAt)} KST · ${selected.id} · Mock data`
-            : '현재 데모 데이터에 해당 분석 ID가 없습니다.'
+            ? `${dateTime(selected.startedAt)} KST · ${selected.id}`
+            : '해당 분석 기록을 찾을 수 없습니다.'
         }
       >
         {selected ? (

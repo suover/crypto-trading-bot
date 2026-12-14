@@ -1162,12 +1162,12 @@
   padding-top: 18px;
   margin-top: 30px;
 }
-.demo-controls {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+.demo-controls summary {
+  cursor: pointer;
 }
 .demo-controls select {
+  display: block;
+  margin-top: 7px;
   min-height: 30px;
   font-size: 10px;
 }

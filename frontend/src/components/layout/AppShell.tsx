@@ -3,7 +3,6 @@ import { ApiSessionBoundary } from '@/components/auth/ApiSessionBoundary';
 import { Suspense, useEffect, useState } from 'react';
 import {
   Activity,
-  ArrowUpRight,
   Bell,
   ChartNoAxesCombined,
   ChevronRight,
@@ -122,13 +121,11 @@ export function AppShell() {
       : isAuthenticated
         ? '실제 데이터 미연동'
         : '인증 상태 확인';
-  const sourceDescription = isDemo
-    ? '현재 화면의 데이터는 Mock입니다.'
-    : isApi
-      ? `${pageTitle} 화면에 로그인한 사용자의 데이터를 표시합니다.`
-      : isAuthenticated
-        ? '이 화면의 실제 데이터 조회는 연결되지 않았습니다.'
-        : '인증 상태를 확인한 뒤 데이터를 표시합니다.';
+  const sourceDescription = isApi
+    ? `${pageTitle} 화면에 로그인한 사용자의 데이터를 표시합니다.`
+    : isAuthenticated
+      ? '이 화면의 실제 데이터 조회는 연결되지 않았습니다.'
+      : '인증 상태를 확인한 뒤 데이터를 표시합니다.';
   const query = useDashboardData(isDemo);
   useEffect(() => {
     document.documentElement.classList.toggle('light', theme === 'light');
@@ -154,17 +151,19 @@ export function AppShell() {
         <div className="nav-label">WORKSPACE</div>
         <Navigation />
         <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <ShieldCheck size={20} />
-            <strong>{isDemo ? '데모 워크스페이스' : '내 워크스페이스'}</strong>
-            <p>
-              {sourceDescription}
-              <br />
-              거래·승인·정책 변경 없이
-              <br />
-              안전하게 둘러보세요.
-            </p>
-          </div>
+          {!isDemo && (
+            <div className="sidebar-note">
+              <ShieldCheck size={20} />
+              <strong>내 워크스페이스</strong>
+              <p>
+                {sourceDescription}
+                <br />
+                거래·승인·정책 변경 없이
+                <br />
+                안전하게 둘러보세요.
+              </p>
+            </div>
+          )}
           <div className="sidebar-footer">
             <span>FOUNDATION v0.1.0</span>
             <Button
@@ -197,9 +196,11 @@ export function AppShell() {
                 <DialogDescription className="sr-only">조회 전용 대시보드 메뉴</DialogDescription>
                 <Brand onSelect={() => setMobileOpen(false)} />
                 <Navigation onSelect={() => setMobileOpen(false)} />
-                <p className="text-muted small" style={{ marginTop: 'auto' }}>
-                  {sourceLabel} · 조회 전용
-                </p>
+                {!isDemo && (
+                  <p className="text-muted small" style={{ marginTop: 'auto' }}>
+                    {sourceLabel} · 조회 전용
+                  </p>
+                )}
               </DialogContent>
             </Dialog>
             <span>Workspace</span>
@@ -246,7 +247,7 @@ export function AppShell() {
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </Button>
             <Button variant="ghost" size="icon" asChild>
-              <Link to="/operations" aria-label={isDemo ? '데모 운영 알림 보기' : '운영 화면 보기'}>
+              <Link to="/operations" aria-label="운영 화면 보기">
                 <Bell size={17} />
               </Link>
             </Button>
@@ -284,17 +285,21 @@ export function AppShell() {
           </Suspense>
           <footer className="app-footer">
             <span>
-              Crypto Trading Bot <span aria-hidden="true">/</span>{' '}
-              {isDemo
-                ? '모든 수치는 데모입니다. 실제 운영 데이터와 연결되지 않습니다.'
-                : `${sourceDescription} 거래·승인·활성화는 실행하지 않습니다.`}
+              Crypto Trading Bot
+              {!isDemo && (
+                <>
+                  {' '}
+                  <span aria-hidden="true">/</span> {sourceDescription} 거래·승인·활성화는 실행하지
+                  않습니다.
+                </>
+              )}
             </span>
             {isDemo && (
-              <label className="demo-controls">
-                데모 상태
+              <details className="demo-controls">
+                <summary>예시 상태 살펴보기</summary>
                 <select
                   className="field"
-                  aria-label="데모 데이터 상태"
+                  aria-label="예시 데이터 상태"
                   value={scenario}
                   onChange={(event) => setScenario(event.target.value as DemoScenario)}
                 >
@@ -304,8 +309,7 @@ export function AppShell() {
                   <option value="loading">로딩</option>
                   <option value="error">오류</option>
                 </select>
-                <ArrowUpRight size={12} aria-hidden="true" />
-              </label>
+              </details>
             )}
           </footer>
         </main>

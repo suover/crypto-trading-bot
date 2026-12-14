@@ -278,9 +278,7 @@ function ForwardEvidence({
       {showTable && (
         <div className="table-scroll">
           <table className="data-table research-evidence-table">
-            <caption className="sr-only">
-              기간별 Forward 연구 성과. 실제 체결 손익이 아닌 Mock 연구 데이터입니다.
-            </caption>
+            <caption className="sr-only">기간별 Forward 연구 성과</caption>
             <thead>
               <tr>
                 <th scope="col">구간</th>
@@ -599,7 +597,7 @@ export default function ResearchDemoView() {
         <div className="research-runtime-heading">
           <FlaskConical size={27} aria-hidden="true" />
           <div>
-            <p>현재 Runtime Ranking · Demo</p>
+            <p>현재 Runtime Ranking</p>
             <h2>{runtimePolicy.name}</h2>
             <p>연구 후보는 검증만으로 현재 정책을 대체하지 않습니다.</p>
           </div>
@@ -655,18 +653,13 @@ export default function ResearchDemoView() {
         >
           <div className="panel-body">
             <Lifecycle stages={selected.lifecycle} />
-            <p className="research-context-note" style={{ marginTop: 20 }}>
-              <Info size={15} aria-hidden="true" />
-              Phase 1: 등록된 후보의 Gate 검증과 조건부 Shadow 등록까지 자동화합니다. 새 후보 자동
-              생성과 Telegram 전략 승인은 후속 단계입니다.
-            </p>
           </div>
         </Panel>
       )}
 
       <Panel
         title="Ranking 정책 후보"
-        description="후보 등록과 Runtime 활성화는 별개입니다. 모든 수치와 상태는 Mock 데이터입니다."
+        description="후보 등록과 운영 정책 활성화는 별개입니다."
         action={<span className="text-muted text-xs">{filtered.length}개 후보</span>}
       >
         <div className="toolbar">
@@ -847,8 +840,7 @@ export default function ResearchDemoView() {
               <ForwardEvidence candidate={selected} />
               <p className="research-context-note" style={{ marginTop: 16 }}>
                 <CircleHelp size={15} aria-hidden="true" />
-                Gross return과 비용 반영 연구 성과는 실제 체결 손익이 아닙니다. 비용률과 Gate 기준은
-                Mock 정책 정의에서 제공되며, 브라우저에서 정책을 결정하지 않습니다.
+                Gross return과 비용 반영 수익률은 후보를 비교하는 연구 지표입니다.
               </p>
             </div>
           </Panel>
@@ -858,12 +850,12 @@ export default function ResearchDemoView() {
       <div className="notice">
         <ShieldCheck size={17} aria-hidden="true" />
         <div>
-          <strong>자동화의 경계는 Shadow Enrollment까지</strong>
+          <strong>연구 자동화 설정</strong>
           <p>
             자동 Gate 검증 {lifecycle.gateEnabled ? '활성' : '비활성'} · 자동 Shadow 등록{' '}
             {lifecycle.autoEnrollmentEnabled ? '활성' : '비활성'} ·{' '}
-            {lifecycle.intervalSeconds / 3600}시간 주기 (Demo). Shadow Review, 사람의 승인, Full
-            LIVE Activation은 각각 별도 단계이며 이 화면에서 실행할 수 없습니다.
+            {lifecycle.intervalSeconds / 3600}시간 주기. 사람의 승인과 Full LIVE 활성화는 별도
+            단계입니다.
           </p>
         </div>
       </div>
@@ -880,7 +872,7 @@ export default function ResearchDemoView() {
           }
         }}
         title={selected?.name ?? '정책 상세'}
-        description="후보 provenance와 검증 근거 · Mock 조회 전용"
+        description="후보 등록 정보와 검증 근거"
       >
         {selected && (
           <CandidateDetail key={selected.id} candidate={selected} baseline={baselineWeights} />

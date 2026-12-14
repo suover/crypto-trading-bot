@@ -640,7 +640,7 @@ export const dashboardData: DashboardData = {
         service: 'Live Order Reconciliation',
         title: '주문 조회 응답 지연',
         description:
-          'Demo timeout 시나리오입니다. 주문 상태는 UNKNOWN으로 유지되며 새 주문을 만들지 않습니다.',
+          '조회 시간 초과로 주문 상태를 UNKNOWN으로 유지합니다. 새 주문은 생성하지 않습니다.',
         status: 'OPEN',
       },
       {

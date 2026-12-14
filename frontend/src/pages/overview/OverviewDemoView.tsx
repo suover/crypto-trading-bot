@@ -4,7 +4,6 @@ import {
   CalendarDays,
   Coins,
   FlaskConical,
-  Info,
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
@@ -51,7 +50,7 @@ export default function OverviewDemoView() {
       <SectionHeading
         eyebrow="YOUR TRADING WORKSPACE"
         title="시장을 읽고, 흐름을 한눈에."
-        description="계좌부터 AI의 판단, 전략 연구까지. 오늘의 데모 워크스페이스를 확인하세요."
+        description="계좌 성과와 최근 AI 판단, 전략 연구를 한곳에서 확인하세요."
         action={
           <span className="chip">
             <CalendarDays size={13} />
@@ -266,7 +265,7 @@ export default function OverviewDemoView() {
         </Panel>
         <Panel
           title="시스템 상태"
-          description="운영 연결 없이 표시하는 Demo 상태"
+          description="서비스 상태 예시"
           action={
             <Link className="text-button" to="/operations">
               <ArrowUpRight size={15} />
@@ -286,10 +285,6 @@ export default function OverviewDemoView() {
                 </div>
               ))}
             {!operations.workers.length && <EmptyState title="표시할 서비스가 없습니다" />}
-          </div>
-          <div className="demo-footnote">
-            <Info size={12} />
-            실시간 상태가 아닌 고정 Mock 스냅샷입니다.
           </div>
         </Panel>
       </div>
@@ -347,8 +342,8 @@ export default function OverviewDemoView() {
       <div className="notice">
         <ShieldCheck />
         <span>
-          조회 전용 데모입니다. BUY/SELL 추천은 실제 체결이 아니며, 실제 주문에는 Telegram 승인과
-          모든 실행 안전장치가 필요합니다. HOLD는 정상적인 판단입니다.
+          실제 BUY/SELL 주문은 Telegram 승인과 실행 안전장치를 통과해야 합니다. HOLD는 승인 요청
+          없이 종료됩니다.
         </span>
       </div>
     </div>

@@ -101,7 +101,7 @@ export default function LoginPage() {
           </form>
         )}
         <Link className="text-button" to="/overview">
-          DEMO 대시보드로 이동
+          대시보드로 돌아가기
         </Link>
       </section>
     </main>

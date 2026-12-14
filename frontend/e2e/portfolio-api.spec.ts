@@ -12,6 +12,7 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
     executedFundsKrw: '1500.123456789',
     paidFee: '0.00030504',
   };
+  const mockOrder = { ...order, id: '9700', tradingMode: 'MOCK', status: 'MOCK_EXECUTED' };
   const ordersUrl = '/api/v1/portfolio/orders';
   const fillsUrl = `${ordersUrl}/${order.id}/fills`;
   await page.setViewportSize({ width: 375, height: 900 });
@@ -41,7 +42,7 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
       return route.fulfill({ json: overviewPositions });
     const envelope = { scope: overviewScope };
     if (url.pathname === ordersUrl)
-      return route.fulfill({ json: { ...analysisPage([order]), ...envelope } });
+      return route.fulfill({ json: { ...analysisPage([order, mockOrder]), ...envelope } });
     expect(url.pathname).toBe(fillsUrl);
     const fill = {
       id: '9007199254740993',
@@ -61,10 +62,19 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   await page.getByLabel('비밀번호').press('Enter');
   await expect(page).toHaveURL(/\/portfolio$/);
   await expect(page.getByRole('table', { name: 'API 보유 자산' })).toContainText('0.0000000001');
+  await expect(page.getByText('예시 상태 살펴보기', { exact: true })).toHaveCount(0);
   expect(reads).not.toContain(ordersUrl);
   await page.getByRole('button', { name: '주문·체결 이력' }).click();
-  await expect(page.getByRole('table', { name: '봇 주문 이력' })).toContainText('LIVE');
-  await expect(page.getByTitle('1,500.123456789원')).toHaveText('1,500원');
+  const orderTable = page.getByRole('table', { name: '봇 주문 이력' });
+  const liveRow = orderTable
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }) });
+  const mockRow = orderTable
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: `주문 ${mockOrder.id} 체결 상세` }) });
+  await expect(liveRow.getByText('LIVE', { exact: true })).toBeVisible();
+  await expect(mockRow.getByText('MOCK', { exact: true })).toBeVisible();
+  await expect(liveRow.getByTitle('1,500.123456789원')).toHaveText('1,500원');
   expect(reads).not.toContain(fillsUrl);
   await page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }).click();
   await expect(page.getByRole('table', { name: '개별 체결 내역' })).toContainText('1,500원');
@@ -92,6 +102,8 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('heading', { name: '자산의 흐름을 읽다' })).toBeVisible();
   await expect(page.getByRole('table', { name: '봇 주문 이력' })).toHaveCount(0);
+  await expect(page.getByText('예시 상태 살펴보기', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('예시 데이터 상태')).toBeHidden();
 });
 
 test('portfolio gateway blocks writes and unlisted paths', async ({ request }) => {

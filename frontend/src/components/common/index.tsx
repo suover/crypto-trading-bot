@@ -259,9 +259,7 @@ export function DetailDrawer({
         <DialogHeader>
           <span className="eyebrow">{sourceLabel}</span>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {description ?? 'Mock 데이터의 조회 전용 상세 정보입니다.'}
-          </DialogDescription>
+          <DialogDescription>{description ?? '조회 전용 상세 정보입니다.'}</DialogDescription>
         </DialogHeader>
         <div className="drawer-body">{children}</div>
       </DialogContent>

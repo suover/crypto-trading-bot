@@ -269,7 +269,7 @@ it.each(['/research', '/ai-analysis'])(
     setup(path);
     await screen.findByRole('heading', { name: '실제 데이터 미연동' });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('예시 데이터 상태')).not.toBeInTheDocument();
     expect(businessReads).toEqual([]);
   },
 );
@@ -284,7 +284,7 @@ it.each(['/operations/', '/Operations', '/%6Fperations'])(
     expect(screen.getByText('Fixture stored order alert')).toBeVisible();
     expect(screen.getByText('전송 완료')).toBeVisible();
     expect(screen.getByText('미기록')).toBeVisible();
-    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('예시 데이터 상태')).not.toBeInTheDocument();
   },
 );
 
@@ -310,7 +310,7 @@ it.each([200, 500])(
       await screen.findByText('서버 오류로 데이터를 조회하지 못했습니다');
       expect(screen.queryByText('내 계정에 기록된 운영 알림이 없습니다')).not.toBeInTheDocument();
     }
-    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('예시 데이터 상태')).not.toBeInTheDocument();
   },
 );
 

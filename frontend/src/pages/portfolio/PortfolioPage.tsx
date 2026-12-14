@@ -46,10 +46,7 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
     <div className="stack">
       <div className="notice">
         <ShieldCheck size={17} aria-hidden="true" />
-        <span>
-          저장된 체결을 설명하는 Mock 기록입니다. 이 화면은 주문 생성·취소·재시도를 지원하지
-          않습니다.
-        </span>
+        <span>이 화면은 주문 생성·취소·재시도를 지원하지 않습니다.</span>
       </div>
       <div className="detail-grid">
         <div>
@@ -239,7 +236,7 @@ function PortfolioDemoView() {
         description="계좌 전체의 가치와 봇의 실현손익을 구분해 확인하세요."
         action={
           <span className="chip">
-            <Wallet size={14} aria-hidden="true" /> UPBIT · KRW 계좌 데모
+            <Wallet size={14} aria-hidden="true" /> UPBIT · KRW
           </span>
         }
       />
@@ -375,7 +372,7 @@ function PortfolioDemoView() {
       </div>
       <Panel
         title="자산과 체결 기록"
-        description="동일한 데모 계좌 스냅샷 · 모든 금액은 KRW 기준"
+        description="모든 평가금액과 체결금액은 KRW 기준"
         action={<StatusBadge status={summary.valuationStatus} />}
       >
         <div className="tabs" aria-label="자산 및 거래 보기">
@@ -719,7 +716,7 @@ function PortfolioDemoView() {
           else closeLinkedOrder();
         }}
         title={selectedOrder ? `${selectedOrder.market} 체결 기록` : '체결 기록 없음'}
-        description="Execution & Fill Ledger · Demo / Mock · 조회 전용"
+        description="주문과 체결 기록"
       >
         {selectedOrder ? (
           <ExecutionDetail order={selectedOrder} analysisId={relatedAnalysis?.id} />

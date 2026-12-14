@@ -103,7 +103,7 @@ describe('Overview API view', () => {
     expect(screen.getAllByText('0.0000000001')).toHaveLength(3);
     expect(screen.getByText('평가 불가')).toBeInTheDocument();
     expect(screen.getByText('계산 대상 제외')).toBeInTheDocument();
-    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('예시 데이터 상태')).not.toBeInTheDocument();
     expect(screen.queryByText('전일 대비 · 입출금 포함')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '현재 API 미제공' })).toBeInTheDocument();
     expect(document.querySelector('a[href*="analysis="]')).toBeNull();

@@ -37,8 +37,7 @@ function stages(kind: 'failed' | 'shadow' | 'insufficient' | 'invalid'): Lifecyc
         id,
         label,
         status: 'COMPLETE',
-        detail:
-          index === 1 ? '운영자 CLI 생성 기록 · 자동 생성은 개발 예정' : 'Demo 원본 기록 확인',
+        detail: index === 1 ? '운영자 CLI로 후보 생성' : '저장된 근거 확인',
       };
     if (kind === 'invalid' && index === 4)
       return { id, label, status: 'INVALID', detail: 'Fixture provenance 불일치' };
@@ -378,7 +377,7 @@ export const researchCandidates: ResearchPolicyCandidate[] = [
     gate: {
       status: 'INVALID_PROMOTION_DATA',
       evaluatedAt: '2026-11-07T00:00:00Z',
-      reason: '저장된 후보 정의와 evidence signature가 일치하지 않는 Mock 시나리오입니다.',
+      reason: '저장된 후보 정의와 증거 서명이 일치하지 않습니다.',
       checks: [],
     },
     shadowEnrollment: null,

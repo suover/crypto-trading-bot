@@ -87,7 +87,7 @@ describe('Research API view', () => {
       screen.queryByRole('region', { name: '현재 Runtime Ranking 정책' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('BASELINE', { exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('데모 데이터 상태')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('예시 데이터 상태')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: '대시보드' }));
     expect(await screen.findByRole('heading', { name: '실제 데이터 미연동' })).toBeInTheDocument();
     expect(screen.queryByText('DEMO', { exact: true })).not.toBeInTheDocument();
