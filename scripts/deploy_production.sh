@@ -7,6 +7,9 @@ CURRENT_STAGE="argument validation"
 PREVIOUS_COMMIT="unknown"
 CURRENT_COMMIT="unknown"
 SCHEDULER_RESTARTED=false
+readonly WORKER_STABILITY_SECONDS=30
+readonly WORKER_STABILITY_POLL_SECONDS=5
+declare -A worker_instances=()
 
 usage() {
   cat <<'EOF'
@@ -28,6 +31,27 @@ container_running() {
 
 container_healthy() {
   [[ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$1" 2>/dev/null || true)" == "healthy" ]]
+}
+
+check_worker_stability() {
+  local worker snapshot id state restart_count started_at extra instance
+  for worker in "${runtime_workers[@]}"; do
+    if ! snapshot="$(docker inspect --type container -f '{{.Id}} {{.State.Status}} {{.RestartCount}} {{.State.StartedAt}}' "$worker" 2>/dev/null)"; then
+      fail "${worker} 상태를 조회하지 못했습니다." || return 1
+    fi
+    read -r id state restart_count started_at extra <<< "$snapshot"
+    if [[ ! "$id" =~ ^[0-9a-f]{64}$ || ! "$restart_count" =~ ^[0-9]+$ || -z "$state" || -z "$started_at" || -n "$extra" ]]; then
+      fail "${worker} 상태 응답을 확인할 수 없습니다." || return 1
+    fi
+    if [[ "$state" != "running" || "$restart_count" != "0" ]]; then
+      fail "${worker} 실행 상태 오류 (state=${state}, restart_count=${restart_count})." || return 1
+    fi
+    instance="$id $started_at"
+    if [[ "${worker_instances[$worker]-$instance}" != "$instance" ]]; then
+      fail "${worker} 컨테이너가 관찰 중 교체 또는 재기동되었습니다." || return 1
+    fi
+    worker_instances[$worker]="$instance"
+  done
 }
 
 on_error() {
@@ -111,7 +135,7 @@ CURRENT_BRANCH="$(git branch --show-current)"
 [[ "$CURRENT_BRANCH" == "main" ]] || { fail "Production 배포는 main 브랜치에서만 가능합니다. current=${CURRENT_BRANCH}"; exit 1; }
 [[ -z "$(git status --porcelain)" ]] || { fail "working tree가 clean하지 않습니다. stash/reset 없이 배포를 중단합니다."; exit 1; }
 
-for required_command in git docker bash stat cp chmod date mkdir mktemp rm; do
+for required_command in git docker bash stat cp chmod date mkdir mktemp rm sleep; do
   command -v "$required_command" >/dev/null 2>&1 || {
     fail "필수 명령을 찾을 수 없습니다: ${required_command}"
     exit 1
@@ -226,21 +250,32 @@ CURRENT_STAGE="post-deployment health check"
 container_running "crypto-trading-postgres" || fail "PostgreSQL이 실행 중이 아닙니다."
 container_healthy "crypto-trading-postgres" || fail "PostgreSQL이 healthy가 아닙니다."
 [[ "$(docker inspect -f '{{.State.ExitCode}}' crypto-trading-migrate 2>/dev/null || echo missing)" == "0" ]] || fail "migrate 컨테이너가 정상 종료되지 않았습니다."
-container_running "crypto-trading-telegram-listener" || fail "telegram-listener가 실행 중이 아닙니다."
-container_running "crypto-trading-mock-order-retry-worker" || fail "mock-order-retry-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-live-order-reconciliation-worker" || fail "live-order-reconciliation-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-account-activity-sync-worker" || fail "account-activity-sync-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-bot-trading-pnl-worker" || fail "bot-trading-pnl-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-portfolio-performance-worker" || fail "portfolio-performance-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-operational-alert-worker" || fail "operational-alert-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-recommendation-outcome-worker" || fail "recommendation-outcome-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-research-lifecycle-worker" || fail "research-lifecycle-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-research-candidate-automation-worker" || fail "research-candidate-automation-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-shadow-review-monitor-worker" || fail "shadow-review-monitor-worker가 실행 중이 아닙니다."
-container_running "crypto-trading-ai-trade-scheduler" || fail "ai-trade-scheduler가 실행 중이 아닙니다."
+runtime_workers=(
+  crypto-trading-telegram-listener
+  crypto-trading-mock-order-retry-worker
+  crypto-trading-live-order-reconciliation-worker
+  crypto-trading-account-activity-sync-worker
+  crypto-trading-bot-trading-pnl-worker
+  crypto-trading-portfolio-performance-worker
+  crypto-trading-operational-alert-worker
+  crypto-trading-recommendation-outcome-worker
+  crypto-trading-research-lifecycle-worker
+  crypto-trading-research-candidate-automation-worker
+  crypto-trading-shadow-review-monitor-worker
+  crypto-trading-ai-trade-scheduler
+)
+check_worker_stability
+echo "운영 워커 ${#runtime_workers[@]}개의 실행 상태를 ${WORKER_STABILITY_SECONDS}초 동안 확인합니다."
+for ((elapsed = 0; elapsed < WORKER_STABILITY_SECONDS; elapsed += WORKER_STABILITY_POLL_SECONDS)); do
+  sleep "$WORKER_STABILITY_POLL_SECONDS"
+  check_worker_stability
+done
 
 CURRENT_STAGE="production LIVE safety validation"
 bash scripts/check_server_runtime_safety.sh --production-live
+
+CURRENT_STAGE="final worker stability check"
+check_worker_stability
 
 trap - ERR
 CURRENT_COMMIT="$(git rev-parse HEAD)"

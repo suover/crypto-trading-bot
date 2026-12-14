@@ -38,6 +38,7 @@ uv run python -m scripts.show_latest_trade_flow_status
 - Scheduler를 build/cutover 전에 중지해 새 분석 시작을 막습니다.
 - Application image 전체를 build한 뒤 runtime worker downtime을 최소화합니다.
 - Migration, runtime recreate, health check와 `--production-live` 검증을 완료합니다.
+- runtime 재기동 후 운영 워커 12개를 30초 동안 5초 간격으로 확인하고, LIVE 안전 점검 후 한 번 더 확인합니다. 워커가 종료·재시작되거나 교체된 경우 배포가 실패하며, 로그에 해당 컨테이너가 표시됩니다.
 - 자동 Git/DB rollback은 수행하지 않습니다.
 
 권장 경로는 root deploy script입니다.
