@@ -3,6 +3,7 @@ import type {
   Summary,
   Candidate,
   CandidateDetail,
+  GateEvidence,
   Snapshot,
   AutomationStatus,
   AutomationState,
@@ -135,6 +136,40 @@ export function parseSummary(input: string): Summary {
 }
 export const parseCandidates = (input: string): Page<Candidate> =>
   decode(input, (v) => page(v, candidate));
+function choice<const T extends string>(v: unknown, allowed: readonly T[]): T {
+  const match = allowed.find((item) => item === v);
+  return match ?? invalid();
+}
+function evidenceDecimal(v: unknown): string {
+  const value = text(v);
+  return value.length <= 200 && /^-?(0|[1-9]\d*)(\.\d+)?$/.test(value) ? value : invalid();
+}
+function readGateEvidence(v: unknown): GateEvidence {
+  const o = object(v);
+  return {
+    source: choice(o.source, ['LATEST_EVALUATION', 'SHADOW_ENROLLMENT']),
+    status: choice(o.status, [
+      'ELIGIBLE_FOR_REVIEW',
+      'NOT_ELIGIBLE',
+      'INSUFFICIENT_DATA',
+      'INVALID_PROMOTION_DATA',
+    ]),
+    evaluatedAt: timestamp(o.evaluatedAt),
+    policyVersion: text(o.policyVersion),
+    forwardSnapshotIdCeiling: long(o.forwardSnapshotIdCeiling, true),
+    checks: array(o.checks).map((item) => {
+      const c = object(item);
+      return {
+        checkId: text(c.checkId),
+        status: choice(c.status, ['PASS', 'FAIL', 'INSUFFICIENT', 'INVALID']),
+        horizonMinutes: nullable(c.horizonMinutes, (v) => int(v, 1)),
+        observedValue: nullable(c.observedValue, evidenceDecimal),
+        comparator: nullable(c.comparator, (v) => choice(v, ['>=', '>', '<=', '<', '=='])),
+        thresholdValue: nullable(c.thresholdValue, evidenceDecimal),
+      };
+    }),
+  };
+}
 export function parseDetail(input: string): CandidateDetail {
   return decode(input, (v) => {
     const o = object(v),
@@ -177,6 +212,7 @@ export function parseDetail(input: string): CandidateDetail {
         referenceSnapshotCapturedAt: timestamp(context.referenceSnapshotCapturedAt),
       },
       enrollment,
+      gateEvidence: o.gateEvidence == null ? null : readGateEvidence(o.gateEvidence),
       generatedAt: timestamp(o.generatedAt),
     };
   });

@@ -26,6 +26,7 @@ import {
   type Page,
 } from '@/types/research-api';
 import { dateTime } from '@/lib/format';
+import { CandidateGateEvidence } from './CandidateGateEvidence';
 
 const count = (value: LongString) => BigInt(value).toLocaleString('ko-KR');
 function Time({ value }: { value: string | null }) {
@@ -143,6 +144,7 @@ function Detail({ id }: { id: LongString }) {
       {(data) => (
         <div className="page-stack">
           <h3>{data.policyName}</h3>
+          <CandidateGateEvidence evidence={data.gateEvidence} />
           <Provenance
             entries={[
               ['Candidate ID', data.id],
@@ -396,7 +398,7 @@ function Candidates() {
           <DialogHeader>
             <span className="eyebrow">API · READ ONLY</span>
             <DialogTitle>연구 후보 상세</DialogTitle>
-            <DialogDescription>저장된 등록 정보와 과거 Gate 기록을 조회합니다.</DialogDescription>
+            <DialogDescription>저장된 검증 근거와 후보 등록 정보를 조회합니다.</DialogDescription>
           </DialogHeader>
           <div className="drawer-body">
             {selected !== null && <Detail key={selected} id={selected} />}
@@ -574,8 +576,8 @@ export default function ResearchApiView() {
         }
       />
       <p className="research-context-note">
-        현재 Gate 판정, Historical/Forward 성과, 사람 승인, Full LIVE 활성화, Runtime 정책 및 Worker
-        실행 상태는 현재 API 미제공입니다.
+        후보 상세에서 저장된 검증 근거를 확인할 수 있습니다. 새 평가가 저장되면 미등록 후보의 검증
+        근거가 갱신됩니다.
       </p>
       <QueryContent query={summary}>
         {(data) => (

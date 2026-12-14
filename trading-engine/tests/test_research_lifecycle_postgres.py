@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -8,6 +9,7 @@ from sqlalchemy import delete, func, select
 from crypto_trading_bot.db.database import SessionLocal
 from crypto_trading_bot.db.models import (
     AnalysisRun,
+    ResearchCandidateGateEvidence,
     ResearchPolicyCandidate,
     ShadowPolicyEnrollment,
     StrategyReplaySnapshot,
@@ -95,6 +97,8 @@ def test_postgres_lifecycle_preview_fresh_gate_commit_duplicate_and_corruption()
 
     calls = []
     enrollment_gate_status = "ELIGIBLE_FOR_REVIEW"
+    evaluated_at = start + timedelta(days=3)
+    initial_gate_status = "ELIGIBLE_FOR_REVIEW"
 
     def gate_factory(session, *, enrollment=False):
         def evaluate(*, candidate_id):
@@ -102,12 +106,24 @@ def test_postgres_lifecycle_preview_fresh_gate_commit_duplicate_and_corruption()
             candidate = load_and_validate_forward_candidate(
                 session, candidate_id
             ).metadata
-            return _gate(
+            status = enrollment_gate_status if enrollment else initial_gate_status
+            gate = _gate(
                 candidate=candidate,
-                status=enrollment_gate_status if enrollment else "ELIGIBLE_FOR_REVIEW",
-                evaluated_at=start + timedelta(days=3),
+                status=status,
+                evaluated_at=evaluated_at,
                 forward_snapshot_id_ceiling=latest_id,
             )
+            if status != "ELIGIBLE_FOR_REVIEW":
+                check = replace(
+                    gate.all_checks[0],
+                    check_id="FORWARD_COST_SAMPLE_COUNT",
+                    status="INSUFFICIENT" if status == "INSUFFICIENT_DATA" else "FAIL",
+                    observed_value="3",
+                    threshold_value="20",
+                    reason="fixture-only reason",
+                )
+                gate = replace(gate, all_checks=(check,))
+            return gate
 
         return SimpleNamespace(evaluate=evaluate)
 
@@ -139,6 +155,7 @@ def test_postgres_lifecycle_preview_fresh_gate_commit_duplicate_and_corruption()
         assert calls == ["initial", "enrollment"]
         assert not preview.database_write
         with SessionLocal() as session:
+            assert session.get(ResearchCandidateGateEvidence, candidate_id) is None
             assert (
                 session.scalar(
                     select(func.count())
@@ -150,17 +167,53 @@ def test_postgres_lifecycle_preview_fresh_gate_commit_duplicate_and_corruption()
 
         # A newly ineligible Gate must block even after the initial eligible result.
         enrollment_gate_status = "INSUFFICIENT_DATA"
-        changed = service.run_cycle(apply=True)
+        changed = service.run_cycle(apply=True, record_gate_evidence=True)
         assert (
             next(
                 item for item in changed.candidates if item.candidate_id == candidate_id
             ).status
             == "INSUFFICIENT_DATA"
         )
-        assert not changed.database_write
+        assert changed.database_write
+        assert changed.candidates[0].gate_evidence_status == "STORED"
+        with SessionLocal() as session:
+            evidence = session.get(ResearchCandidateGateEvidence, candidate_id)
+            assert evidence.status == "INSUFFICIENT_DATA"
+            assert evidence.checks == [
+                {
+                    "check_id": "FORWARD_COST_SAMPLE_COUNT",
+                    "status": "INSUFFICIENT",
+                    "horizon_minutes": 60,
+                    "observed_value": "3",
+                    "comparator": ">=",
+                    "threshold_value": "20",
+                }
+            ]
+        assert not service.run_cycle(record_gate_evidence=True).database_write
+
+        initial_gate_status = "NOT_ELIGIBLE"
+        evaluated_at += timedelta(minutes=5)
+        assert service.run_cycle(record_gate_evidence=True).database_write
+        with SessionLocal() as session:
+            assert (
+                session.scalar(
+                    select(ShadowPolicyEnrollment.id).where(
+                        ShadowPolicyEnrollment.candidate_id == candidate_id
+                    )
+                )
+                is None
+            )
+        evaluated_at -= timedelta(minutes=5)
+        initial_gate_status = "ELIGIBLE_FOR_REVIEW"
+        assert not service.run_cycle(record_gate_evidence=True).database_write
+        with SessionLocal() as session:
+            assert (
+                session.get(ResearchCandidateGateEvidence, candidate_id).status
+                == "NOT_ELIGIBLE"
+            )
 
         enrollment_gate_status = "ELIGIBLE_FOR_REVIEW"
-        applied = service.run_cycle(apply=True)
+        applied = service.run_cycle(apply=True, record_gate_evidence=True)
         assert (
             next(
                 item for item in applied.candidates if item.candidate_id == candidate_id
@@ -183,7 +236,7 @@ def test_postgres_lifecycle_preview_fresh_gate_commit_duplicate_and_corruption()
             signature = stored.gate_decision_signature
 
         calls.clear()
-        repeated = service.run_cycle(apply=True)
+        repeated = service.run_cycle(apply=True, record_gate_evidence=True)
         assert repeated.counts == {"ALREADY_ENROLLED": 1}
         assert not repeated.database_write
         assert calls == []

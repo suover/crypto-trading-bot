@@ -51,12 +51,13 @@ def test_once_preview_is_allowed_regardless_of_flags_and_never_applies(
             settings=settings(
                 research_lifecycle_enabled=enabled,
                 research_auto_shadow_enrollment_enabled=auto,
+                research_lifecycle_record_gate_evidence=True,
             ),
             **kwargs,
         )
         == 0
     )
-    lifecycle.run_cycle.assert_called_once_with(apply=False)
+    lifecycle.run_cycle.assert_called_once_with(apply=False, record_gate_evidence=False)
     lock.release.assert_called_once()
     output = json.loads(capsys.readouterr().out)
     assert not output["database_write"]
@@ -93,7 +94,18 @@ def test_explicit_once_apply_uses_apply():
         ),
         **kwargs,
     )
-    lifecycle.run_cycle.assert_called_once_with(apply=True)
+    lifecycle.run_cycle.assert_called_once_with(apply=True, record_gate_evidence=False)
+
+
+def test_once_can_record_gate_evidence_without_enrolling():
+    _, lifecycle, kwargs = dependencies()
+    assert (
+        worker.run_worker(
+            once=True, record_gate_evidence=True, settings=settings(), **kwargs
+        )
+        == 0
+    )
+    lifecycle.run_cycle.assert_called_once_with(apply=False, record_gate_evidence=True)
 
 
 def test_lock_loser_exits_before_processing():
@@ -123,20 +135,30 @@ def test_daemon_waits_full_interval_after_failure_and_cleans_up(auto):
             settings=settings(
                 research_lifecycle_enabled=True,
                 research_auto_shadow_enrollment_enabled=auto,
+                research_lifecycle_record_gate_evidence=True,
             ),
             sleep_fn=sleep,
             **kwargs,
         )
-    lifecycle.run_cycle.assert_called_once_with(apply=auto)
+    lifecycle.run_cycle.assert_called_once_with(apply=auto, record_gate_evidence=True)
     sleep.assert_called_once_with(21600)
     lock.release.assert_called_once()
 
 
 def test_cli_apply_requires_once_and_lock_key_is_unique():
-    assert vars(worker.parse_arguments(["--once"])) == {"once": True, "apply": False}
+    assert vars(worker.parse_arguments(["--once"])) == {
+        "once": True,
+        "apply": False,
+        "record_gate_evidence": False,
+    }
     assert worker.parse_arguments(["--once", "--apply"]).apply
+    assert worker.parse_arguments(
+        ["--once", "--record-gate-evidence"]
+    ).record_gate_evidence
     with pytest.raises(SystemExit):
         worker.parse_arguments(["--apply"])
+    with pytest.raises(SystemExit):
+        worker.parse_arguments(["--record-gate-evidence"])
     scripts = Path(__file__).resolve().parents[1] / "scripts"
     for source in scripts.glob("*.py"):
         if source.name != "run_research_lifecycle_worker.py":

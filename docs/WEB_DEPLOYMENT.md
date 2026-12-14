@@ -34,8 +34,8 @@ AI 추천 상세의 시장 변화 표를 배포하기 전에 대상 DB의 `backe
 1. 서버의 CPU/메모리/디스크와 443 포트 사용 여부를 확인합니다. Docker Compose의 `up --wait`, Python 3, `flock`이 필요합니다. GitHub runner와 동일한 Linux amd64 서버를 대상으로 합니다.
 2. 도메인의 DNS와 해당 도메인을 포함하는 유효한 TLS 인증서를 준비합니다. 인증서 발급·갱신은 이 workflow가 수행하지 않습니다. HTTP 80 redirect/ACME endpoint는 제공하지 않으므로 DNS challenge 등 별도 발급 절차를 사용합니다.
 3. 기존 PostgreSQL의 Docker network 이름과 서비스 alias를 확인합니다. 예를 들어 `crypto-trading-bot_default`의 `postgres`입니다. DB 포트는 외부에 공개하지 않습니다.
-4. 기존 DB에 백엔드가 요구하는 스키마가 준비돼 있는지 확인합니다. 현재 인증 테이블은 `auth.accounts`이며 기존 Alembic head는 `c2f84b7a931e`입니다. 부족한 migration은 백업과 별도 승인 후 기존 엔진 운영 절차로 적용합니다.
-5. [backend DB 역할·권한](../backend/README.md#db-역할과-권한-설정)에 따라 `backend_reader`와 대시보드 계정을 준비합니다. `backend_reader`는 superuser/소유자/쓰기 role membership 없이 필요한 SELECT만 가져야 합니다. 로컬 `kms`는 운영에 자동 복사되지 않습니다.
+4. 기존 DB에 백엔드가 요구하는 스키마가 준비돼 있는지 확인합니다. 인증 테이블은 `auth.accounts`이며 후보 검증 근거 조회에는 Alembic revision `d4e5f6a7b802`가 필요합니다. Deploy Web 전에 백업과 별도 승인 후 기존 엔진 운영 절차로 적용합니다.
+5. [backend DB 역할·권한](../backend/README.md#db-역할과-권한-설정)에 따라 `backend_reader`와 대시보드 계정을 준비합니다. 기존 환경에도 migration 적용 후 [후보 검증 근거 읽기 권한](../backend/scripts/research_gate_evidence_permissions.sql)을 추가합니다. `backend_reader`는 superuser/소유자/쓰기 role membership 없이 필요한 SELECT만 가져야 합니다. 로컬 `kms`는 운영에 자동 복사되지 않습니다.
 6. 서버에서 `172.30.83.0/28`이 다른 Docker/VPN/호스트 네트워크와 겹치지 않는지 확인합니다. Nginx `.2`, backend `.3`은 신뢰 프록시 경계에 사용합니다. 충돌하면 subnet과 두 주소, `internal-proxies`를 함께 검토·검증한 후 변경해야 합니다.
 7. 배포 전용 SSH 접속과 디렉터리를 준비합니다. workflow의 별도 SSH 키와 검증된 known_hosts를 사용합니다. Docker 권한은 호스트에 강한 권한을 제공하므로 웹 디렉터리 분리가 OS 권한 격리 자체를 보장하지는 않습니다.
 

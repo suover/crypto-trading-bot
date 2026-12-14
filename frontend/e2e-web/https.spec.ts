@@ -1,11 +1,46 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { orderPageFixture } from './order-page-fixture';
+
+async function verifyCandidateGateEvidence(page: Page) {
+  const originalViewport = page.viewportSize()!;
+  await page.goto('/research');
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole('button', { name: 'Momentum B', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
+    const row = dialog.getByRole('row', { name: /등록 후 비용 반영 평균 수익률 차이/ });
+    await expect(row.getByRole('cell')).toHaveText([
+      '4시간',
+      '-0.00001234%p',
+      '> 0%p',
+      '기준 미충족',
+    ]);
+    await expect(dialog.getByText('Shadow 미등록')).toBeVisible();
+    await expect(row.getByText('기준 미충족')).toBeInViewport();
+    await page.screenshot({
+      path: test.info().outputPath(`research-candidate-evidence-${width}.png`),
+    });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Momentum A', exact: true }).click();
+    await expect(dialog.getByText('Shadow 검토 기준 충족')).toBeVisible();
+    await expect(dialog.getByText('Shadow 등록 당시 평가', { exact: false })).toBeVisible();
+    await expect(dialog.getByText('fixture-only raw diagnostic')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Value', exact: true }).click();
+    await expect(dialog.getByText('저장된 검증 근거가 없습니다.')).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize(originalViewport);
+  expect((await page.request.get('/api/v1/research/candidates/204')).status()).toBe(404);
+}
 
 test('real HTTPS guest → own data → reload → logout → demo', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/overview');
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
+  expect((await page.request.get('/api/v1/research/candidates/202')).status()).toBe(401);
   await page.getByRole('link', { name: '관리자 로그인' }).click();
   await page.getByLabel('관리자 아이디').fill('fixture-admin');
   await page.getByLabel('비밀번호').fill('admin-fixture-only');
@@ -15,6 +50,7 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: 'Strict' });
   await page.reload();
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await verifyCandidateGateEvidence(page);
   await page.goto('/portfolio?tab=activities');
   const activities = page.getByRole('table', { name: '내 계좌 활동' });
   const syncStates = page.getByRole('table', { name: '유형별 마지막 동기화' });

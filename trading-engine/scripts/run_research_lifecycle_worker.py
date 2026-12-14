@@ -12,9 +12,12 @@ def parse_arguments(args: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--record-gate-evidence", action="store_true")
     namespace = parser.parse_args(args)
     if namespace.apply and not namespace.once:
         parser.error("--apply requires --once")
+    if namespace.record_gate_evidence and not namespace.once:
+        parser.error("--record-gate-evidence requires --once")
     return namespace
 
 
@@ -34,6 +37,9 @@ def report(result) -> dict:
         "execution_error_count": counts.get("EXECUTION_ERROR", 0),
         "already_enrolled_count": counts.get("ALREADY_ENROLLED", 0),
         "created_enrollment_count": counts.get("CREATED", 0),
+        "gate_evidence_write_failure_count": sum(
+            item.gate_evidence_status == "WRITE_FAILED" for item in result.candidates
+        ),
         "database_write": result.database_write,
         "live_policy_change": result.live_policy_change,
         "live_orders_created": result.live_orders_created,
@@ -49,6 +55,7 @@ def report(result) -> dict:
                 "enrollment_status": item.enrollment_status,
                 "database_write": item.database_write,
                 "error_type": item.error_type,
+                "gate_evidence_status": item.gate_evidence_status,
             }
             for item in result.candidates
         ],
@@ -59,6 +66,7 @@ def run_worker(
     *,
     once: bool = False,
     apply: bool = False,
+    record_gate_evidence: bool = False,
     settings=None,
     session_factory=None,
     lock_factory=None,
@@ -68,6 +76,8 @@ def run_worker(
     from crypto_trading_bot.config.settings import get_settings
 
     settings = settings or get_settings()
+    if record_gate_evidence and not once:
+        raise ValueError("Recording Gate evidence explicitly requires --once")
     sleep_fn = sleep_fn or time.sleep
     if apply and (
         not once
@@ -106,10 +116,17 @@ def run_worker(
         apply_cycle = (
             apply if once else settings.research_auto_shadow_enrollment_enabled
         )
+        record_cycle = (
+            record_gate_evidence
+            if once
+            else settings.research_lifecycle_record_gate_evidence
+        )
         while True:
             exit_code = 0
             try:
-                result = lifecycle.run_cycle(apply=apply_cycle)
+                result = lifecycle.run_cycle(
+                    apply=apply_cycle, record_gate_evidence=record_cycle
+                )
                 output = report(result)
                 output.update(
                     lifecycle_enabled=settings.research_lifecycle_enabled,
@@ -118,9 +135,14 @@ def run_worker(
                     ),
                     interval_seconds=settings.research_lifecycle_interval_seconds,
                     batch_size=settings.research_lifecycle_batch_size,
+                    record_gate_evidence=record_cycle,
                 )
                 print(json.dumps(output, sort_keys=True), flush=True)
-                if output["integrity_error_count"] or output["execution_error_count"]:
+                if (
+                    output["integrity_error_count"]
+                    or output["execution_error_count"]
+                    or output["gate_evidence_write_failure_count"]
+                ):
                     exit_code = 1
             except Exception as error:
                 print(
@@ -140,7 +162,11 @@ def run_worker(
 def main(args: list[str] | None = None) -> int:
     namespace = parse_arguments(args)
     try:
-        return run_worker(once=namespace.once, apply=namespace.apply)
+        return run_worker(
+            once=namespace.once,
+            apply=namespace.apply,
+            record_gate_evidence=namespace.record_gate_evidence,
+        )
     except KeyboardInterrupt:
         print("Research lifecycle worker stopped.", flush=True)
         return 0

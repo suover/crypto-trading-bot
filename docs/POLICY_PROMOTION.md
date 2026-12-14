@@ -130,6 +130,10 @@ uv run python -m scripts.run_research_lifecycle_worker --once --apply
 
 `--once`는 자동 등록 flag가 켜져 있어도 Preview입니다. 상시 worker는 Lifecycle flag가 꺼져 있으면 DB 조회 없이 idle합니다. Lifecycle만 켜면 주기적 읽기 전용 검증, 두 flag를 모두 켜면 조건부 Shadow 등록까지 수행합니다. `RESEARCH_LIFECYCLE_INTERVAL_SECONDS=21600`(60–604800초), `RESEARCH_LIFECYCLE_BATCH_SIZE=10`(1–500개)이며 범위 밖 설정은 거부합니다.
 
+전략 연구 후보 상세에는 Shadow 등록 당시의 불변 근거 또는 미등록 후보의 마지막 저장 평가가 표시됩니다. `RESEARCH_LIFECYCLE_RECORD_GATE_EVIDENCE=true`를 설정하면 상시 worker가 검증을 마친 미등록 후보의 평가 시각, 검증 항목, 판정, 관측값, 통과 기준을 후보당 한 건으로 갱신합니다. 기본값은 `false`입니다. 이 설정은 검증 기준이나 자동 Shadow 등록 여부에 영향을 주지 않습니다. 이전 평가를 역산하지 않으므로 첫 저장 전에는 화면에 미기록으로 표시됩니다.
+
+운영자가 초기 데이터를 채울 때는 검증 근거 migration을 적용한 뒤 `uv run python -m scripts.run_research_lifecycle_worker --once --record-gate-evidence`를 실행할 수 있습니다. 기존 배치 크기와 중복 실행 방지 잠금이 적용되며, `--apply`를 함께 지정하지 않으면 Shadow를 등록하지 않습니다. 웹에서는 [읽기 권한](../backend/scripts/research_gate_evidence_permissions.sql)이 필요합니다.
+
 한 순회의 최대 candidate ID를 고정하고 메모리 cursor로 배치를 순회합니다. 뒤쪽 후보와 오류 후보도 다음 순회에서 다시 검사하며 새 후보는 이후 순회에서 발견합니다. 재시작하면 cursor는 처음으로 돌아가지만 기존 enrollment는 중복 생성하지 않습니다. 실패한 cycle도 전체 interval을 기다리고 재시도합니다. 전용 PostgreSQL advisory lock은 중복 worker 실행을 막습니다.
 
 등록 이후 selection 평가는 기존 `recommendation-outcome-worker`의 `SHADOW_SELECTION_EVALUATION_ENABLED`로 별도 제어합니다. 자동화의 끝은 Shadow Enrollment입니다. Shadow Review 통과, 사람의 Promotion Approval 또는 Full LIVE Activation을 수행하거나 암시하지 않습니다. 현재 Ranking, AI 추천과 Telegram 매매 승인에는 영향이 없습니다. Telegram 전략 승인 및 자동화 확장은 후속 단계이며, 현재 explicit Full LIVE activation 절차는 그대로 유지합니다.

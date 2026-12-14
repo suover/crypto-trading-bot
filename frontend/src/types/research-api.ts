@@ -48,7 +48,24 @@ export interface CandidateDetail extends Candidate {
     storedGateStatus: string;
     storedGateEvaluatedAt: string;
   } | null;
+  gateEvidence: GateEvidence | null;
   generatedAt: string;
+}
+export interface GateCheck {
+  checkId: string;
+  status: 'PASS' | 'FAIL' | 'INSUFFICIENT' | 'INVALID';
+  horizonMinutes: number | null;
+  observedValue: string | null;
+  comparator: string | null;
+  thresholdValue: string | null;
+}
+export interface GateEvidence {
+  source: 'LATEST_EVALUATION' | 'SHADOW_ENROLLMENT';
+  status: 'ELIGIBLE_FOR_REVIEW' | 'NOT_ELIGIBLE' | 'INSUFFICIENT_DATA' | 'INVALID_PROMOTION_DATA';
+  evaluatedAt: string;
+  policyVersion: string;
+  forwardSnapshotIdCeiling: LongString;
+  checks: GateCheck[];
 }
 export interface Snapshot {
   id: LongString;

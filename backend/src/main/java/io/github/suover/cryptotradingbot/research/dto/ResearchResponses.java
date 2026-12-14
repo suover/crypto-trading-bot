@@ -24,11 +24,17 @@ public final class ResearchResponses {
                                       Instant referenceSnapshotCapturedAt) {}
     public record StoredEnrollment(Long id, Instant shadowEnrolledAt,
                                    String storedGateStatus, Instant storedGateEvaluatedAt) {}
+    public record GateCheck(String checkId, String status, Integer horizonMinutes,
+                            String observedValue, String comparator, String thresholdValue) {}
+    public record GateEvidence(String source, String status, Instant evaluatedAt, String policyVersion,
+                               Long forwardSnapshotIdCeiling, List<GateCheck> checks) {
+        public GateEvidence { checks = List.copyOf(checks); }
+    }
     public record CandidateDetail(Long id, String policyName, Instant registeredAt, String exchange,
                                   String quoteAsset, Integer effectiveTopN, Long referenceSnapshotId,
                                   Map<String, BigDecimal> componentWeights,
                                   RegistrationContext registrationContext, boolean shadowEnrolled,
-                                  StoredEnrollment enrollment, Instant generatedAt) {
+                                  StoredEnrollment enrollment, GateEvidence gateEvidence, Instant generatedAt) {
         public CandidateDetail { componentWeights = Map.copyOf(componentWeights); }
     }
     public record SnapshotItem(Long id, Instant capturedAt, Instant createdAt, String policySignature,

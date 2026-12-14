@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 public class ResearchReadRepository {
     private static final QResearchCandidate C = QResearchCandidate.researchCandidate;
     private static final QShadowEnrollment E = QShadowEnrollment.shadowEnrollment;
+    private static final QResearchCandidateGateEvidence G = QResearchCandidateGateEvidence.researchCandidateGateEvidence;
     private static final QReplaySnapshot S = QReplaySnapshot.replaySnapshot;
     private static final QAutomationState A = QAutomationState.automationState;
     private final JPAQueryFactory query;
@@ -90,11 +91,14 @@ public class ResearchReadRepository {
     public Optional<ResearchCandidate> candidate(Scope scope, long id) {
         return Optional.ofNullable(query.selectFrom(C).where(candidateScope(scope), C.id.eq(id)).fetchOne());
     }
-    public Optional<StoredEnrollment> enrollment(Scope scope, long candidateId) {
-        return Optional.ofNullable(query.select(Projections.constructor(StoredEnrollment.class,
-                        E.id, E.shadowEnrolledAt, E.gateStatus, E.gateEvaluatedAt))
+    public Optional<ShadowEnrollment> enrollment(Scope scope, long candidateId) {
+        return Optional.ofNullable(query.select(E)
                 .from(C).join(E).on(enrollmentMatch()).where(candidateScope(scope), C.id.eq(candidateId))
                 .fetchOne());
+    }
+    public Optional<ResearchCandidateGateEvidence> gateEvidence(Scope scope, long candidateId) {
+        return Optional.ofNullable(query.select(G).from(C).join(G).on(G.candidateId.eq(C.id))
+                .where(candidateScope(scope), C.id.eq(candidateId)).fetchOne());
     }
     private com.querydsl.core.types.ConstructorExpression<SnapshotItem> snapshotProjection() {
         return Projections.constructor(SnapshotItem.class, S.id, S.capturedAt, S.createdAt,

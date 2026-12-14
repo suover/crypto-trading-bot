@@ -115,6 +115,29 @@ class ResearchPostgresTest extends io.github.suover.cryptotradingbot.support.Pos
             ownerSql("UPDATE research_policy_candidates SET component_weights = '{\"liquidity\": \"0.123456789012345678901234567890\", \"momentum\": \"0.5\"}'::jsonb WHERE id=202");
         }
     }
+    @Test void evidenceUsesScopedLatestEvaluationOrFrozenEnrollment() throws Exception {
+        var session = adminSession(mvc);
+        mvc.perform(get("/api/v1/research/candidates/202").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shadowEnrolled").value(false))
+                .andExpect(jsonPath("$.gateEvidence.source").value("LATEST_EVALUATION"))
+                .andExpect(jsonPath("$.gateEvidence.status").value("NOT_ELIGIBLE"))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].checkId").value("FORWARD_COST_MEAN_DELTA"))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].horizonMinutes").value(240))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].status").value("FAIL"))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].observedValue").value("-0.00001234"))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].comparator").value(">"))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].thresholdValue").value("0"));
+        mvc.perform(get("/api/v1/research/candidates/201").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gateEvidence.source").value("SHADOW_ENROLLMENT"))
+                .andExpect(jsonPath("$.gateEvidence.status").value("ELIGIBLE_FOR_REVIEW"))
+                .andExpect(jsonPath("$.gateEvidence.checks[0].reason").doesNotExist());
+        assertThat(service().candidate(203).gateEvidence()).isNull();
+        mvc.perform(get("/api/v1/research/candidates/204").session(session))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.gateEvidence").doesNotExist());
+    }
     @Test void foreignUsersAndExchangesAreNotFound() {
         for (long id : List.of(204L, 205L, 206L, 999L)) {
             assertThatThrownBy(() -> service().candidate(id)).isInstanceOf(ResearchNotFoundException.class);
@@ -148,6 +171,7 @@ class ResearchPostgresTest extends io.github.suover.cryptotradingbot.support.Pos
                     "INSERT INTO users(name) VALUES ('forbidden')",
                     "UPDATE research_policy_candidates SET scenario_name='forbidden' WHERE id=201",
                     "DELETE FROM research_policy_candidates WHERE id=201",
+                    "UPDATE research_candidate_gate_evidence SET status='NOT_ELIGIBLE' WHERE candidate_id=202",
                     "TRUNCATE research_candidate_automation_states",
                     "CREATE TABLE forbidden(id integer)",
                     "CREATE TEMP TABLE forbidden(id integer)",

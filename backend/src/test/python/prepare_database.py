@@ -30,6 +30,7 @@ from crypto_trading_bot.db.models import (
     TradeRecommendationOutcome,
     TradeRecommendation,
     ResearchCandidateAutomationState,
+    ResearchCandidateGateEvidence,
     ResearchPolicyCandidate,
     ShadowPolicyEnrollment,
     StrategyReplaySnapshot,
@@ -118,6 +119,26 @@ def main():
             )
             session.add(candidate)
             session.flush()
+            gate_check = {
+                "check_id": "FORWARD_COST_MEAN_DELTA",
+                "status": "PASS" if offset != 1 else "FAIL",
+                "horizon_minutes": 240,
+                "observed_value": "0.1" if offset != 1 else "-1.234E-5",
+                "comparator": ">",
+                "threshold_value": "0",
+                "reason": "fixture-only raw diagnostic",
+            }
+            if offset in (0, 1, 3):
+                session.add(
+                    ResearchCandidateGateEvidence(
+                        candidate_id=candidate.id,
+                        evaluated_at=time + timedelta(days=2),
+                        status="NOT_ELIGIBLE" if offset == 1 else "INSUFFICIENT_DATA",
+                        policy_version="fixture",
+                        forward_snapshot_id_ceiling=snapshot_id,
+                        checks=[{k: v for k, v in gate_check.items() if k != "reason"}],
+                    )
+                )
             if offset in (0, 3, 4, 5):
                 session.add(
                     ShadowPolicyEnrollment(
@@ -144,7 +165,7 @@ def main():
                         gate_status="ELIGIBLE_FOR_REVIEW",
                         gate_evaluated_at=time,
                         gate_forward_snapshot_id_ceiling=snapshot_id,
-                        gate_checks=[],
+                        gate_checks=[gate_check],
                         gate_evidence_provenance={},
                         gate_decision_signature="not-exposed",
                         shadow_enrolled_at=time,
@@ -218,6 +239,7 @@ def main():
             text(
                 "GRANT SELECT ON users, research_policy_candidates, strategy_replay_snapshots, "
                 "research_candidate_automation_states, shadow_policy_enrollments, "
+                "research_candidate_gate_evidence, "
                 "portfolio_snapshots, portfolio_position_snapshots, portfolio_performance_snapshots, "
                 "bot_trading_pnl_summaries, trade_recommendations TO backend_reader"
             )

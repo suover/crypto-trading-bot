@@ -1,17 +1,23 @@
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from crypto_trading_bot.config.settings import Settings
-from crypto_trading_bot.db.models import ResearchPolicyCandidate, ShadowPolicyEnrollment
+from crypto_trading_bot.db.models import (
+    ResearchCandidateGateEvidence,
+    ResearchPolicyCandidate,
+    ShadowPolicyEnrollment,
+)
 from crypto_trading_bot.services.policy_promotion_gate_service import (
     ELIGIBLE_FOR_REVIEW,
     INSUFFICIENT_DATA,
     INVALID_PROMOTION_DATA,
     NOT_ELIGIBLE,
+    PolicyPromotionGateResult,
     PolicyPromotionGateService,
 )
 from crypto_trading_bot.services.shadow_policy_enrollment_service import (
@@ -41,6 +47,7 @@ class ResearchLifecycleCandidateResult:
     enrollment_status: str | None = None
     database_write: bool = False
     error_type: str | None = None
+    gate_evidence_status: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,11 +71,11 @@ class ResearchLifecycleCycleResult:
 
 
 class ResearchLifecycleService:
-    """Coordinate existing evaluators; only CREATED enrollments are committed.
+    """Coordinate existing evaluators and optionally record dashboard evidence.
 
     A bounded ID sweep prevents a growing registry from starving older candidates.
     The cursor is process-local: restarting safely restarts validation at the first ID.
-    No evaluation history or alternate promotion decision is persisted here.
+    Only the latest evaluation is retained as a read model for unenrolled candidates.
     """
 
     def __init__(
@@ -86,7 +93,9 @@ class ResearchLifecycleService:
         self.cursor_candidate_id = 0
         self.sweep_candidate_id_ceiling = 0
 
-    def run_cycle(self, *, apply: bool = False) -> ResearchLifecycleCycleResult:
+    def run_cycle(
+        self, *, apply: bool = False, record_gate_evidence: bool = False
+    ) -> ResearchLifecycleCycleResult:
         if apply and not (
             self.settings.research_lifecycle_enabled
             and self.settings.research_auto_shadow_enrollment_enabled
@@ -120,7 +129,11 @@ class ResearchLifecycleService:
 
         results = []
         for candidate_id in candidate_ids:
-            results.append(self._process_candidate(candidate_id, apply=apply))
+            results.append(
+                self._process_candidate(
+                    candidate_id, apply=apply, record_gate_evidence=record_gate_evidence
+                )
+            )
             self.cursor_candidate_id = candidate_id
         if not candidate_ids:
             # Deleted candidates cannot leave a sweep stuck before its ceiling.
@@ -134,17 +147,16 @@ class ResearchLifecycleService:
         )
 
     def _process_candidate(
-        self, candidate_id: int, *, apply: bool
+        self, candidate_id: int, *, apply: bool, record_gate_evidence: bool
     ) -> ResearchLifecycleCandidateResult:
         try:
             with self.session_factory() as session:
                 try:
-                    result = self._evaluate(session, candidate_id, apply=apply)
+                    result, gate = self._evaluate(session, candidate_id, apply=apply)
                     if result.database_write:
                         session.commit()
                     else:
                         session.rollback()
-                    return result
                 except BaseException:
                     session.rollback()
                     raise
@@ -154,10 +166,60 @@ class ResearchLifecycleService:
             return ResearchLifecycleCandidateResult(
                 candidate_id, EXECUTION_ERROR, error_type=type(error).__name__
             )
+        if not record_gate_evidence or gate is None:
+            return result
+        try:
+            stored = self._store_gate_evidence(candidate_id, gate)
+        except Exception:
+            return replace(result, gate_evidence_status="WRITE_FAILED")
+        return replace(
+            result,
+            database_write=result.database_write or stored,
+            gate_evidence_status="STORED" if stored else "UNCHANGED",
+        )
+
+    def _store_gate_evidence(
+        self, candidate_id: int, gate: PolicyPromotionGateResult
+    ) -> bool:
+        if gate.candidate_id != candidate_id or gate.status not in GATE_STATUSES:
+            raise RuntimeError("Unexpected promotion Gate identity or status")
+        table = ResearchCandidateGateEvidence.__table__
+        statement = insert(table).values(
+            candidate_id=candidate_id,
+            evaluated_at=gate.evaluated_at,
+            status=gate.status,
+            policy_version=gate.gate_policy_schema_version,
+            forward_snapshot_id_ceiling=gate.forward_snapshot_id_ceiling,
+            checks=[
+                {
+                    "check_id": check.check_id,
+                    "status": check.status,
+                    "horizon_minutes": check.horizon_minutes,
+                    "observed_value": check.observed_value,
+                    "comparator": check.comparator,
+                    "threshold_value": check.threshold_value,
+                }
+                for check in gate.all_checks
+            ],
+        )
+        statement = statement.on_conflict_do_update(
+            index_elements=[table.c.candidate_id],
+            set_={
+                column.name: statement.excluded[column.name]
+                for column in table.columns
+                if not column.primary_key
+            },
+            where=table.c.evaluated_at < statement.excluded.evaluated_at,
+        ).returning(table.c.candidate_id)
+        # Evidence recording has its own transaction and cannot affect enrollment.
+        with self.session_factory() as session:
+            stored = session.scalar(statement) is not None
+            session.commit()
+            return stored
 
     def _evaluate(
         self, session: Session, candidate_id: int, *, apply: bool
-    ) -> ResearchLifecycleCandidateResult:
+    ) -> tuple[ResearchLifecycleCandidateResult, PolicyPromotionGateResult | None]:
         enrollment_service = self.enrollment_service_factory(session)
         existing_id = session.scalar(
             select(ShadowPolicyEnrollment.id)
@@ -167,14 +229,17 @@ class ResearchLifecycleService:
         if existing_id is not None:
             # preview validates stored provenance without fresh Gate evaluation.
             enrollment = enrollment_service.preview(candidate_id=candidate_id)
-            return self._enrollment_result(candidate_id, enrollment, apply=False)
+            return self._enrollment_result(candidate_id, enrollment, apply=False), None
 
         gate = self.gate_service_factory(session).evaluate(candidate_id=candidate_id)
         if gate.candidate_id != candidate_id or gate.status not in GATE_STATUSES:
             raise RuntimeError("Unexpected promotion Gate identity or status")
         if gate.status != ELIGIBLE_FOR_REVIEW:
-            return ResearchLifecycleCandidateResult(
-                candidate_id, gate.status, gate_status=gate.status
+            return (
+                ResearchLifecycleCandidateResult(
+                    candidate_id, gate.status, gate_status=gate.status
+                ),
+                gate,
             )
 
         # Do not pass the earlier Gate result: enrollment must reevaluate with
@@ -184,7 +249,13 @@ class ResearchLifecycleService:
             if apply
             else enrollment_service.preview(candidate_id=candidate_id)
         )
-        return self._enrollment_result(candidate_id, enrollment, apply=apply)
+        result = self._enrollment_result(candidate_id, enrollment, apply=apply)
+        evidence = enrollment.gate
+        if enrollment.enrollment_status not in (DRY_RUN, GATE_NOT_ELIGIBLE) and (
+            evidence is None or evidence.status != INVALID_PROMOTION_DATA
+        ):
+            evidence = None
+        return result, evidence
 
     @staticmethod
     def _enrollment_result(candidate_id, enrollment, *, apply):

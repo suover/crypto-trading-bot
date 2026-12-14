@@ -2,6 +2,8 @@ package io.github.suover.cryptotradingbot.research.entity;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 
 @Entity
@@ -31,6 +33,13 @@ public class ShadowEnrollment {
     private String gateStatus;
     @Column(name = "gate_evaluated_at")
     private Instant gateEvaluatedAt;
+    @Column(name = "gate_policy_schema_version")
+    private String gatePolicySchemaVersion;
+    @Column(name = "gate_forward_snapshot_id_ceiling")
+    private Long gateForwardSnapshotIdCeiling;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "gate_checks", columnDefinition = "jsonb")
+    private String gateChecks;
 
     protected ShadowEnrollment() {}
 
@@ -45,4 +54,7 @@ public class ShadowEnrollment {
     public Instant getShadowEnrolledAt() { return shadowEnrolledAt; }
     public String getGateStatus() { return gateStatus; }
     public Instant getGateEvaluatedAt() { return gateEvaluatedAt; }
+    public String getGatePolicySchemaVersion() { return gatePolicySchemaVersion; }
+    public Long getGateForwardSnapshotIdCeiling() { return gateForwardSnapshotIdCeiling; }
+    public String getGateChecks() { return gateChecks; }
 }

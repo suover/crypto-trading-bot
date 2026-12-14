@@ -39,13 +39,21 @@ public class ResearchReadService {
         if (id <= 0) throw new IllegalArgumentException("Candidate id must be positive");
         var scope = tradingScope.resolve();
         var c = repository.candidate(scope, id).orElseThrow(ResearchNotFoundException::new);
-        var enrollment = repository.enrollment(scope, id).orElse(null);
+        var stored = repository.enrollment(scope, id).orElse(null);
+        var enrollment = stored == null ? null : new StoredEnrollment(stored.getId(),
+                stored.getShadowEnrolledAt(), stored.getGateStatus(), stored.getGateEvaluatedAt());
+        var evidence = stored != null
+                ? StoredGateProjection.read("SHADOW_ENROLLMENT", stored.getGateStatus(), stored.getGateEvaluatedAt(),
+                        stored.getGatePolicySchemaVersion(), stored.getGateForwardSnapshotIdCeiling(), stored.getGateChecks())
+                : repository.gateEvidence(scope, id).map(row ->
+                        StoredGateProjection.read("LATEST_EVALUATION", row.getStatus(), row.getEvaluatedAt(),
+                                row.getPolicyVersion(), row.getForwardSnapshotIdCeiling(), row.getChecks())).orElse(null);
         return new CandidateDetail(c.getId(), c.getScenarioName(), c.getRegisteredAt(),
                 c.getExchange(), c.getQuoteAsset(), c.getEffectiveTopN(), c.getReferenceSnapshotId(),
                 c.getComponentWeights(), new RegistrationContext(c.getDatasetSchemaVersion(),
                 c.getBaselinePolicySignature(), c.getRegistrationSnapshotIdWatermark(),
                 c.getRegistrationCapturedAtWatermark(), c.getReferenceSnapshotCapturedAt()),
-                enrollment != null, enrollment, clock.instant());
+                enrollment != null, enrollment, evidence, clock.instant());
     }
     public Page<SnapshotItem> snapshots(int page, int size) {
         CandidateSearch.validatePage(page, size);

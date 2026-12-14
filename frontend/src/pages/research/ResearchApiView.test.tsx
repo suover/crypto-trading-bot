@@ -82,7 +82,7 @@ describe('Research API view', () => {
     expect(screen.getByRole('table', { name: 'API Snapshot 목록' })).toBeInTheDocument();
     expect(screen.getByText('baseline-a')).toBeInTheDocument();
     expect(screen.getByText('baseline-b')).toBeInTheDocument();
-    expect(screen.getByText(/현재 API 미제공/)).toBeInTheDocument();
+    expect(screen.getByText(/후보 상세에서 저장된 검증 근거/)).toBeInTheDocument();
     expect(
       screen.queryByRole('region', { name: '현재 Runtime Ranking 정책' }),
     ).not.toBeInTheDocument();

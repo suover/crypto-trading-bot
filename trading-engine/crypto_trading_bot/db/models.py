@@ -365,6 +365,32 @@ class ResearchPolicyCandidate(Base):
     )
 
 
+class ResearchCandidateGateEvidence(Base):
+    __tablename__ = "research_candidate_gate_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ELIGIBLE_FOR_REVIEW', 'NOT_ELIGIBLE', "
+            "'INSUFFICIENT_DATA', 'INVALID_PROMOTION_DATA')",
+            name="ck_research_candidate_gate_status",
+        ),
+        CheckConstraint(
+            "forward_snapshot_id_ceiling >= 0",
+            name="ck_research_candidate_gate_ceiling",
+        ),
+    )
+
+    candidate_id: Mapped[int] = mapped_column(
+        ForeignKey("research_policy_candidates.id", ondelete="CASCADE"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(40))
+    policy_version: Mapped[str] = mapped_column(String(50))
+    forward_snapshot_id_ceiling: Mapped[int] = mapped_column(BigInteger)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
 class ShadowPolicyEnrollment(Base):
     __tablename__ = "shadow_policy_enrollments"
     __table_args__ = (

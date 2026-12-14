@@ -46,7 +46,7 @@ class ResearchControllerTest {
     @Test void detail() throws Exception {
         when(service.candidate(1)).thenReturn(new CandidateDetail(1L, "momentum", NOW, "UPBIT", "KRW",
                 7, 2L, java.util.Map.of("momentum", java.math.BigDecimal.ONE),
-                new RegistrationContext("v1", "baseline", 2L, NOW, NOW), false, null, NOW));
+                new RegistrationContext("v1", "baseline", 2L, NOW, NOW), false, null, null, NOW));
         mvc.perform(get("/api/v1/research/candidates/1").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.policyName").value("momentum"))
                 .andExpect(jsonPath("$.scenarioDefinitionSignature").doesNotExist())

@@ -171,7 +171,7 @@ Portfolio Performance worker는 PostgreSQL과 DB secret만 사용하지만 non-K
 
 ### Research Lifecycle rollout
 
-`research-lifecycle-worker`는 기본 runtime에 포함되지만 기본 설정에서는 DB 조회 없이 idle합니다. DB secret만 mount합니다. `RESEARCH_LIFECYCLE_ENABLED=true`만 설정하면 주기적 Gate 검증을 읽기 전용으로 실행하고, `RESEARCH_AUTO_SHADOW_ENROLLMENT_ENABLED=true`도 설정해야 조건부 Shadow 등록을 허용합니다. `.env`와 DB backup 후 먼저 Preview의 후보별 상태 및 무결성 오류를 확인합니다.
+`research-lifecycle-worker`는 기본 runtime에 포함되지만 기본 설정에서는 DB 조회 없이 idle합니다. DB secret만 mount합니다. `RESEARCH_LIFECYCLE_ENABLED=true`만 설정하면 주기적 Gate 검증을 읽기 전용으로 실행합니다. `RESEARCH_AUTO_SHADOW_ENROLLMENT_ENABLED=true`는 조건부 Shadow 등록을 허용합니다. `RESEARCH_LIFECYCLE_RECORD_GATE_EVIDENCE=true`는 웹에서 볼 수 있도록 미등록 후보의 마지막 검증 결과를 별도로 저장합니다. `.env`와 DB backup 후 먼저 Preview의 후보별 상태 및 무결성 오류를 확인합니다.
 
 ```bash
 # repository root: DB-only Preview (Lifecycle flag와 무관하게 허용)

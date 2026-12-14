@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixtureResponse, bigId } from '../src/test/research-api-fixtures';
+import { fixtureResponse, bigId, detailBody, at } from '../src/test/research-api-fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
@@ -34,7 +34,7 @@ test('session-selected API, server filters and pages, exact detail and session r
   await expect(page.getByRole('table', { name: 'API 연구 후보 목록' })).toBeVisible();
   await expect(page.getByText('baseline-a', { exact: true })).toBeVisible();
   await expect(page.getByText('baseline-b', { exact: true })).toBeVisible();
-  await expect(page.getByText(/현재 API 미제공/)).toBeVisible();
+  await expect(page.getByText(/후보 상세에서 저장된 검증 근거/)).toBeVisible();
   await page.getByRole('button', { name: '다음 후보 페이지' }).click();
   await expect(page.getByText('API Policy 20', { exact: true })).toBeVisible();
   await page.getByLabel('정책명 검색').fill('test & policy');
@@ -99,6 +99,88 @@ test('invalid schema and detail not found are explicit', async ({ page }) => {
     '후보를 찾을 수 없습니다',
   );
 });
+
+for (const width of [375, 1440]) {
+  test(
+    'unenrolled candidate shows stored Gate evidence at ' + width + 'px',
+    async ({ page }, testInfo) => {
+      const id = String(BigInt(bigId) + 1n);
+      const latest = {
+        source: 'LATEST_EVALUATION',
+        status: 'NOT_ELIGIBLE',
+        evaluatedAt: at,
+        policyVersion: 'gate-v1',
+        forwardSnapshotIdCeiling: 20,
+        checks: [
+          {
+            checkId: 'FORWARD_COST_COVERAGE',
+            status: 'PASS',
+            horizonMinutes: 240,
+            observedValue: '0.92',
+            comparator: '>=',
+            thresholdValue: '0.8',
+          },
+          {
+            checkId: 'FORWARD_COST_MEAN_DELTA',
+            status: 'FAIL',
+            horizonMinutes: 240,
+            observedValue: '-0.00001234',
+            comparator: '>',
+            thresholdValue: '0.002',
+          },
+          {
+            checkId: 'FORWARD_COST_WIN_RATE',
+            status: 'FAIL',
+            horizonMinutes: 1440,
+            observedValue: '0.31',
+            comparator: '>=',
+            thresholdValue: '0.55',
+          },
+        ],
+      };
+      const unregistered = (candidateId: string, evidence: typeof latest | null) =>
+        detailBody
+          .replace(bigId, candidateId)
+          .replace('"shadowEnrolled":true', '"shadowEnrolled":false')
+          .replace(
+            /"enrollment":\{[^}]*\}/,
+            '"enrollment":null,"gateEvidence":' + JSON.stringify(evidence),
+          );
+      await page.route('**/api/v1/research/candidates/' + id, (route) =>
+        route.fulfill({ contentType: 'application/json', body: unregistered(id, latest) }),
+      );
+      const emptyId = String(BigInt(bigId) + 2n);
+      await page.route('**/api/v1/research/candidates/' + emptyId, (route) =>
+        route.fulfill({ contentType: 'application/json', body: unregistered(emptyId, null) }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/research');
+      await page.getByRole('button', { name: 'API Policy 1', exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
+      await expect(dialog.getByText('마지막 저장 평가', { exact: false })).toBeVisible();
+      const rows = dialog.getByRole('row');
+      await expect(rows.nth(1)).toContainText('4시간');
+      await expect(rows.nth(1)).toContainText('-0.00001234%p');
+      await expect(rows.nth(1)).toContainText('> 0.002%p');
+      await expect(rows.nth(1)).toContainText('기준 미충족');
+      await expect(rows.nth(2)).toContainText('기준 미충족');
+      await expect(rows.nth(2)).toContainText('24시간');
+      await expect(rows.nth(2)).toContainText('31%');
+      await expect(rows.nth(3)).toContainText('92%');
+      await expect(rows.nth(3)).toContainText('≥ 80%');
+      await expect(dialog.getByText('Shadow 미등록')).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('candidate-evidence.png') });
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'API Policy 2', exact: true }).click();
+      await expect(dialog.getByText('저장된 검증 근거가 없습니다.')).toBeVisible();
+      await expect(dialog.getByText('전략 후보 기준 미달')).toHaveCount(0);
+    },
+  );
+}
 
 for (const width of [375, 1440]) {
   test('API ' + width + 'px themes, no overflow or runtime errors', async ({ page }, testInfo) => {
