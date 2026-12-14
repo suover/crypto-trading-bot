@@ -1,5 +1,8 @@
+import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -522,6 +525,91 @@ def test_shadow_review_worker_mounts_only_db_and_telegram_and_is_deploy_managed(
     assert "shadow_review_telegram_notifications_enabled" in safety
     assert "OUTBOX_ONLY) pass_check" in safety
     assert "Shadow Review 설정 검증에 실패했습니다." in safety
+
+
+@pytest.mark.parametrize("policy_telegram_enabled", ["false", "true"])
+def test_compose_isolates_telegram_settings_from_workers_without_a_bot(
+    tmp_path, policy_telegram_enabled
+) -> None:
+    docker = shutil.which("docker")
+    if (
+        docker is None
+        or subprocess.run(
+            [docker, "compose", "version"], capture_output=True, check=False
+        ).returncode
+    ):
+        pytest.skip("Docker Compose CLI is required to resolve service environments")
+
+    telegram_flags = {
+        "SHADOW_REVIEW_TELEGRAM_NOTIFICATIONS_ENABLED": "true",
+        "POLICY_TELEGRAM_REVIEW_ENABLED": policy_telegram_enabled,
+        "POLICY_TELEGRAM_APPROVAL_ENABLED": policy_telegram_enabled,
+    }
+    fixture_env = tmp_path / "worker-settings.env"
+    fixture_env.write_text(
+        "".join(f"{name}={value}\n" for name, value in telegram_flags.items())
+        + "RESEARCH_LIFECYCLE_ENABLED=true\n"
+        + "RESEARCH_LIFECYCLE_RECORD_GATE_EVIDENCE=true\n",
+        encoding="utf-8",
+    )
+    compose = tmp_path / "compose.yml"
+    compose.write_text(
+        read_repository_file("docker-compose.yml").replace(
+            "      - .env\n", f"      - {fixture_env.name}\n"
+        ),
+        encoding="utf-8",
+    )
+    resolved = subprocess.run(
+        [
+            docker,
+            "compose",
+            "--project-name",
+            "worker-settings-test",
+            "--env-file",
+            str(fixture_env),
+            "-f",
+            str(compose),
+            "--profile",
+            "manual",
+            "--profile",
+            "scheduler",
+            "config",
+            "--format",
+            "json",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+        text=True,
+        encoding="utf-8",
+    )
+    services = json.loads(resolved.stdout)["services"]
+    for name in (
+        "account-activity-sync-worker",
+        "bot-trading-pnl-worker",
+        "portfolio-performance-worker",
+        "recommendation-outcome-worker",
+        "research-candidate-automation-worker",
+        "research-lifecycle-worker",
+    ):
+        service = services[name]
+        env = service["environment"]
+        assert {flag: env.get(flag) for flag in telegram_flags} == dict.fromkeys(
+            telegram_flags, "false"
+        ), name
+        assert env["TELEGRAM_BOT_TOKEN"] == env["TELEGRAM_BOT_TOKEN_FILE"] == ""
+        assert "telegram_bot_token" not in {
+            secret["source"] for secret in service["secrets"]
+        }
+
+    for name in ("shadow-review-monitor-worker", "telegram-listener"):
+        env = services[name]["environment"]
+        assert {flag: env[flag] for flag in telegram_flags} == telegram_flags, name
+        assert env["TELEGRAM_BOT_TOKEN_FILE"] == "/run/secrets/telegram_bot_token"
+
+    research = services["research-lifecycle-worker"]["environment"]
+    assert research["RESEARCH_LIFECYCLE_ENABLED"] == "true"
+    assert research["RESEARCH_LIFECYCLE_RECORD_GATE_EVIDENCE"] == "true"
 
 
 def test_policy_review_reuses_single_listener_and_checks_runtime_flags():

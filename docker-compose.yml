@@ -18,6 +18,11 @@ x-app-secrets: &app-secrets
   - upbit_access_key
   - upbit_secret_key
 
+x-no-policy-telegram-environment: &no-policy-telegram-environment
+  SHADOW_REVIEW_TELEGRAM_NOTIFICATIONS_ENABLED: "false"
+  POLICY_TELEGRAM_REVIEW_ENABLED: "false"
+  POLICY_TELEGRAM_APPROVAL_ENABLED: "false"
+
 services:
   postgres:
     image: postgres:17
@@ -169,6 +174,7 @@ services:
     env_file:
       - .env
     environment:
+      <<: *no-policy-telegram-environment
       APP_ENV: docker
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
@@ -202,6 +208,7 @@ services:
     env_file:
       - .env
     environment:
+      <<: *no-policy-telegram-environment
       APP_ENV: docker
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
@@ -235,6 +242,7 @@ services:
     env_file:
       - .env
     environment:
+      <<: *no-policy-telegram-environment
       APP_ENV: docker
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
@@ -302,6 +310,7 @@ services:
     env_file:
       - .env
     environment:
+      <<: *no-policy-telegram-environment
       APP_ENV: docker
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
@@ -336,6 +345,7 @@ services:
     env_file:
       - .env
     environment:
+      <<: *no-policy-telegram-environment
       APP_ENV: docker
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
@@ -370,6 +380,7 @@ services:
     env_file:
       - .env
     environment:
+      <<: *no-policy-telegram-environment
       APP_ENV: docker
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
