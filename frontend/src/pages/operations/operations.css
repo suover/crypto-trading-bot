@@ -22,3 +22,15 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 480px) {
+  .alert-analysis-run-drawer .data-table {
+    table-layout: fixed;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .alert-analysis-run-drawer .data-table tr > :is(th, td) {
+    padding-inline: 6px;
+    vertical-align: top;
+  }
+}

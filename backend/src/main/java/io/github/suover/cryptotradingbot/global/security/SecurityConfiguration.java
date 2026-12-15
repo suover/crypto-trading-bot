@@ -46,6 +46,7 @@ public class SecurityConfiguration {
                                 "/api/v1/portfolio/activities", "/api/v1/portfolio/activities/sync-status",
                                 "/api/v1/portfolio/orders/{id}/fills", "/api/v1/portfolio/realized-pnl").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/operations/alerts",
+                                "/api/v1/operations/alerts/{id}/analysis-run",
                                 "/api/v1/operations/analysis-runs").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .formLogin(login -> login.loginPage("/login").loginProcessingUrl(AdminSessionFilter.LOGIN_PATH)

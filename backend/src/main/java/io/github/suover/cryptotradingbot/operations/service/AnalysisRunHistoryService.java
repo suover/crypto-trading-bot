@@ -1,7 +1,12 @@
 package io.github.suover.cryptotradingbot.operations.service;
 
+import com.querydsl.core.Tuple;
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.DateTimeExpression;
+import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.github.suover.cryptotradingbot.global.security.CurrentTradingScope;
+import io.github.suover.cryptotradingbot.operations.entity.QOperationalAlertRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Scope;
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.QAnalysisRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.AnalysisRecord;
@@ -12,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class AnalysisRunHistoryService {
     private static final QAnalysisRecord RUN = QAnalysisRecord.analysisRecord;
+    private static final QOperationalAlertRecord ALERT = QOperationalAlertRecord.operationalAlertRecord;
+    private static final DateTimeExpression<Instant> FIRST_START = RUN.startedAt.min();
     private static final int RECENT_RUNS = 20;
     private static final List<String> STAGES = List.of(
             "ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION");
@@ -45,20 +53,42 @@ public class AnalysisRunHistoryService {
 
     public History recent() {
         var scope = tradingScope.resolve();
-        var owned = RUN.userId.eq(scope.tradingUserId()).and(RUN.runType.in(STAGES))
-                .and(RUN.pipelineRunId.isNotNull()).and(RUN.pipelineRunId.ne(""));
-        var firstStart = RUN.startedAt.min();
-        var latest = query.select(RUN.pipelineRunId, firstStart).from(RUN).where(owned)
-                .groupBy(RUN.pipelineRunId).orderBy(firstStart.desc(), RUN.pipelineRunId.asc())
+        var latest = firstStarts(scope).orderBy(FIRST_START.desc(), RUN.pipelineRunId.asc())
                 .limit(RECENT_RUNS).fetch();
+        return history(scope, latest);
+    }
+
+    public Optional<History> forFailureAlert(long alertId) {
+        var scope = tradingScope.resolve();
+        var alert = query.select(ALERT.id, ALERT.pipelineRunId).from(ALERT)
+                .where(ALERT.id.eq(alertId), ALERT.userId.eq(scope.tradingUserId()),
+                        ALERT.alertType.eq("PIPELINE_FAILURE")).fetchOne();
+        if (alert == null) return Optional.empty();
+        String pipeline = alert.get(ALERT.pipelineRunId);
+        List<Tuple> starts = pipeline == null || pipeline.isBlank() ? List.of()
+                : firstStarts(scope).where(RUN.pipelineRunId.eq(pipeline)).fetch();
+        return Optional.of(history(scope, starts));
+    }
+
+    private BooleanExpression ownedRuns(CurrentTradingScope.Scope scope) {
+        return RUN.userId.eq(scope.tradingUserId()).and(RUN.runType.in(STAGES))
+                .and(RUN.pipelineRunId.isNotNull()).and(RUN.pipelineRunId.ne(""));
+    }
+
+    private JPAQuery<Tuple> firstStarts(CurrentTradingScope.Scope scope) {
+        return query.select(RUN.pipelineRunId, FIRST_START).from(RUN).where(ownedRuns(scope))
+                .groupBy(RUN.pipelineRunId);
+    }
+
+    private History history(CurrentTradingScope.Scope scope, List<Tuple> starts) {
         var runs = new LinkedHashMap<String, Run>();
-        for (var row : latest) {
+        for (var row : starts) {
             String pipeline = row.get(RUN.pipelineRunId);
-            runs.put(pipeline, new Run(pipeline, row.get(firstStart), new ArrayList<>()));
+            runs.put(pipeline, new Run(pipeline, row.get(FIRST_START), new ArrayList<>()));
         }
         // Limit pipelines before fetching their records so a page cannot truncate a stage or retry.
         if (!runs.isEmpty()) {
-            var records = query.selectFrom(RUN).where(owned, RUN.pipelineRunId.in(runs.keySet()))
+            var records = query.selectFrom(RUN).where(ownedRuns(scope), RUN.pipelineRunId.in(runs.keySet()))
                     .orderBy(RUN.startedAt.asc(), RUN.id.asc()).fetch();
             var attemptIds = records.stream().filter(r -> "AI_RECOMMENDATION".equals(r.getRunType()))
                     .map(AnalysisRecord::getId).toList();

@@ -326,7 +326,7 @@ Remove-Item Env:PLAYWRIGHT_CHANNEL
 
 후속 Backend 확장에서는 현재 Gate와 immutable 평가 evidence, Historical/Forward/Shadow 성과, 승인·activation·Runtime 상태를 구분한 read API가 필요합니다. 제공되기 전에는 Mock을 실제 데이터로 승격하지 않습니다.
 
-운영 모니터링은 비로그인에서 DEMO를 표시하고, 로그인하면 `GET /api/v1/operations/alerts`로 내 계정의 저장된 알림을 조회합니다. 알림 발생 시각, 유형, 심각도, 저장 메시지, Telegram 전송 상태와 문제 해소 시각을 표시합니다. 로컬 개발에서는 `VITE_ENABLE_OVERVIEW_API=true`를 사용합니다.
+운영 모니터링은 비로그인에서 DEMO를 표시하고, 로그인하면 `GET /api/v1/operations/alerts`로 내 계정의 저장된 알림을 조회합니다. 알림 발생 시각, 유형, 심각도, 저장 메시지, Telegram 전송 상태와 문제 해소 시각을 표시합니다. 분석 실패 알림의 `실행 상세 보기`에서는 최근 20회 밖의 실행도 열 수 있고, 연결된 기록이 없으면 별도로 표시합니다. 로컬 개발에서는 `VITE_ENABLE_OVERVIEW_API=true`를 사용합니다.
 
 같은 화면에서 최근 AI 분석 실행을 펼치면 계좌 잔고 수집, 시장 후보 선정, 포트폴리오 평가, 추천 생성의 기록을 확인할 수 있습니다. 첫 기록이 최근인 실행 20회를 표시하며 같은 단계의 재시도도 함께 보여줍니다. 종료 시각이 없는 시작 기록은 종료 미확인으로, 해당 단계 행이 없으면 기록 없음으로 표시합니다. Telegram 전송과 주문 체결 여부는 이 단계 목록에서 판정하지 않습니다.
 

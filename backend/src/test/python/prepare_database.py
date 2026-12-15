@@ -208,18 +208,21 @@ def main():
                 user_id=user_id,
                 alert_type="STALE_LIVE_ORDER" if sent else "PIPELINE_FAILURE",
                 severity="WARNING" if sent else "CRITICAL",
+                pipeline_run_id=pipeline,
                 safe_message=message,
                 dedup_key=f"private-alert-key-{alert_id}",
                 delivery_status="SENT" if sent else "FAILED",
                 sent_at=time + timedelta(minutes=1) if sent else None,
                 resolved_at=time + timedelta(minutes=2) if alert_id == 9101 else None,
-                created_at=time,
+                created_at=time - timedelta(minutes=1) if alert_id == 9105 else time,
             )
-            for alert_id, user_id, sent, message in (
-                (9101, 1, True, "Fixture resolved order alert"),
-                (9102, 1, False, "Fixture analysis failure"),
-                (9103, 20, True, "Fixture other account alert"),
-                (9104, None, False, "Fixture unassigned alert"),
+            for alert_id, user_id, sent, message, pipeline in (
+                (9101, 1, True, "Fixture resolved order alert", None),
+                (9102, 1, False, "Fixture analysis failure", "older-19"),
+                (9103, 20, True, "Fixture other account alert", None),
+                (9104, None, False, "Fixture unassigned alert", "older-19"),
+                (9105, 1, False, "Fixture failure without a linked run", "other-only"),
+                (9106, 22, False, "Fixture failure without a pipeline ID", None),
             )
         )
         session.commit()
@@ -297,7 +300,11 @@ def prepare_analysis_history(session, time):
     # Enough older pipelines to exercise the limit at the pipeline (not row) level.
     for day in range(1, 20):
         at = time - timedelta(days=day)
-        add(1, f"older-{day}", "ACCOUNT_SNAPSHOT", "SUCCESS", at, at)
+        status = "FAILED" if day == 19 else "SUCCESS"
+        add(1, f"older-{day}", "ACCOUNT_SNAPSHOT", status, at, at)
+    old = time - timedelta(days=19)
+    add(20, "older-19", "MARKET_UNIVERSE", "SUCCESS", old, old)
+    add(20, "other-only", "ACCOUNT_SNAPSHOT", "SUCCESS", old, old)
     retry_start = time - timedelta(days=1) + timedelta(minutes=2)
     add(1, "older-1", "AI_RECOMMENDATION", "FAILED", retry_start, retry_start)
     for minute, stage in enumerate(

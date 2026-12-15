@@ -1,11 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { parseOperationalAlerts } from '@/lib/overview-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
-import { AnalysisRunHistory } from './AnalysisRunHistory';
+import type { Scope } from '@/types/overview-api';
+import { AlertAnalysisRun, AnalysisRunHistory } from './AnalysisRunHistory';
 import './operations.css';
 
 const alertTypes = {
@@ -17,6 +25,8 @@ const pageSize = 20;
 
 export default function OperationsApiView() {
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<{ id: string; scope: Scope } | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const alerts = useQuery({
     ...accountReadOptions,
     queryKey: ['operations-alerts-api', page],
@@ -71,7 +81,23 @@ export default function OperationsApiView() {
                           <td>
                             <StatusBadge status={alert.severity} />
                           </td>
-                          <td className="operations-alert-message">{alert.message}</td>
+                          <td className="operations-alert-message">
+                            {alert.message}
+                            {alert.alertType === 'PIPELINE_FAILURE' && (
+                              <div className="table-subtext">
+                                <button
+                                  type="button"
+                                  className="text-button"
+                                  onClick={(event) => {
+                                    opener.current = event.currentTarget;
+                                    setSelected({ id: alert.id, scope: data.scope });
+                                  }}
+                                >
+                                  실행 상세 보기
+                                </button>
+                              </div>
+                            )}
+                          </td>
                           <td>
                             {deliveryStatuses[alert.deliveryStatus]}
                             {alert.sentAt && (
@@ -105,6 +131,32 @@ export default function OperationsApiView() {
           )}
         </QueryContent>
       </Panel>
+      <Dialog
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        <DialogContent
+          placement="right"
+          className="alert-analysis-run-drawer"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (opener.current?.isConnected
+              ? opener.current
+              : document.querySelector<HTMLElement>('#main-content')
+            )?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>분석 실행 상세</DialogTitle>
+            <DialogDescription>실패 알림에 연결된 단계별 실행 기록입니다.</DialogDescription>
+          </DialogHeader>
+          <div className="drawer-body">
+            {selected !== null && <AlertAnalysisRun id={selected.id} scope={selected.scope} />}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

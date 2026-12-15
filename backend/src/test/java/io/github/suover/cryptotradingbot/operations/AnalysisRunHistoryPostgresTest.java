@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
     private static final String PATH = "/api/v1/operations/analysis-runs";
+    private static final String ALERT_RUN = "/api/v1/operations/alerts/{id}/analysis-run";
     private static final String SHARED = "00000000-0000-4000-8000-000000000001";
     @Autowired MockMvc mvc;
 
@@ -64,5 +65,42 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
         mvc.perform(delete(PATH).session(session).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(get(PATH).session(adminSession(mvc, "fixture-pnl")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test void opensAnOwnedRunOutsideTheRecentTwentyWithoutMixingAnotherUsersStages() throws Exception {
+        var response = mvc.perform(get(ALERT_RUN, 9102).session(adminSession(mvc)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope.userId").value("1"))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].pipelineRunId").value("older-19"))
+                .andExpect(jsonPath("$.items[0].firstStartedAt").value("2025-12-13T00:00:00Z"))
+                .andExpect(jsonPath("$.items[0].records.length()").value(1))
+                .andExpect(jsonPath("$.items[0].records[0].stage").value("ACCOUNT_SNAPSHOT"))
+                .andExpect(jsonPath("$.items[0].records[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.items[0].records[0].finishedAt").value("2025-12-13T00:00:00Z"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).doesNotContain("errorMessage", "private-history-fixture", "MARKET_UNIVERSE");
+    }
+
+    @Test void returnsEmptyForAnOwnedFailureWithMissingOrOutOfScopeRunRecords() throws Exception {
+        mvc.perform(get(ALERT_RUN, 9105).session(adminSession(mvc)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(ALERT_RUN, 9106).session(adminSession(mvc, "fixture-pnl")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test void alertRunRejectsForeignUnownedWrongTypeAndUnlistedRequests() throws Exception {
+        var session = adminSession(mvc);
+        mvc.perform(get(ALERT_RUN, 9102)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ALERT_RUN, 9102).with(user("viewer").roles("VIEWER"))).andExpect(status().isForbidden());
+        mvc.perform(get(ALERT_RUN, 9102).session(adminSession(mvc, "fixture-other")))
+                .andExpect(status().isNotFound());
+        for (long id : new long[] {9101, 9104, 9999}) {
+            mvc.perform(get(ALERT_RUN, id).session(session)).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        }
+        mvc.perform(get(ALERT_RUN, "not-an-id").session(session)).andExpect(status().isBadRequest());
+        mvc.perform(get(ALERT_RUN, 9102).session(session).param("userId", "20")).andExpect(status().isBadRequest());
+        mvc.perform(post(ALERT_RUN, 9102).session(session).with(csrf())).andExpect(status().isForbidden());
     }
 }

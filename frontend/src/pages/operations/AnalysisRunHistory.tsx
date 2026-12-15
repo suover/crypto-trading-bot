@@ -5,7 +5,10 @@ import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { analysisStages, parseAnalysisRunHistory } from '@/lib/overview-api-parser';
 import { QueryContent, Time } from '@/pages/overview/api-components';
-import { readAccountApi } from '@/services/overview-api-client';
+import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
+import type { Scope } from '@/types/overview-api';
+
+type AnalysisRun = ReturnType<typeof parseAnalysisRunHistory>['items'][number];
 
 const stageNames: Record<(typeof analysisStages)[number], string> = {
   ACCOUNT_SNAPSHOT: '계좌 잔고 수집',
@@ -28,7 +31,6 @@ function stageStatus(status: string) {
 }
 
 export function AnalysisRunHistory() {
-  const analysis = useAnalysisSource();
   const history = useQuery({
     ...accountReadOptions,
     queryKey: ['operations-analysis-runs-api'],
@@ -57,73 +59,7 @@ export function AnalysisRunHistory() {
                       <span> · 실패 기록 있음</span>
                     )}
                   </summary>
-                  <p className="small text-muted analysis-run-id">
-                    실행 ID <code>{run.pipelineRunId}</code>
-                  </p>
-                  <div className="table-scroll">
-                    <table className="data-table compact-table">
-                      <caption className="sr-only">분석 단계별 실행 기록</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">분석 단계</th>
-                          <th scope="col">기록 상태</th>
-                          <th scope="col">시작 · KST</th>
-                          <th scope="col">종료 · KST</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {analysisStages.map((stage) => {
-                          const records = run.records.filter((r) => r.stage === stage);
-                          if (!records.length)
-                            return (
-                              <tr key={stage}>
-                                <th scope="row">{stageNames[stage]}</th>
-                                <td>기록 없음</td>
-                                <td>—</td>
-                                <td>—</td>
-                              </tr>
-                            );
-                          return records.map((record) => (
-                            <tr key={record.id}>
-                              <th scope="row">{stageNames[stage]}</th>
-                              <td>
-                                {stageStatus(record.status)}
-                                {stage === 'AI_RECOMMENDATION' &&
-                                  (record.recommendations.length ? (
-                                    record.recommendations.map((rec) => (
-                                      <div key={rec.id}>
-                                        {rec.market} · {rec.action}{' '}
-                                        {analysis.available && (
-                                          <Link
-                                            className="text-button"
-                                            to={`/ai-analysis?recommendation=${rec.id}`}
-                                            state={{
-                                              analysisDetailFromApp: true,
-                                              analysisReference: { id: rec.id, scope: data.scope },
-                                            }}
-                                            aria-label={`${rec.market} ${rec.action} 추천 ${rec.id} 상세 보기`}
-                                          >
-                                            추천 상세 보기
-                                          </Link>
-                                        )}
-                                      </div>
-                                    ))
-                                  ) : (
-                                    <div className="small text-muted">연결된 추천 없음</div>
-                                  ))}
-                              </td>
-                              <td>
-                                <Time value={record.startedAt} />
-                              </td>
-                              <td>
-                                <Time value={record.finishedAt} />
-                              </td>
-                            </tr>
-                          ));
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  <AnalysisRunRecords run={run} scope={data.scope} />
                 </details>
               ))}
             </div>
@@ -131,5 +67,110 @@ export function AnalysisRunHistory() {
         }
       </QueryContent>
     </Panel>
+  );
+}
+
+export function AlertAnalysisRun({ id, scope }: { id: string; scope: Scope }) {
+  const detail = useQuery({
+    ...accountReadOptions,
+    queryKey: ['operations-alert-analysis-run-api', scope, id],
+    queryFn: ({ signal }) =>
+      readAccountApi(
+        `/api/v1/operations/alerts/${id}/analysis-run`,
+        (raw) => {
+          const history = parseAnalysisRunHistory(raw);
+          if (history.items.length > 1) throw new OverviewApiError('data');
+          return history;
+        },
+        signal,
+      ),
+  });
+  if (detail.error instanceof OverviewApiError && detail.error.status === 404)
+    return <EmptyState title="분석 실패 알림을 찾을 수 없습니다" />;
+  return (
+    <QueryContent query={detail} expectedScope={scope}>
+      {({ items: [run] }) =>
+        run ? (
+          <AnalysisRunRecords run={run} scope={scope} />
+        ) : (
+          <EmptyState title="연결된 분석 실행 기록이 없습니다" />
+        )
+      }
+    </QueryContent>
+  );
+}
+
+function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) {
+  const analysis = useAnalysisSource();
+  return (
+    <>
+      <p className="small text-muted analysis-run-id">
+        실행 ID <code>{run.pipelineRunId}</code>
+      </p>
+      <div className="table-scroll" role="region" aria-label="분석 단계 기록" tabIndex={0}>
+        <table className="data-table compact-table">
+          <caption className="sr-only">분석 단계별 실행 기록</caption>
+          <thead>
+            <tr>
+              <th scope="col">분석 단계</th>
+              <th scope="col">기록 상태</th>
+              <th scope="col">시작 · KST</th>
+              <th scope="col">종료 · KST</th>
+            </tr>
+          </thead>
+          <tbody>
+            {analysisStages.map((stage) => {
+              const records = run.records.filter((r) => r.stage === stage);
+              if (!records.length)
+                return (
+                  <tr key={stage}>
+                    <th scope="row">{stageNames[stage]}</th>
+                    <td>기록 없음</td>
+                    <td>—</td>
+                    <td>—</td>
+                  </tr>
+                );
+              return records.map((record) => (
+                <tr key={record.id}>
+                  <th scope="row">{stageNames[stage]}</th>
+                  <td>
+                    {stageStatus(record.status)}
+                    {stage === 'AI_RECOMMENDATION' &&
+                      (record.recommendations.length ? (
+                        record.recommendations.map((rec) => (
+                          <div key={rec.id}>
+                            {rec.market} · {rec.action}{' '}
+                            {analysis.available && (
+                              <Link
+                                className="text-button"
+                                to={`/ai-analysis?recommendation=${rec.id}`}
+                                state={{
+                                  analysisDetailFromApp: true,
+                                  analysisReference: { id: rec.id, scope },
+                                }}
+                                aria-label={`${rec.market} ${rec.action} 추천 ${rec.id} 상세 보기`}
+                              >
+                                추천 상세 보기
+                              </Link>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <div className="small text-muted">연결된 추천 없음</div>
+                      ))}
+                  </td>
+                  <td>
+                    <Time value={record.startedAt} />
+                  </td>
+                  <td>
+                    <Time value={record.finishedAt} />
+                  </td>
+                </tr>
+              ));
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

@@ -79,6 +79,7 @@ test('the local gateway rejects business writes and unlisted authentication rout
   for (const path of [
     '/api/v1/research/candidates',
     '/api/v1/operations/alerts',
+    '/api/v1/operations/alerts/9102/analysis-run',
     '/api/v1/operations/analysis-runs',
     '/api/v1/orders',
     '/api/v1/auth/register',
@@ -88,6 +89,8 @@ test('the local gateway rejects business writes and unlisted authentication rout
   expect((await request.get('/api/v1/auth/logout')).status()).toBe(403);
   expect((await request.put('/api/v1/auth/login')).status()).toBe(403);
   expect((await request.get('/api/v1/operations/alerts/1')).status()).toBe(403);
+  expect((await request.get('/api/v1/operations/alerts/0/analysis-run')).status()).toBe(403);
+  expect((await request.get('/api/v1/operations/alerts/1/analysis-run/more')).status()).toBe(403);
   const unknown = await request.get('/api/v1/unknown', { headers: { Accept: 'text/html' } });
   expect(unknown.status()).toBe(403);
   expect(unknown.headers()['cache-control']).toBe('no-store');

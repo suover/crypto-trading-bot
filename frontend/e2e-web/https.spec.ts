@@ -154,7 +154,34 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(alerts).toContainText('전송 완료');
   await expect(alerts.getByText('Fixture other account alert')).toHaveCount(0);
   await expect(alerts.getByText('Fixture unassigned alert')).toHaveCount(0);
-  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(runs.filter({ has: page.getByText('older-19', { exact: true }) })).toHaveCount(0);
+  const failedAlert = alerts.getByRole('row', { name: /Fixture analysis failure/ });
+  const missingAlert = alerts.getByRole('row', { name: /Fixture failure without a linked run/ });
+  const openRun = failedAlert.getByRole('button', { name: '실행 상세 보기' });
+  await expect(
+    alerts.getByRole('row', { name: /Fixture resolved order alert/ }).getByRole('button'),
+  ).toHaveCount(0);
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openRun.click();
+    const detail = page.getByRole('dialog', { name: '분석 실행 상세' });
+    await expect(detail.getByText('older-19', { exact: true })).toBeVisible();
+    const failedStage = detail.getByRole('row', { name: /계좌 잔고 수집 실패/ });
+    await expect(failedStage.getByRole('cell')).toHaveText([
+      '실패',
+      '2025.12.13 09:00 KST',
+      '2025.12.13 09:00 KST',
+    ]);
+    await expect(failedStage.getByRole('cell').last()).toBeInViewport({ ratio: 1 });
+    await expect(detail.getByRole('row', { name: /시장 후보 선정/ })).toContainText('기록 없음');
+    await page.screenshot({ path: test.info().outputPath(`alert-analysis-run-${width}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(openRun).toBeFocused();
+    await missingAlert.getByRole('button', { name: '실행 상세 보기' }).click();
+    await expect(detail.getByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
+    await expect(detail.getByRole('table')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
@@ -172,6 +199,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/portfolio/orders')).status()).toBe(401);
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(401);
   expect((await request.get('/api/v1/operations/alerts')).status()).toBe(401);
+  expect((await request.get('/api/v1/operations/alerts/9102/analysis-run')).status()).toBe(401);
   expect((await request.get('/api/v1/operations/analysis-runs')).status()).toBe(401);
   expect((await request.post('/api/v1/auth/login')).status()).toBe(403);
   let csrf = await (await request.get('/api/v1/auth/csrf')).json();
@@ -193,6 +221,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '/api/v1/ai-trade-analysis/recommendations',
     '/api/v1/portfolio/orders',
     '/api/v1/operations/alerts',
+    '/api/v1/operations/alerts/9102/analysis-run',
   ]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
@@ -209,6 +238,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '/api/v1/portfolio/orders',
     '/api/v1/portfolio/orders/9701/fills',
     '/api/v1/operations/alerts',
+    '/api/v1/operations/alerts/9102/analysis-run',
     '/api/v1/research/candidates',
     '/api/v1/auth/register',
   ]) {
@@ -234,6 +264,9 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   await page.getByLabel('비밀번호').press('Enter');
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
   await page.goto('/operations');
+  expect((await page.request.get('/api/v1/operations/alerts/9102/analysis-run')).status()).toBe(
+    404,
+  );
   const shared = page
     .locator('details.analysis-run')
     .filter({ hasText: '00000000-0000-4000-8000-000000000001' });

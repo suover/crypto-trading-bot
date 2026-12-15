@@ -1,5 +1,6 @@
 package io.github.suover.cryptotradingbot.operations.service;
 
+import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.github.suover.cryptotradingbot.global.security.CurrentTradingScope;
 import io.github.suover.cryptotradingbot.operations.entity.QOperationalAlertRecord;
@@ -33,11 +34,11 @@ public class OperationsAlertService {
         var scope = tradingScope.resolve();
         // Alerts are user-scoped. Some events have no owner and must stay outside this feed.
         var owned = ALERT.userId.eq(scope.tradingUserId());
-        var items = query.selectFrom(ALERT).where(owned).orderBy(ALERT.createdAt.desc(), ALERT.id.desc())
-                .offset((long) pagination.page() * pagination.size()).limit(pagination.size())
-                .fetch().stream().map(row -> new Alert(row.getId().toString(), row.getAlertType(),
-                        row.getSeverity(), row.getSafeMessage(), row.getDeliveryStatus(),
-                        row.getSentAt(), row.getResolvedAt(), row.getCreatedAt())).toList();
+        var items = query.select(Projections.constructor(Alert.class, ALERT.id.stringValue(),
+                        ALERT.alertType, ALERT.severity, ALERT.safeMessage, ALERT.deliveryStatus,
+                        ALERT.sentAt, ALERT.resolvedAt, ALERT.createdAt))
+                .from(ALERT).where(owned).orderBy(ALERT.createdAt.desc(), ALERT.id.desc())
+                .offset((long) pagination.page() * pagination.size()).limit(pagination.size()).fetch();
         long total = query.select(ALERT.id.count()).from(ALERT).where(owned).fetchOne();
         return new Page<>(new Scope(Long.toString(scope.tradingUserId()), scope.exchange(), scope.quoteAsset()),
                 items, pagination.page(), pagination.size(), total, Math.ceilDiv(total, pagination.size()),
