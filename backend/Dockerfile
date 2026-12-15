@@ -2,8 +2,9 @@ FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /build
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
+RUN sh ./gradlew --no-daemon resolveBootJarDependencies
 COPY src ./src
-RUN sh ./gradlew --no-daemon bootJar
+RUN --network=none sh ./gradlew --offline --no-daemon bootJar
 
 FROM eclipse-temurin:21-jre-alpine
 RUN apk add --no-cache curl && addgroup -g 10001 app && adduser -D -u 10001 -G app app

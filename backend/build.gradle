@@ -32,6 +32,15 @@ tasks.withType(Test).configureEach {
 }
 tasks.withType(JavaCompile).configureEach { options.compilerArgs += '-parameters' }
 
+// Resolve the JARs needed by bootJar before the Docker build copies application sources.
+tasks.register('resolveBootJarDependencies') {
+    doLast {
+        configurations.compileClasspath.resolve()
+        configurations.annotationProcessor.resolve()
+        configurations.runtimeClasspath.resolve()
+    }
+}
+
 // Print the existing JDBC and BCrypt jars for the console-only account command.
 tasks.register('dashboardAccountClasspath') {
     doLast {

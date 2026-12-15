@@ -38,8 +38,21 @@ jobs:
         run: |
           bash -n scripts/web/deploy_web.sh
           python3 -m unittest discover -s scripts/web/tests -v
-      - name: Build and verify actual HTTPS web stack with isolated PostgreSQL
-        run: python3 scripts/web/test_web_runtime.py
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build backend image for HTTPS tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./backend
+          load: true
+          tags: crypto-trading-web-backend:local-web-test
+          cache-from: type=gha,scope=web-backend
+          # Only main push CI publishes the intermediate layers consumed by Deploy Web.
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=web-backend,mode=max,ignore-error=true' || '' }}
+      - name: Build frontend image for HTTPS tests
+        run: docker build -t crypto-trading-web-frontend:local-web-test frontend
+      - name: Verify actual HTTPS web stack with isolated PostgreSQL
+        run: python3 scripts/web/test_web_runtime.py --skip-build
 
   frontend:
     name: React Frontend and Browser Regression
