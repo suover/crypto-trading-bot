@@ -1,11 +1,19 @@
+import type { GateEvidence } from '../types/research-api';
+
 // Synthetic DTO-shaped HTTP fixtures. Numeric literals deliberately exceed JS safe integers.
 export const bigId = '9007199254740993';
 export const referenceId = '9007199254740995';
 export const at = '2026-01-01T00:00:00.123456Z';
 const scope = '{"userId":1,"exchange":"UPBIT","quoteAsset":"KRW"}';
 export const summaryBody = `{"scope":${scope},"candidateCount":21,"shadowEnrollmentCount":1,"snapshotCount":21,"latestSnapshotId":${referenceId},"latestSnapshotCapturedAt":"${at}","generatedAt":"2026-01-01T01:00:00Z"}`;
-export function candidateBody(id = bigId, name = 'API Policy', enrolled = true) {
-  return `{"id":${id},"policyName":${JSON.stringify(name)},"registeredAt":"${at}","exchange":"UPBIT","quoteAsset":"KRW","effectiveTopN":7,"shadowEnrolled":${enrolled}}`;
+export function candidateBody(
+  id = bigId,
+  name = 'API Policy',
+  enrolled = true,
+  gateStatus: GateEvidence['status'] | null = null,
+  gateEvaluatedAt = gateStatus === null ? null : at,
+) {
+  return `{"id":${id},"policyName":${JSON.stringify(name)},"registeredAt":"${at}","exchange":"UPBIT","quoteAsset":"KRW","effectiveTopN":7,"shadowEnrolled":${enrolled},"gateStatus":${JSON.stringify(gateStatus)},"gateEvaluatedAt":${JSON.stringify(gateEvaluatedAt)}}`;
 }
 export const detailBody = `{${candidateBody().slice(1, -1)},"referenceSnapshotId":${referenceId},
   "componentWeights":{"liquidity":0.123456789123456789,"trend_alignment":0.876543210987654321,"volume_confirmation":0},
@@ -51,7 +59,12 @@ export function fixtureResponse(url: URL): string {
         candidateBody(
           String(BigInt(bigId) + BigInt(page * size + i)),
           page * size + i === 0 ? 'API Policy' : 'API Policy ' + (page * size + i),
-          i === 0,
+          page === 0 && i === 0,
+          page === 0 && i === 0
+            ? 'ELIGIBLE_FOR_REVIEW'
+            : page === 0 && i === 1
+              ? 'NOT_ELIGIBLE'
+              : null,
         ),
       ),
       page,

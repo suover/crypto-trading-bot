@@ -3,6 +3,7 @@ package io.github.suover.cryptotradingbot.research.repository;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.github.suover.cryptotradingbot.global.security.CurrentTradingScope.Scope;
@@ -82,10 +83,14 @@ public class ResearchReadRepository {
             case "policyName" -> asc ? C.scenarioName.asc() : C.scenarioName.desc();
             default -> asc ? C.registeredAt.asc() : C.registeredAt.desc();
         };
+        var enrolled = E.id.isNotNull();
+        // Match detail precedence and keep the check payloads out of the candidate list.
         return query.select(Projections.constructor(CandidateItem.class, C.id, C.scenarioName,
-                        C.registeredAt, C.exchange, C.quoteAsset, C.effectiveTopN,
-                        JPAExpressions.selectOne().from(E).where(enrollmentMatch()).exists()))
-                .from(C).where(filter(scope, search)).orderBy(primary, C.id.desc())
+                        C.registeredAt, C.exchange, C.quoteAsset, C.effectiveTopN, enrolled,
+                        new CaseBuilder().when(enrolled).then(E.gateStatus).otherwise(G.status),
+                        new CaseBuilder().when(enrolled).then(E.gateEvaluatedAt).otherwise(G.evaluatedAt)))
+                .from(C).leftJoin(E).on(enrollmentMatch()).leftJoin(G).on(G.candidateId.eq(C.id))
+                .where(filter(scope, search)).orderBy(primary, C.id.desc())
                 .offset((long) search.page() * search.size()).limit(search.size()).fetch();
     }
     public Optional<ResearchCandidate> candidate(Scope scope, long id) {

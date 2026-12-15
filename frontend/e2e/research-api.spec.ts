@@ -155,6 +155,23 @@ for (const width of [375, 1440]) {
       );
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/research');
+      const candidates = page.getByRole('table', { name: 'API 연구 후보 목록' });
+      const candidateRow = (name: string) =>
+        candidates
+          .getByRole('row')
+          .filter({ has: page.getByRole('button', { name, exact: true }) });
+      await expect(candidates.getByRole('columnheader', { name: '검증 결과' })).toBeVisible();
+      const enrolled = candidateRow('API Policy');
+      await expect(enrolled).toContainText('Shadow 검토 기준 충족');
+      await expect(enrolled).toContainText('Shadow 등록 당시');
+      await expect(enrolled).toContainText('2026.01.01 09:00 KST');
+      const evaluated = candidateRow('API Policy 1');
+      await expect(evaluated).toContainText('전략 후보 기준 미달');
+      await expect(evaluated).toContainText('미등록');
+      await expect(evaluated).toContainText('2026.01.01 09:00 KST');
+      const unrecorded = candidateRow('API Policy 2');
+      await expect(unrecorded).toContainText('미등록');
+      await expect(unrecorded).toContainText('평가 기록 없음');
       await page.getByRole('button', { name: 'API Policy 1', exact: true }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();

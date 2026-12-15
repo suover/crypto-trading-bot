@@ -18,7 +18,7 @@ public final class ResearchResponses {
     }
     public record CandidateItem(Long id, String policyName, Instant registeredAt,
                                 String exchange, String quoteAsset, Integer effectiveTopN,
-                                boolean shadowEnrolled) {}
+                                boolean shadowEnrolled, String gateStatus, Instant gateEvaluatedAt) {}
     public record RegistrationContext(String datasetSchemaVersion, String baselinePolicySignature,
                                       Long snapshotIdWatermark, Instant capturedAtWatermark,
                                       Instant referenceSnapshotCapturedAt) {}

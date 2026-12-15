@@ -26,7 +26,7 @@ import {
   type Page,
 } from '@/types/research-api';
 import { dateTime } from '@/lib/format';
-import { CandidateGateEvidence } from './CandidateGateEvidence';
+import { CandidateGateEvidence, GateOutcome } from './CandidateGateEvidence';
 
 const count = (value: LongString) => BigInt(value).toLocaleString('ko-KR');
 function Time({ value }: { value: string | null }) {
@@ -328,6 +328,7 @@ function Candidates() {
                         '거래소',
                         '기준통화',
                         'Top N',
+                        '검증 결과',
                         'Shadow',
                         '상세',
                       ].map((h) => (
@@ -356,6 +357,19 @@ function Candidates() {
                         <td>{c.exchange}</td>
                         <td>{c.quoteAsset}</td>
                         <td>{c.effectiveTopN}</td>
+                        <td>
+                          {c.gateStatus && c.gateEvaluatedAt ? (
+                            <>
+                              <GateOutcome status={c.gateStatus} />
+                              <div className="text-muted">
+                                {c.shadowEnrolled ? 'Shadow 등록 당시 · ' : ''}
+                                <Time value={c.gateEvaluatedAt} />
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-muted">평가 기록 없음</span>
+                          )}
+                        </td>
                         <td>{c.shadowEnrolled ? '등록됨' : '미등록'}</td>
                         <td>
                           <Button

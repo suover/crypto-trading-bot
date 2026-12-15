@@ -75,8 +75,7 @@ function scope(v: unknown): Scope {
   const o = object(v);
   return { userId: long(o.userId), exchange: text(o.exchange), quoteAsset: text(o.quoteAsset) };
 }
-function candidate(v: unknown): Candidate {
-  const o = object(v);
+function candidateIdentity(o: Record<string, unknown>) {
   return {
     id: long(o.id),
     policyName: text(o.policyName),
@@ -135,10 +134,26 @@ export function parseSummary(input: string): Summary {
   });
 }
 export const parseCandidates = (input: string): Page<Candidate> =>
-  decode(input, (v) => page(v, candidate));
+  decode(input, (v) =>
+    page(v, (item) => {
+      const o = object(item);
+      const gateStatus = nullable(o.gateStatus ?? null, readGateStatus);
+      const gateEvaluatedAt = nullable(o.gateEvaluatedAt ?? null, timestamp);
+      if ((gateStatus === null) !== (gateEvaluatedAt === null)) return invalid();
+      return { ...candidateIdentity(o), gateStatus, gateEvaluatedAt };
+    }),
+  );
 function choice<const T extends string>(v: unknown, allowed: readonly T[]): T {
   const match = allowed.find((item) => item === v);
   return match ?? invalid();
+}
+function readGateStatus(v: unknown): GateEvidence['status'] {
+  return choice(v, [
+    'ELIGIBLE_FOR_REVIEW',
+    'NOT_ELIGIBLE',
+    'INSUFFICIENT_DATA',
+    'INVALID_PROMOTION_DATA',
+  ]);
 }
 function evidenceDecimal(v: unknown): string {
   const value = text(v);
@@ -148,12 +163,7 @@ function readGateEvidence(v: unknown): GateEvidence {
   const o = object(v);
   return {
     source: choice(o.source, ['LATEST_EVALUATION', 'SHADOW_ENROLLMENT']),
-    status: choice(o.status, [
-      'ELIGIBLE_FOR_REVIEW',
-      'NOT_ELIGIBLE',
-      'INSUFFICIENT_DATA',
-      'INVALID_PROMOTION_DATA',
-    ]),
+    status: readGateStatus(o.status),
     evaluatedAt: timestamp(o.evaluatedAt),
     policyVersion: text(o.policyVersion),
     forwardSnapshotIdCeiling: long(o.forwardSnapshotIdCeiling, true),
@@ -173,7 +183,7 @@ function readGateEvidence(v: unknown): GateEvidence {
 export function parseDetail(input: string): CandidateDetail {
   return decode(input, (v) => {
     const o = object(v),
-      base = candidate(v),
+      base = candidateIdentity(o),
       context = object(o.registrationContext);
     const weights = Object.fromEntries(
       Object.entries(object(o.componentWeights)).map(([key, value]) => {

@@ -23,7 +23,7 @@ export interface Page<T> {
   totalPages: LongString;
   generatedAt: string;
 }
-export interface Candidate {
+interface CandidateIdentity {
   id: LongString;
   policyName: string;
   registeredAt: string;
@@ -32,7 +32,11 @@ export interface Candidate {
   effectiveTopN: number;
   shadowEnrolled: boolean;
 }
-export interface CandidateDetail extends Candidate {
+export interface Candidate extends CandidateIdentity {
+  gateStatus: GateEvidence['status'] | null;
+  gateEvaluatedAt: string | null;
+}
+export interface CandidateDetail extends CandidateIdentity {
   referenceSnapshotId: LongString;
   componentWeights: Record<string, DecimalString>;
   registrationContext: {

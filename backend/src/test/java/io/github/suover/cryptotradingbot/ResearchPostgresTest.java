@@ -138,6 +138,25 @@ class ResearchPostgresTest extends io.github.suover.cryptotradingbot.support.Pos
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.gateEvidence").doesNotExist());
     }
+    @Test void candidateListIncludesScopedGateStatusAndTimeWithoutChecks() throws Exception {
+        mvc.perform(get("/api/v1/research/candidates").session(adminSession(mvc)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].id").value(203))
+                .andExpect(jsonPath("$.items[0].shadowEnrolled").value(false))
+                .andExpect(jsonPath("$.items[0].gateStatus").doesNotExist())
+                .andExpect(jsonPath("$.items[0].gateEvaluatedAt").doesNotExist())
+                .andExpect(jsonPath("$.items[1].id").value(202))
+                .andExpect(jsonPath("$.items[1].shadowEnrolled").value(false))
+                .andExpect(jsonPath("$.items[1].gateStatus").value("NOT_ELIGIBLE"))
+                .andExpect(jsonPath("$.items[1].gateEvaluatedAt").value("2026-01-03T00:00:00Z"))
+                .andExpect(jsonPath("$.items[2].id").value(201))
+                .andExpect(jsonPath("$.items[2].shadowEnrolled").value(true))
+                .andExpect(jsonPath("$.items[2].gateStatus").value("ELIGIBLE_FOR_REVIEW"))
+                .andExpect(jsonPath("$.items[2].gateEvaluatedAt").value("2026-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.items[*].gateEvidence").isEmpty());
+    }
     @Test void foreignUsersAndExchangesAreNotFound() {
         for (long id : List.of(204L, 205L, 206L, 999L)) {
             assertThatThrownBy(() -> service().candidate(id)).isInstanceOf(ResearchNotFoundException.class);

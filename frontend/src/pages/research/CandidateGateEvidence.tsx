@@ -48,6 +48,10 @@ const signs: Record<string, string> = { '>=': '≥', '<=': '≤', '==': '=' };
 const formatValue = (value: string | null, unit = '') =>
   value === null ? '—' : unit === '%' ? ratioText(value) : decimalText(value) + unit;
 
+export function GateOutcome({ status }: { status: GateEvidence['status'] }) {
+  return <strong>{outcomes[status]}</strong>;
+}
+
 export function CandidateGateEvidence({ evidence }: { evidence: GateEvidence | null }) {
   return (
     <section className="page-stack" aria-labelledby="candidate-gate-heading">
@@ -57,7 +61,7 @@ export function CandidateGateEvidence({ evidence }: { evidence: GateEvidence | n
       ) : (
         <>
           <p>
-            <strong>{outcomes[evidence.status]}</strong>
+            <GateOutcome status={evidence.status} />
             {' · '}
             {evidence.source === 'SHADOW_ENROLLMENT' ? 'Shadow 등록 당시 평가' : '마지막 저장 평가'}
             {' · '}
