@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState } from '@/components/common';
+import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneyText, valueTone } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
@@ -83,7 +85,14 @@ export function FifoMatchDetails({ sell, scope }: { sell: RealizedSell; scope: S
                           {data.items.map((match) => (
                             <tr key={match.id}>
                               <th scope="row">
-                                주문 {match.id}
+                                <Link
+                                  className="text-button"
+                                  to={linkedOrderPath(match.id)}
+                                  state={{ orderDetailFromFifo: true, orderScope: scope }}
+                                  aria-label={`매수 주문 ${match.id} 체결 상세`}
+                                >
+                                  주문 {match.id}
+                                </Link>
                                 <span className="table-subtext">
                                   <Time value={match.buyRecordedAt} />
                                 </span>

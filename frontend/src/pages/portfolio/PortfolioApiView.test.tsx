@@ -185,7 +185,7 @@ it('keeps saved activities visible when the separate sync status request fails',
   expect(await screen.findByRole('table', { name: '내 계좌 활동' })).toHaveTextContent('1.5 ETH');
 });
 
-it('shows saved matching status and opens the associated SELL order and fills', async () => {
+it('opens the matched BUY by ID from the SELL detail and restores the SELL on close', async () => {
   const sell = { ...analysisDetail.order, side: 'SELL', status: 'LIVE_DONE' };
   const partial = {
     id: sell.id,
@@ -212,7 +212,7 @@ it('shows saved matching status and opens the associated SELL order and fills', 
     recognizedRealizedPnlKrw: null,
   };
   const match = {
-    id: '9699',
+    id: '9681',
     buyRecordedAt: '2026-01-01T00:00:00Z',
     matchedQuantity: '1',
     buyCostBasisKrw: '101',
@@ -227,6 +227,14 @@ it('shows saved matching status and opens the associated SELL order and fills', 
       return json({ ...analysisPage([match]), scope: overviewScope, sell: partial });
     if (url.pathname.endsWith('/9700/fifo-matches'))
       return json({ ...analysisPage([]), scope: overviewScope, sell: unmatched });
+    if (url.pathname.endsWith('/orders') && url.searchParams.get('orderId') === match.id)
+      return json({
+        ...analysisPage([{ ...analysisDetail.order, id: match.id }]),
+        size: 1,
+        scope: overviewScope,
+      });
+    if (url.pathname.endsWith(`/${match.id}/fills`))
+      return json({ ...analysisPage(fills), scope: overviewScope, orderId: match.id });
     return undefined;
   });
   await screen.findByRole('table', { name: 'API 보유 자산' });
@@ -242,15 +250,25 @@ it('shows saved matching status and opens the associated SELL order and fills', 
   expect(drawer.getByText('인식 매수 원가').nextElementSibling).toHaveTextContent('101원');
   expect(drawer.queryByRole('link', { name: '이 주문의 AI 추천 보기' })).not.toBeInTheDocument();
   const evidence = await drawer.findByRole('table', { name: 'FIFO 매수 주문별 근거' });
-  expect(within(evidence).getByRole('rowheader', { name: /주문 9699/ })).toHaveTextContent(
+  expect(within(evidence).getByRole('rowheader', { name: /주문 9681/ })).toHaveTextContent(
     '2026.01.01 09:00 KST',
   );
   expect(drawer.getByText('원가 미확인 수량 · 1')).toBeVisible();
   expect(await drawer.findByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+  await user.click(within(evidence).getByRole('link', { name: '매수 주문 9681 체결 상세' }));
+  const buy = within(await screen.findByRole('dialog', { name: '주문 9681 체결 상세' }));
+  expect(await buy.findByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+  expect(buy.queryByRole('heading', { name: 'FIFO 매수 근거' })).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.map(([url]) => url)).toContain('/api/v1/portfolio/orders?orderId=9681');
+  await user.click(buy.getByRole('button', { name: '닫기' }));
+  const restoredSell = within(await screen.findByRole('dialog', { name: '주문 9701 체결 상세' }));
+  expect(await restoredSell.findByRole('link', { name: '매수 주문 9681 체결 상세' })).toBeVisible();
   await user.keyboard('{Escape}');
-  await user.click(within(table).getByRole('button', { name: 'KRW-BTC 주문 9700 체결 상세' }));
+  const unmatchedOrder = await screen.findByRole('button', { name: 'KRW-BTC 주문 9700 체결 상세' });
+  await user.click(unmatchedOrder);
   expect(await screen.findByText('매칭된 매수 기록이 없습니다')).toBeVisible();
   expect(screen.getByText('원가 미확인 수량 · 2')).toBeVisible();
+  expect(within(screen.getByRole('dialog')).queryByRole('link')).not.toBeInTheDocument();
 });
 
 it('returns from the linked recommendation to the same order on the second page', async () => {

@@ -11,7 +11,7 @@ export function useLinkedOrderNavigation() {
   const linkedOrderId = params.get('tab') === 'orders' ? params.get('order') : null;
 
   function closeLinkedOrder() {
-    if (state?.orderDetailFromAnalysis === true) {
+    if (state?.orderDetailFromAnalysis === true || state?.orderDetailFromFifo === true) {
       void navigate(-1);
       return;
     }

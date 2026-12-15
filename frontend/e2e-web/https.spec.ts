@@ -234,6 +234,8 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/ai-trade-analysis/recommendations/4004')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/orders?orderId=9701')).status()).toBe(404);
+  expect((await request.get('/api/v1/portfolio/orders?orderId=9710')).status()).toBe(404);
+  expect((await request.get('/api/v1/portfolio/orders/9710/fills')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/realized-pnl?orderId=9712')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/realized-pnl/9712/fifo-matches')).status()).toBe(
     404,
@@ -433,6 +435,60 @@ test('realized PnL opens the owned SELL and fills from the overview link', async
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
   await expect(pnl).toHaveCount(0);
   expect((await page.request.get('/api/v1/portfolio/realized-pnl')).status()).toBe(401);
+});
+
+test('FIFO buy detail opens outside page one and returns to the same sale', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('관리자 아이디').fill('fixture-pnl');
+  await page.getByLabel('비밀번호').fill('admin-fixture-only');
+  await page.getByLabel('비밀번호').press('Enter');
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+
+  const endpoint = '/api/v1/portfolio/orders';
+  orderPageFixture('9710', 971000, 971019, 'insert');
+  try {
+    const firstPage = await page.request.get(`${endpoint}?page=0&size=20`);
+    expect(firstPage.status()).toBe(200);
+    const { items } = await firstPage.json();
+    expect(items).toHaveLength(20);
+    expect(items.map((order: { id: string }) => order.id)).not.toContain('9710');
+
+    await page.goto('/portfolio?tab=pnl');
+    const sale = page.getByRole('dialog', { name: '주문 9712 체결 상세' });
+    const link = sale.getByRole('link', { name: '매수 주문 9710 체결 상세' });
+    const buy = page.getByRole('dialog', { name: '주문 9710 체결 상세' });
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByRole('button', { name: 'KRW-BTC 주문 9712 체결 상세' }).click();
+      await expect(link).toHaveAttribute('href', '/portfolio?tab=orders&order=9710');
+      const lookup = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === endpoint && url.searchParams.get('orderId') === '9710';
+      });
+      await link.click();
+      expect((await lookup).status()).toBe(200);
+      await expect(buy).toBeInViewport({ ratio: 1 });
+      await expect(buy).toContainText('KRW-BTC · BUY · LIVE');
+      await expect(buy.getByRole('table', { name: '개별 체결 내역' })).toContainText('100원');
+      await page.screenshot({ path: test.info().outputPath(`fifo-linked-buy-${width}.png`) });
+
+      await buy.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(link).toBeVisible();
+      await link.click();
+      await expect(buy.getByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+      await page.goBack();
+      await expect(link).toBeVisible();
+      await expect(sale.getByText('원가 미확인 수량 · 1')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({ path: test.info().outputPath(`fifo-returned-sell-${width}.png`) });
+      await sale.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(sale).toHaveCount(0);
+    }
+  } finally {
+    orderPageFixture('9710', 971000, 971019, 'remove');
+  }
 });
 
 for (const flow of [
