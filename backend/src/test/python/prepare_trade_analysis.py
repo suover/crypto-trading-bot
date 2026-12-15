@@ -33,12 +33,13 @@ def prepare_portfolio_pnl(session, time):
     )
     session.flush()
     for index, side, quantity, price in (
-        (0, "BUY", Decimal("1.5"), Decimal("100")),
+        (0, "BUY", Decimal("1"), Decimal("100")),
+        (4, "BUY", Decimal("0.5"), Decimal("100")),
         (1, "SELL", Decimal("0.5"), Decimal("200")),
         (2, "SELL", Decimal("2"), Decimal("200")),
         (3, "SELL", Decimal("0.25"), Decimal("200")),
     ):
-        at = time + timedelta(minutes=index)
+        at = time + timedelta(minutes=index if index != 4 else 0)
         order_id = 9710 + index
         recommendation_id = 5400 + index
         session.add(

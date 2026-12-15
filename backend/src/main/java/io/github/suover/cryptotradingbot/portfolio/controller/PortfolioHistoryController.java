@@ -2,6 +2,7 @@ package io.github.suover.cryptotradingbot.portfolio.controller;
 
 import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService;
 import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService.FillsPage;
+import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService.FifoMatchesPage;
 import io.github.suover.cryptotradingbot.portfolio.service.PortfolioHistoryService.RealizedSell;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Pagination;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Order;
@@ -51,6 +52,11 @@ public class PortfolioHistoryController {
     public Page<RealizedSell> realizedSells(@RequestParam MultiValueMap<String, String> params) {
         if (params.containsKey("orderId")) return history.realizedSellByOrderId(lookupOrderId(params));
         return history.realizedSells(pagination(params));
+    }
+
+    @GetMapping("/realized-pnl/{id}/fifo-matches")
+    public FifoMatchesPage fifoMatches(@PathVariable String id, @RequestParam MultiValueMap<String, String> params) {
+        return history.fifoMatches(parseOrderId(id), pagination(params));
     }
 
     private static long lookupOrderId(MultiValueMap<String, String> params) {

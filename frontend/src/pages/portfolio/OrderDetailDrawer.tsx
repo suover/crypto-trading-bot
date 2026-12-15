@@ -13,6 +13,7 @@ import {
   type RealizedSell,
 } from '@/services/portfolio-api-client';
 import { OrderFills } from './OrderFills';
+import { FifoMatchDetails } from './FifoMatchDetails';
 import type { Scope } from '@/types/overview-api';
 import type { Order } from '@/types/analysis-api';
 
@@ -93,24 +94,7 @@ function OrderDetail({ item, scope }: { item: Order | RealizedSell; scope: Scope
           이 주문의 AI 추천 보기
         </Link>
       )}
-      {'order' in item && (
-        <section className="stack" aria-label="FIFO 매칭분 손익">
-          <h3>FIFO 매칭분 손익</h3>
-          <dl className="detail-grid">
-            {[
-              ['인식 매도 순액', item.recognizedNetProceedsKrw],
-              ['인식 매도 수수료', item.recognizedSellFeeKrw],
-              ['인식 매수 원가', item.recognizedCostBasisKrw],
-              ['인식 실현손익', item.recognizedRealizedPnlKrw],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt className="stat-label">{label}</dt>
-                <dd className="stat-value mono">{value === null ? '미확인' : moneyText(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      {'order' in item && <FifoMatchDetails key={order.id} sell={item} scope={scope} />}
       <div className="stack">
         <p>
           {order.market} · {order.side} · {order.tradingMode} ·{' '}

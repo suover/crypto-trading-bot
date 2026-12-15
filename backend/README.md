@@ -93,7 +93,7 @@ ON public.order_logs TO backend_reader;
 
 **개별 체결 조회**에는 [체결 이력 권한 SQL](scripts/portfolio_fill_permissions.sql)도 필요합니다. 기존 백엔드 조회 권한을 갖춘 DB라면 관리자가 해당 DB에서 이 파일을 한 번 실행합니다. 이 SQL은 `public.order_fills`의 ID·주문 참조·가격·수량·금액·기록 시각 6개 컬럼에만 `SELECT`를 부여합니다.
 
-**봇 실현손익 조회**에는 [실현손익 권한 SQL](scripts/portfolio_pnl_permissions.sql)을 적용합니다. `bot_sell_realizations`에서 매도 주문 연결과 저장된 FIFO 결과를 읽는 데 필요한 컬럼의 `SELECT`를 부여합니다.
+**봇 실현손익 조회**에는 [실현손익 권한 SQL](scripts/portfolio_pnl_permissions.sql)을 적용합니다. 매도별 요약은 `bot_sell_realizations`, 매수 근거는 `bot_inventory_lots`와 `bot_pnl_matches`의 필요한 컬럼을 읽습니다. 기존 운영 DB에는 웹 배포 전에 이 SQL을 다시 적용합니다.
 
 **운영 알림 조회**에는 [운영 알림 권한 SQL](scripts/operations_alert_permissions.sql)을 적용합니다. 분석 실패 알림에서 실행 상세를 조회하려면 `public.operational_alerts.pipeline_run_id`의 `SELECT` 권한이 필요합니다. 기존 운영 알림 권한을 적용한 DB에도 배포 전에 이 SQL을 다시 적용합니다.
 
@@ -233,6 +233,7 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/portfolio/activities` | 내 업비트 종료 주문·입금·출금. `type=ORDER`, `DEPOSIT`, `WITHDRAWAL`로 필터링하며 생략하면 전체 조회. [계좌 활동 조회 권한](scripts/account_activity_permissions.sql) 필요 |
 | `/api/v1/portfolio/activities/sync-status` | 로그인 사용자의 업비트 주문·입금·출금별 저장된 마지막 수집 결과와 시도·성공 시각. 기록이 있는 유형만 반환 |
 | `/api/v1/portfolio/realized-pnl` | 내 UPBIT KRW 봇 매도별 FIFO 매칭 수량·상태·인식 손익 및 연결 주문 요약 |
+| `/api/v1/portfolio/realized-pnl/{id}/fifo-matches` | 내 봇 매도 주문의 저장된 손익 요약과 FIFO 순서의 매수 주문별 매칭 수량·배분 원가·순액·수수료·실현손익. `{id}`는 매도 주문 ID |
 | `/api/v1/operations/alerts` | 로그인한 거래 사용자의 운영 알림과 전송 상태·해소 시각 |
 | `/api/v1/operations/alerts/{id}/analysis-run` | 내 분석 실패 알림에 연결된 실행과 단계별 기록. 최근 20회 밖의 실행도 조회하며 연결된 기록이 없으면 `items`가 비어 있음 |
 | `/api/v1/operations/analysis-runs` | 내 거래 사용자의 최근 AI 분석 20회와 단계별 상태·시작·종료 시각. 추천 생성 시도마다 해당 실행에서 생성한 추천 중 상세 조회가 가능한 ID·마켓·행동을 반환. 기존 `analysis_runs`, `trade_recommendations` 조회 권한 사용 |

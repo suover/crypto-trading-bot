@@ -44,7 +44,8 @@ public class SecurityConfiguration {
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/portfolio/orders",
                                 "/api/v1/portfolio/activities", "/api/v1/portfolio/activities/sync-status",
-                                "/api/v1/portfolio/orders/{id}/fills", "/api/v1/portfolio/realized-pnl").hasRole("ADMIN")
+                                "/api/v1/portfolio/orders/{id}/fills", "/api/v1/portfolio/realized-pnl",
+                                "/api/v1/portfolio/realized-pnl/{id}/fifo-matches").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/operations/alerts",
                                 "/api/v1/operations/alerts/{id}/analysis-run",
                                 "/api/v1/operations/analysis-runs").hasRole("ADMIN")

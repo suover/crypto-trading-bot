@@ -32,6 +32,7 @@ public class SellRealizationRecord {
 
     protected SellRealizationRecord() {}
 
+    public Long getId() { return id; }
     public String getStatus() { return status; }
     public BigDecimal getSoldQuantity() { return soldQuantity; }
     public BigDecimal getMatchedQuantity() { return matchedQuantity; }

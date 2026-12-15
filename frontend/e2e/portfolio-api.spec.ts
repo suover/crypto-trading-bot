@@ -109,12 +109,14 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
 test('portfolio gateway blocks writes and unlisted paths', async ({ request }) => {
   const orders = '/api/v1/portfolio/orders';
   const pnl = '/api/v1/portfolio/realized-pnl';
-  for (const path of [orders, orders + '/1/fills', pnl]) {
+  for (const path of [orders, orders + '/1/fills', pnl, pnl + '/1/fifo-matches']) {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
       expect((await request.fetch(path, { method })).status()).toBe(403);
     }
   }
   expect((await request.get(pnl + '/1')).status()).toBe(403);
+  expect((await request.get(pnl + '/01/fifo-matches')).status()).toBe(403);
+  expect((await request.get(pnl + '/1/fifo-matches/raw')).status()).toBe(403);
   for (const suffix of ['/1', '/01/fills', '/1/cancel', '/1/fills/raw', '/1/fills/']) {
     const response = await request.get(orders + suffix);
     expect(response.status()).toBe(403);

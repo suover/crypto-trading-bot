@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
     private static final String ORDERS = "/api/v1/portfolio/orders";
     private static final String PNL = "/api/v1/portfolio/realized-pnl";
+    private static final String FIFO = PNL + "/{id}/fifo-matches";
     private static final String ACTIVITIES = "/api/v1/portfolio/activities";
     @Autowired MockMvc mvc;
 
@@ -122,6 +123,48 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         }
     }
 
+    @Test void fifoEvidenceReturnsOwnedLotsInOrderWithExactAllocationsAndMatchingTotals() throws Exception {
+        var session = adminSession(mvc, "fixture-pnl");
+        mvc.perform(get(FIFO, 9712).session(session).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scope.userId").value("22"))
+                .andExpect(jsonPath("$.sell.id").value("9712"))
+                .andExpect(jsonPath("$.sell.status").value("PARTIALLY_MATCHED"))
+                .andExpect(jsonPath("$.sell.unmatchedQuantity").value("1.0000000000"))
+                .andExpect(jsonPath("$.sell.recognizedRealizedPnlKrw").value("98.0000000000"))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("9710"))
+                .andExpect(jsonPath("$.items[0].buyRecordedAt").value("2026-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.items[0].matchedQuantity").value("0.5000000000"))
+                .andExpect(jsonPath("$.items[0].buyCostBasisKrw").value("50.5000000000"))
+                .andExpect(jsonPath("$.items[0].sellNetProceedsKrw").value("99.5000000000"))
+                .andExpect(jsonPath("$.items[0].sellFeeKrw").value("0.5000000000"))
+                .andExpect(jsonPath("$.items[0].realizedPnlKrw").value("49.0000000000"))
+                .andExpect(jsonPath("$.items[0].buyLotId").doesNotExist());
+        mvc.perform(get(FIFO, 9712).session(session).param("size", "1").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value("9714"));
+        mvc.perform(get(FIFO, 9711).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sell.status").value("FULLY_MATCHED"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(FIFO, 9713).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sell.status").value("UNMATCHED"))
+                .andExpect(jsonPath("$.sell.recognizedRealizedPnlKrw").value(nullValue()))
+                .andExpect(jsonPath("$.totalElements").value(0)).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    private void assertFifoEvidenceRejectsForeignOrNonSellOrdersScopeOverridesAndWrites(
+            MockHttpSession owner, MockHttpSession other) throws Exception {
+        mvc.perform(get(FIFO, 9712)).andExpect(status().isUnauthorized());
+        mvc.perform(get(FIFO, 9712).with(user("viewer").roles("VIEWER"))).andExpect(status().isForbidden());
+        mvc.perform(get(FIFO, 9712).session(other))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(FIFO, 9710).session(owner)).andExpect(status().isNotFound());
+        mvc.perform(get(FIFO, 9712).session(owner).param("userId", "20")).andExpect(status().isBadRequest());
+        mvc.perform(get(FIFO, "01").session(owner)).andExpect(status().isBadRequest());
+        mvc.perform(post(FIFO, 9712).session(owner).with(csrf())).andExpect(status().isForbidden());
+    }
+
     private void assertSyncStates(MockHttpSession owner, MockHttpSession other) throws Exception {
         var path = ACTIVITIES + "/sync-status";
         mvc.perform(get(path).session(owner))
@@ -195,6 +238,7 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].fundsKrw").value("400.0000000000"));
         var other = adminSession(mvc, "fixture-other");
         assertExactLookupVerifiesOwnershipAndRejectsMalformedOrMixedParameters(other);
+        assertFifoEvidenceRejectsForeignOrNonSellOrdersScopeOverridesAndWrites(session, other);
         mvc.perform(get(PNL).session(other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(ORDERS + "/9712/fills").session(other)).andExpect(status().isNotFound());

@@ -372,32 +372,33 @@ export function parseActivityPage(raw: string) {
   });
 }
 
+function realizedSell(row: unknown) {
+  const sell = object(row);
+  const linkedOrder = order(sell.order);
+  const orderId = id(sell.id);
+  if (
+    linkedOrder.id !== orderId ||
+    linkedOrder.side !== 'SELL' ||
+    linkedOrder.tradingMode !== 'LIVE' ||
+    !['LIVE_DONE', 'LIVE_EXECUTED_CANCELLED'].includes(linkedOrder.status)
+  )
+    return invalid();
+  return {
+    id: orderId,
+    order: linkedOrder,
+    status: choice(sell.status, ['FULLY_MATCHED', 'PARTIALLY_MATCHED', 'UNMATCHED']),
+    soldQuantity: decimal(sell.soldQuantity),
+    matchedQuantity: decimal(sell.matchedQuantity),
+    unmatchedQuantity: decimal(sell.unmatchedQuantity),
+    recognizedNetProceedsKrw: nullable(sell.recognizedNetProceedsKrw, decimal),
+    recognizedSellFeeKrw: nullable(sell.recognizedSellFeeKrw, decimal),
+    recognizedCostBasisKrw: nullable(sell.recognizedCostBasisKrw, decimal),
+    recognizedRealizedPnlKrw: nullable(sell.recognizedRealizedPnlKrw, decimal),
+  };
+}
 export function parseRealizedPnlPage(raw: string) {
   return decode(raw, (value) => {
-    const result = page(value, (row) => {
-      const sell = object(row);
-      const linkedOrder = order(sell.order);
-      const orderId = id(sell.id);
-      if (
-        linkedOrder.id !== orderId ||
-        linkedOrder.side !== 'SELL' ||
-        linkedOrder.tradingMode !== 'LIVE' ||
-        !['LIVE_DONE', 'LIVE_EXECUTED_CANCELLED'].includes(linkedOrder.status)
-      )
-        return invalid();
-      return {
-        id: orderId,
-        order: linkedOrder,
-        status: choice(sell.status, ['FULLY_MATCHED', 'PARTIALLY_MATCHED', 'UNMATCHED']),
-        soldQuantity: decimal(sell.soldQuantity),
-        matchedQuantity: decimal(sell.matchedQuantity),
-        unmatchedQuantity: decimal(sell.unmatchedQuantity),
-        recognizedNetProceedsKrw: nullable(sell.recognizedNetProceedsKrw, decimal),
-        recognizedSellFeeKrw: nullable(sell.recognizedSellFeeKrw, decimal),
-        recognizedCostBasisKrw: nullable(sell.recognizedCostBasisKrw, decimal),
-        recognizedRealizedPnlKrw: nullable(sell.recognizedRealizedPnlKrw, decimal),
-      };
-    });
+    const result = page(value, realizedSell);
     if (
       result.items.some(
         (row) =>
@@ -406,6 +407,30 @@ export function parseRealizedPnlPage(raw: string) {
     )
       return invalid();
     return result;
+  });
+}
+export function parseFifoMatchesPage(raw: string) {
+  return decode(raw, (value) => {
+    const sell = realizedSell(object(value).sell);
+    const result = page(value, (row) => {
+      const match = object(row);
+      return {
+        id: id(match.id),
+        buyRecordedAt: timestamp(match.buyRecordedAt),
+        matchedQuantity: decimal(match.matchedQuantity),
+        buyCostBasisKrw: decimal(match.buyCostBasisKrw),
+        sellNetProceedsKrw: decimal(match.sellNetProceedsKrw),
+        sellFeeKrw: decimal(match.sellFeeKrw),
+        realizedPnlKrw: decimal(match.realizedPnlKrw),
+      };
+    });
+    if (
+      result.scope.quoteAsset !== 'KRW' ||
+      !marketMatches(sell.order.market, result.scope) ||
+      (sell.status === 'UNMATCHED' && result.totalElements !== '0')
+    )
+      return invalid();
+    return { ...result, sell };
   });
 }
 export function parseOrderFillPage(raw: string) {

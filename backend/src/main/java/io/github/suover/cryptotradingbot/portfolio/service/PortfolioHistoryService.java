@@ -3,6 +3,7 @@ package io.github.suover.cryptotradingbot.portfolio.service;
 import io.github.suover.cryptotradingbot.global.security.CurrentTradingScope;
 import io.github.suover.cryptotradingbot.portfolio.entity.OrderFillRecord;
 import io.github.suover.cryptotradingbot.portfolio.repository.OrderFillReadRepository;
+import io.github.suover.cryptotradingbot.portfolio.repository.FifoMatchReadRepository;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Pagination;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.*;
 import io.github.suover.cryptotradingbot.tradeanalysis.repository.AnalysisReadRepository;
@@ -27,6 +28,16 @@ public class PortfolioHistoryService {
     }
     public record FillsPage(Scope scope, String orderId, List<Fill> items, int page, int size,
                             long totalElements, long totalPages, Instant generatedAt) {}
+    public record FifoMatch(String id, Instant buyRecordedAt, String matchedQuantity, String buyCostBasisKrw,
+                            String sellNetProceedsKrw, String sellFeeKrw, String realizedPnlKrw) {
+        static FifoMatch from(FifoMatchReadRepository.Match row) {
+            return new FifoMatch(row.buyOrderId().toString(), row.buyRecordedAt(), decimal(row.matchedQuantity()),
+                    decimal(row.buyCostBasisKrw()), decimal(row.sellNetProceedsKrw()), decimal(row.sellFeeKrw()),
+                    decimal(row.realizedPnlKrw()));
+        }
+    }
+    public record FifoMatchesPage(Scope scope, RealizedSell sell, List<FifoMatch> items, int page, int size,
+                                  long totalElements, long totalPages, Instant generatedAt) {}
     public record RealizedSell(String id, Order order, String status, String soldQuantity, String matchedQuantity,
                                String unmatchedQuantity, String recognizedNetProceedsKrw, String recognizedSellFeeKrw,
                                String recognizedCostBasisKrw, String recognizedRealizedPnlKrw) {
@@ -61,15 +72,18 @@ public class PortfolioHistoryService {
     private final CurrentTradingScope tradingScope;
     private final AnalysisReadRepository orders;
     private final OrderFillReadRepository fills;
+    private final FifoMatchReadRepository fifo;
     private final AccountActivityReadRepository activities;
     private final Clock clock;
 
     public PortfolioHistoryService(CurrentTradingScope tradingScope, AnalysisReadRepository orders,
-                                  OrderFillReadRepository fills, AccountActivityReadRepository activities, Clock clock) {
+                                  OrderFillReadRepository fills, AccountActivityReadRepository activities,
+                                  FifoMatchReadRepository fifo, Clock clock) {
         this.activities = activities;
         this.tradingScope = tradingScope;
         this.orders = orders;
         this.fills = fills;
+        this.fifo = fifo;
         this.clock = clock;
     }
 
@@ -119,9 +133,24 @@ public class PortfolioHistoryService {
 
     public Page<RealizedSell> realizedSellByOrderId(long orderId) {
         var scope = tradingScope.resolve();
+        return singleItem(scope, RealizedSell.from(requireRealizedSell(scope, orderId)));
+    }
+
+    public FifoMatchesPage fifoMatches(long orderId, Pagination pagination) {
+        var scope = tradingScope.resolve();
+        var sell = requireRealizedSell(scope, orderId);
+        var totals = fifo.totals(sell);
+        if (totals.count() > 0 && totals.quantity().compareTo(sell.realization().getMatchedQuantity()) != 0)
+            throw new IllegalStateException("Stored FIFO match quantities are inconsistent");
+        var items = totals.count() == 0 ? List.<FifoMatch>of()
+                : fifo.matches(sell, pagination).stream().map(FifoMatch::from).toList();
+        return new FifoMatchesPage(responseScope(scope), RealizedSell.from(sell), items, pagination.page(),
+                pagination.size(), totals.count(), Math.ceilDiv(totals.count(), pagination.size()), clock.instant());
+    }
+
+    private AnalysisReadRepository.RealizedSell requireRealizedSell(CurrentTradingScope.Scope scope, long orderId) {
         if (!supportsRealizedSells(scope)) throw new OrderNotFoundException();
-        var sell = orders.realizedSellByOrderId(scope, orderId).orElseThrow(OrderNotFoundException::new);
-        return singleItem(scope, RealizedSell.from(sell));
+        return orders.realizedSellByOrderId(scope, orderId).orElseThrow(OrderNotFoundException::new);
     }
 
     private <T> Page<T> singleItem(CurrentTradingScope.Scope scope, T item) {

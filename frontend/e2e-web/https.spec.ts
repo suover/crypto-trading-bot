@@ -198,6 +198,9 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/overview/summary')).status()).toBe(401);
   expect((await request.get('/api/v1/portfolio/orders')).status()).toBe(401);
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(401);
+  expect((await request.get('/api/v1/portfolio/realized-pnl/9712/fifo-matches')).status()).toBe(
+    401,
+  );
   expect((await request.get('/api/v1/operations/alerts')).status()).toBe(401);
   expect((await request.get('/api/v1/operations/alerts/9102/analysis-run')).status()).toBe(401);
   expect((await request.get('/api/v1/operations/analysis-runs')).status()).toBe(401);
@@ -232,6 +235,9 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await request.get('/api/v1/portfolio/orders/9701/fills')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/orders?orderId=9701')).status()).toBe(404);
   expect((await request.get('/api/v1/portfolio/realized-pnl?orderId=9712')).status()).toBe(404);
+  expect((await request.get('/api/v1/portfolio/realized-pnl/9712/fifo-matches')).status()).toBe(
+    404,
+  );
   csrf = await (await request.get('/api/v1/auth/csrf')).json();
   for (const path of [
     '/api/v1/orders',
@@ -395,11 +401,33 @@ test('realized PnL opens the owned SELL and fills from the overview link', async
   await expect(pnl.getByRole('row', { name: /매칭 불가/ })).toContainText('미확인');
   const partial = pnl.getByRole('row', { name: /부분 매칭/ });
   await expect(partial).toContainText('98원');
-  await partial.getByRole('button', { name: '주문 9712 체결 상세' }).click();
   const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeInViewport({ ratio: 1 });
-  await expect(drawer.getByRole('region', { name: 'FIFO 매칭분 손익' })).toContainText('101원');
-  await expect(drawer.getByRole('table', { name: '개별 체결 내역' })).toContainText('400원');
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await partial.getByRole('button', { name: '주문 9712 체결 상세' }).click();
+    await expect(drawer).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('region', { name: 'FIFO 매칭분 손익' })).toContainText('101원');
+    const matches = drawer.getByRole('table', { name: 'FIFO 매수 주문별 근거' });
+    await expect(matches.getByRole('rowheader')).toHaveText([
+      /주문 9710.*2026.01.01 09:00 KST/s,
+      /주문 9714.*2026.01.01 09:00 KST/s,
+    ]);
+    await expect(matches.getByRole('row').nth(1)).toContainText('50.5원');
+    await expect(matches.getByRole('row').nth(2)).toContainText('49원');
+    await expect(drawer.getByText('원가 미확인 수량 · 1')).toBeVisible();
+    await expect(drawer.getByRole('table', { name: '개별 체결 내역' })).toContainText('400원');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: test.info().outputPath(`fifo-buy-matches-${width}.png`) });
+    await page.keyboard.press('Escape');
+  }
+  await pnl
+    .getByRole('row', { name: /매칭 불가/ })
+    .getByRole('button')
+    .click();
+  await expect(drawer.getByText('매칭된 매수 기록이 없습니다')).toBeVisible();
+  await expect(drawer.getByText('원가 미확인 수량 · 0.25')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();

@@ -211,11 +211,24 @@ it('shows saved matching status and opens the associated SELL order and fills', 
     recognizedCostBasisKrw: null,
     recognizedRealizedPnlKrw: null,
   };
-  const { user, fetcher } = setup((url) =>
-    url.pathname.endsWith('/realized-pnl')
-      ? json({ ...analysisPage([partial, unmatched]), scope: overviewScope })
-      : undefined,
-  );
+  const match = {
+    id: '9699',
+    buyRecordedAt: '2026-01-01T00:00:00Z',
+    matchedQuantity: '1',
+    buyCostBasisKrw: '101',
+    sellNetProceedsKrw: '199',
+    sellFeeKrw: '1',
+    realizedPnlKrw: '98',
+  };
+  const { user, fetcher } = setup((url) => {
+    if (url.pathname.endsWith('/realized-pnl'))
+      return json({ ...analysisPage([partial, unmatched]), scope: overviewScope });
+    if (url.pathname.endsWith('/9701/fifo-matches'))
+      return json({ ...analysisPage([match]), scope: overviewScope, sell: partial });
+    if (url.pathname.endsWith('/9700/fifo-matches'))
+      return json({ ...analysisPage([]), scope: overviewScope, sell: unmatched });
+    return undefined;
+  });
   await screen.findByRole('table', { name: 'API 보유 자산' });
   await user.click(screen.getByRole('button', { name: '봇 실현손익' }));
   const table = await screen.findByRole('table', { name: '매도별 봇 실현손익' });
@@ -228,7 +241,16 @@ it('shows saved matching status and opens the associated SELL order and fills', 
   const drawer = within(screen.getByRole('dialog', { name: '주문 9701 체결 상세' }));
   expect(drawer.getByText('인식 매수 원가').nextElementSibling).toHaveTextContent('101원');
   expect(drawer.queryByRole('link', { name: '이 주문의 AI 추천 보기' })).not.toBeInTheDocument();
+  const evidence = await drawer.findByRole('table', { name: 'FIFO 매수 주문별 근거' });
+  expect(within(evidence).getByRole('rowheader', { name: /주문 9699/ })).toHaveTextContent(
+    '2026.01.01 09:00 KST',
+  );
+  expect(drawer.getByText('원가 미확인 수량 · 1')).toBeVisible();
   expect(await drawer.findByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+  await user.keyboard('{Escape}');
+  await user.click(within(table).getByRole('button', { name: 'KRW-BTC 주문 9700 체결 상세' }));
+  expect(await screen.findByText('매칭된 매수 기록이 없습니다')).toBeVisible();
+  expect(screen.getByText('원가 미확인 수량 · 2')).toBeVisible();
 });
 
 it('returns from the linked recommendation to the same order on the second page', async () => {

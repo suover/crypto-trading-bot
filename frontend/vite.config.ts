@@ -9,7 +9,7 @@ const readPaths = {
   research:
     /^\/api\/v1\/research\/(summary|candidates(?:\/[1-9]\d*)?|snapshots|automation-status)$/,
   overview:
-    /^\/api\/v1\/(?:overview\/(?:summary|positions|performance|recommendations)|portfolio\/(?:orders|activities(?:\/sync-status)?|realized-pnl)|operations\/(?:alerts(?:\/[1-9]\d{0,18}\/analysis-run)?|analysis-runs))$/,
+    /^\/api\/v1\/(?:overview\/(?:summary|positions|performance|recommendations)|portfolio\/(?:orders|activities(?:\/sync-status)?|realized-pnl(?:\/[1-9]\d{0,18}\/fifo-matches)?)|operations\/(?:alerts(?:\/[1-9]\d{0,18}\/analysis-run)?|analysis-runs))$/,
   analysis:
     /^\/api\/v1\/ai-trade-analysis\/recommendations(?:\/[1-9]\d{0,18}(?:\/(?:candidates|outcomes))?)?$/,
 };

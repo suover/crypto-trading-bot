@@ -4,6 +4,7 @@ import {
   parseOrderPage,
   parseOrderFillPage,
   parseRealizedPnlPage,
+  parseFifoMatchesPage,
 } from '@/lib/analysis-api-parser';
 import { sameScope } from '@/lib/overview-api-parser';
 import { validId } from '@/lib/research-api-parser';
@@ -88,6 +89,19 @@ export const portfolioApi = {
       (raw) => {
         const data = checkedPage(parseOrderFillPage(raw), page);
         if (data.orderId !== orderId || !sameScope(data.scope, scope))
+          throw new OverviewApiError('consistency');
+        return data;
+      },
+      signal,
+    );
+  },
+  fifoMatches(orderId: string, scope: Scope, page: number, signal?: AbortSignal) {
+    if (!validId(orderId)) throw new OverviewApiError('input');
+    return readAccountApi(
+      `/api/v1/portfolio/realized-pnl/${orderId}/fifo-matches?${pageQuery(page)}`,
+      (raw) => {
+        const data = checkedPage(parseFifoMatchesPage(raw), page);
+        if (data.sell.id !== orderId || !sameScope(data.scope, scope))
           throw new OverviewApiError('consistency');
         return data;
       },
