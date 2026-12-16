@@ -143,7 +143,7 @@ bash scripts/check_server_runtime_safety.sh --production-live
 bash scripts/backup_db.sh
 ```
 
-Backup은 실행 중인 `crypto-trading-postgres`에서 `pg_dump`를 수행하고 `${HOME}/backups`에 권한 `600`으로 저장합니다. 기본적으로 최근 10개를 유지합니다. 보존 수는 1 이상의 `BACKUP_KEEP_COUNT`로 조정할 수 있습니다.
+Backup은 실행 중인 `crypto-trading-postgres`에서 `pg_dump`를 수행합니다. `${HOME}/backups`의 권한 `600`인 임시 파일에 기록하고, 성공한 덤프만 고유한 `.sql` 이름으로 확정합니다. 동시에 실행하면 파일 잠금(`flock`)을 받아 한 번씩 진행합니다. 기본적으로 새 백업을 포함해 최근 완료본 10개를 보존하며, 보존 수는 1 이상의 `BACKUP_KEEP_COUNT`로 조정할 수 있습니다.
 
 ```bash
 BACKUP_KEEP_COUNT=20 bash scripts/backup_db.sh
