@@ -68,11 +68,56 @@
 .overview-api .table-scroll {
   max-height: 440px;
 }
+.overview-performance-table {
+  container-type: inline-size;
+}
+.overview-cash-flow-toggle {
+  min-height: 24px;
+}
+.overview-cash-flow-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.overview-cash-flow {
+  width: min(500px, calc(100cqw - 48px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-elevated);
+}
+.overview-cash-flow dl {
+  display: grid;
+  gap: 8px 16px;
+  margin: 0;
+}
+.overview-cash-flow .overview-cash-flow-period {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+.overview-cash-flow .overview-cash-flow-amounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.overview-cash-flow dt {
+  color: var(--text-muted);
+}
+.overview-cash-flow dd {
+  margin: 2px 0 0;
+}
 @media (max-width: 700px) {
   .overview-provenance {
     grid-template-columns: 1fr;
   }
   .overview-controls {
     align-items: stretch;
+  }
+  .overview-cash-flow .overview-cash-flow-period,
+  .overview-cash-flow .overview-cash-flow-amounts {
+    grid-template-columns: 1fr;
+  }
+  .overview-cash-flow-amounts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
   }
 }

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,7 +25,13 @@ import {
   kstInstant,
 } from '@/lib/overview-format';
 import { performanceQuery } from '@/services/overview-api-client';
-import type { Summary, Scope, PerformanceFilter, RecommendationFilter } from '@/types/overview-api';
+import type {
+  Summary,
+  Scope,
+  Performance,
+  PerformanceFilter,
+  RecommendationFilter,
+} from '@/types/overview-api';
 import { QueryContent, Source, Time, Pages } from './api-components';
 import { PerformanceChart } from './PerformanceChart';
 import { StoredPositions } from './StoredPositions';
@@ -223,6 +230,105 @@ function SummaryCards({ data }: { data: Summary }) {
     </>
   );
 }
+function PerformanceHistoryRow({ entry }: { entry: Performance }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const baseline = entry.performanceStatus === 'BASELINE';
+  const periodAmounts = [
+    ['입금', entry.externalInflowKrw],
+    ['출금', entry.externalOutflowKrw],
+    ['순유입', entry.netExternalFlowKrw],
+  ] as const;
+  return (
+    <>
+      <tr>
+        <td>
+          <Time value={entry.periodEndAt} />
+          <span className="table-subtext mono">{entry.portfolioSnapshotId}</span>
+          <button
+            type="button"
+            className="text-button overview-cash-flow-toggle"
+            aria-expanded={expanded}
+            aria-controls={expanded ? detailsId : undefined}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            입출금 반영 내역
+            <ChevronDown size={13} aria-hidden="true" />
+          </button>
+        </td>
+        <td>
+          <StatusBadge status={entry.performanceStatus} />
+          <span className="table-subtext">{entry.safeReason ?? entry.returnMethod}</span>
+        </td>
+        <td className="numeric" title={percentText(entry.periodReturnPercentage)}>
+          {percentSummary(entry.periodReturnPercentage)}
+        </td>
+        <td className="numeric" title={percentText(entry.cumulativeReturnPercentage)}>
+          {percentSummary(entry.cumulativeReturnPercentage)}
+        </td>
+        <td className="numeric" title={decimalText(entry.performanceIndex)}>
+          {decimalSummary(entry.performanceIndex)}
+        </td>
+        <td className="numeric">
+          <span title={percentText(entry.drawdownPercentage)}>
+            {percentSummary(entry.drawdownPercentage)}
+          </span>{' '}
+          /{' '}
+          <span title={percentText(entry.maxDrawdownPercentage)}>
+            {percentSummary(entry.maxDrawdownPercentage)}
+          </span>
+        </td>
+        <td>
+          <Time value={entry.calculatedAt} />
+        </td>
+      </tr>
+      {expanded && (
+        <tr>
+          <td colSpan={7}>
+            <section id={detailsId} className="overview-cash-flow" aria-label="입출금 반영 내역">
+              {baseline ? (
+                <p>
+                  <strong>기준점</strong> · <Time value={entry.periodEndAt} />
+                  <span className="table-subtext">수익률을 계산한 기간이 없습니다.</span>
+                </p>
+              ) : (
+                <>
+                  <dl className="overview-cash-flow-period">
+                    <div>
+                      <dt>기간 시작</dt>
+                      <dd>
+                        <Time value={entry.periodStartAt} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>기간 종료</dt>
+                      <dd>
+                        <Time value={entry.periodEndAt} />
+                      </dd>
+                    </div>
+                  </dl>
+                  <dl className="overview-cash-flow-amounts">
+                    {periodAmounts.map(([label, amount]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd className="mono">
+                          {entry.performanceStatus === 'PARTIAL' || amount === null
+                            ? '확인 불가'
+                            : moneyText(amount)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              )}
+            </section>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
   const [filter, setFilter] = useState<PerformanceFilter>({ from: '', to: '', page: 0, size: 90 });
   const [draft, setDraft] = useState({ from: '', to: '' });
@@ -303,7 +409,7 @@ function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
             {data.items.length ? (
               <>
                 <PerformanceChart items={data.items} />
-                <div className="table-scroll">
+                <div className="table-scroll overview-performance-table">
                   <table className="data-table">
                     <caption className="sr-only">API 성과 이력</caption>
                     <thead>
@@ -319,37 +425,7 @@ function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
                     </thead>
                     <tbody>
                       {data.items.map((p) => (
-                        <tr key={p.id}>
-                          <td>
-                            <Time value={p.periodEndAt} />
-                            <span className="table-subtext mono">{p.portfolioSnapshotId}</span>
-                          </td>
-                          <td>
-                            <StatusBadge status={p.performanceStatus} />
-                            <span className="table-subtext">{p.safeReason ?? p.returnMethod}</span>
-                          </td>
-                          <td className="numeric" title={percentText(p.periodReturnPercentage)}>
-                            {percentSummary(p.periodReturnPercentage)}
-                          </td>
-                          <td className="numeric" title={percentText(p.cumulativeReturnPercentage)}>
-                            {percentSummary(p.cumulativeReturnPercentage)}
-                          </td>
-                          <td className="numeric" title={decimalText(p.performanceIndex)}>
-                            {decimalSummary(p.performanceIndex)}
-                          </td>
-                          <td className="numeric">
-                            <span title={percentText(p.drawdownPercentage)}>
-                              {percentSummary(p.drawdownPercentage)}
-                            </span>{' '}
-                            /{' '}
-                            <span title={percentText(p.maxDrawdownPercentage)}>
-                              {percentSummary(p.maxDrawdownPercentage)}
-                            </span>
-                          </td>
-                          <td>
-                            <Time value={p.calculatedAt} />
-                          </td>
-                        </tr>
+                        <PerformanceHistoryRow key={p.id} entry={p} />
                       ))}
                     </tbody>
                   </table>

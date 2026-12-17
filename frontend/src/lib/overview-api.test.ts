@@ -53,6 +53,25 @@ describe('Overview response contract', () => {
     expect(result.items[0].totalQuantity).toBe('0.0000000001');
     expect(result.items[1].estimatedCostBasisKrw).toBeNull();
   });
+  it('preserves stored cash-flow precision, zero, and absent fields', () => {
+    const summary = {
+      ...overviewSummary,
+      performance: {
+        ...performanceRow(1),
+        portfolioSnapshotId: overviewBigId,
+        externalInflowKrw: '0.0000000001',
+        externalOutflowKrw: '0.0000000000',
+        netExternalFlowKrw: undefined,
+      },
+    };
+    expect(parseSummary(JSON.stringify(summary)).performance).toMatchObject({
+      externalInflowKrw: '0.0000000001',
+      externalOutflowKrw: '0.0000000000',
+      netExternalFlowKrw: null,
+    });
+    summary.performance.externalOutflowKrw = '1e-3';
+    expect(() => parseSummary(JSON.stringify(summary))).toThrow();
+  });
   it('separates absent snapshots from empty holdings', () => {
     const empty = { ...overviewPositions, portfolio: null, items: [] };
     expect(parsePositions(JSON.stringify(empty)).portfolio).toBeNull();

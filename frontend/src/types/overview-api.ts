@@ -44,6 +44,9 @@ export interface Performance {
   safeReason: string | null;
   calculatedAt: string;
   endValueKrw: string | null;
+  externalInflowKrw: string | null;
+  externalOutflowKrw: string | null;
+  netExternalFlowKrw: string | null;
 }
 export interface BotPnl {
   scope: { userId: string; exchange: string; amountCurrency: 'KRW' };

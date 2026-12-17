@@ -45,6 +45,12 @@ public class PortfolioPerformanceSnapshot {
     private Instant calculatedAt;
     @Column(name = "end_value_krw", precision = 30, scale = 10)
     private BigDecimal endValueKrw;
+    @Column(name = "external_inflow_krw", precision = 30, scale = 10)
+    private BigDecimal externalInflowKrw;
+    @Column(name = "external_outflow_krw", precision = 30, scale = 10)
+    private BigDecimal externalOutflowKrw;
+    @Column(name = "net_external_flow_krw", precision = 30, scale = 10)
+    private BigDecimal netExternalFlowKrw;
 
     protected PortfolioPerformanceSnapshot() {}
 
@@ -65,5 +71,8 @@ public class PortfolioPerformanceSnapshot {
     public String getSafeReason() { return safeReason; }
     public Instant getCalculatedAt() { return calculatedAt; }
     public BigDecimal getEndValueKrw() { return endValueKrw; }
+    public BigDecimal getExternalInflowKrw() { return externalInflowKrw; }
+    public BigDecimal getExternalOutflowKrw() { return externalOutflowKrw; }
+    public BigDecimal getNetExternalFlowKrw() { return netExternalFlowKrw; }
 }
 

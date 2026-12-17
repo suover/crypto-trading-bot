@@ -1,6 +1,73 @@
 import { expect, test, type Page } from '@playwright/test';
 import { orderPageFixture } from './order-page-fixture';
 
+async function verifyPerformanceCashFlows(page: Page) {
+  const originalViewport = page.viewportSize()!;
+  const table = page.getByRole('table', { name: 'API 성과 이력' });
+  const detail = table.getByRole('region', { name: '입출금 반영 내역' });
+  const cases = [
+    { snapshot: '1002', amounts: ['20,000.0000000001원', '25,000원', '-4,999.9999999999원'] },
+    { snapshot: '9007199254740994', amounts: ['0원', '0원', '0원'] },
+    { snapshot: '9007199254740993', amounts: ['확인 불가', '확인 불가', '확인 불가'] },
+    { snapshot: '1001', amounts: [] },
+  ];
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const { snapshot, amounts } of cases) {
+      const row = table.getByRole('row').filter({ has: page.getByText(snapshot, { exact: true }) });
+      const toggle = row.getByRole('button', { name: '입출금 반영 내역' });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(detail).toBeVisible();
+      if (amounts.length) {
+        await expect(detail.locator('.overview-cash-flow-amounts dt')).toHaveText([
+          '입금',
+          '출금',
+          '순유입',
+        ]);
+        await expect(detail.locator('.overview-cash-flow-amounts dd')).toHaveText(amounts);
+      } else {
+        await expect(detail.getByText('기준점', { exact: true })).toBeVisible();
+        await expect(detail.getByText('수익률을 계산한 기간이 없습니다.')).toBeVisible();
+        await expect(detail.getByText('0원', { exact: true })).toHaveCount(0);
+      }
+      if (snapshot === '1002') {
+        await expect(detail.locator('time').first()).toHaveAttribute(
+          'datetime',
+          '2026-01-01T00:00:00Z',
+        );
+        await expect(detail.locator('time').last()).toHaveAttribute(
+          'datetime',
+          '2026-01-04T00:00:00Z',
+        );
+        await expect(row.getByText('1.12%', { exact: true })).toBeVisible();
+        await detail.scrollIntoViewIfNeeded();
+        await expect(detail).toBeInViewport({ ratio: 0.99 });
+        const amountLineCounts = await detail
+          .locator('.overview-cash-flow-amounts dd')
+          .evaluateAll((cells) =>
+            cells.map((cell) => {
+              const text = document.createRange();
+              text.selectNodeContents(cell);
+              return text.getClientRects().length;
+            }),
+          );
+        expect(amountLineCounts).toEqual([1, 1, 1]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        await detail.screenshot({
+          path: test.info().outputPath(`performance-cash-flows-${width}.png`),
+        });
+      }
+      await toggle.click();
+      await expect(detail).toHaveCount(0);
+    }
+  }
+  await page.setViewportSize(originalViewport);
+}
+
 async function verifyCandidateGateEvidence(page: Page) {
   const originalViewport = page.viewportSize()!;
   await page.goto('/research');
@@ -46,6 +113,8 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await page.getByLabel('비밀번호').fill('admin-fixture-only');
   await page.getByLabel('비밀번호').press('Enter');
   await expect(page.getByRole('table', { name: 'API 성과 이력' })).toBeVisible();
+  await test.step('show the saved cash flows for each performance period', () =>
+    verifyPerformanceCashFlows(page));
   const cookie = (await context.cookies()).find((item) => item.name === 'JSESSIONID');
   expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: 'Strict' });
   await page.reload();

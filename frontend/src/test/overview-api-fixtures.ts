@@ -34,6 +34,9 @@ export const overviewSummary: Summary = {
     safeReason: 'UNPRICED_ASSET',
     calculatedAt: '2026-01-04T01:00:00Z',
     endValueKrw: null,
+    externalInflowKrw: null,
+    externalOutflowKrw: null,
+    netExternalFlowKrw: null,
   },
   botPnl: {
     scope: { userId: '1', exchange: 'UPBIT', amountCurrency: 'KRW' },
@@ -90,6 +93,9 @@ export function performanceRow(
     cumulativeReturnPercentage:
       status === 'PARTIAL' ? null : status === 'BASELINE' ? '0.0000000000' : '1.1234567890',
     periodReturnPercentage: status === 'COMPLETE' ? '1.1234567890' : null,
+    externalInflowKrw: status === 'PARTIAL' ? null : '0.0000000000',
+    externalOutflowKrw: status === 'PARTIAL' ? null : '0.0000000000',
+    netExternalFlowKrw: status === 'PARTIAL' ? null : '0.0000000000',
     safeReason:
       status === 'PARTIAL'
         ? 'UNPRICED_ASSET'

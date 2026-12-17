@@ -641,6 +641,8 @@ def prepare_overview(session, time):
 def add_performance(session, snapshot, status, time, user=None, exchange=None):
     partial = status == "PARTIAL"
     baseline = status == "BASELINE"
+    inflow = Decimal("20000.0000000001") if snapshot.id == 1002 else Decimal("0")
+    outflow = Decimal("25000") if snapshot.id == 1002 else Decimal("0")
     session.add(
         PortfolioPerformanceSnapshot(
             id=snapshot.id,
@@ -674,6 +676,9 @@ def add_performance(session, snapshot, status, time, user=None, exchange=None):
             else None,
             calculated_at=snapshot.captured_at + timedelta(hours=1),
             end_value_krw=snapshot.total_value_krw,
+            external_inflow_krw=None if partial else inflow,
+            external_outflow_krw=None if partial else outflow,
+            net_external_flow_krw=None if partial else inflow - outflow,
         )
     )
 

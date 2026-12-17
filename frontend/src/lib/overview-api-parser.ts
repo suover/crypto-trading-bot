@@ -118,6 +118,9 @@ function performance(v: unknown): Performance {
     safeReason: nullable(o.safeReason, text),
     calculatedAt: timestamp(o.calculatedAt),
     endValueKrw: nullable(o.endValueKrw, decimal),
+    externalInflowKrw: nullable(o.externalInflowKrw ?? null, decimal),
+    externalOutflowKrw: nullable(o.externalOutflowKrw ?? null, decimal),
+    netExternalFlowKrw: nullable(o.netExternalFlowKrw ?? null, decimal),
   };
 }
 function botPnl(v: unknown): BotPnl {

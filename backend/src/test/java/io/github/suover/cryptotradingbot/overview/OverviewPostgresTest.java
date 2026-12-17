@@ -1,6 +1,7 @@
 package io.github.suover.cryptotradingbot.overview;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -127,6 +128,26 @@ class OverviewPostgresTest extends PostgresFixtureTest {
         assertThat(exact.totalElements()).isEqualTo(2);
         assertThat(exact.items()).extracting("id").containsExactly(Long.toString(BIG), "1002");
         assertThat(service().performance(new OverviewQuery.Performance(at.plusSeconds(1), null, 0, 90)).totalElements()).isZero();
+    }
+    @Test void performanceHistoryReturnsStoredScopedCashFlowsWithoutChangingReturns() throws Exception {
+        mvc.perform(get("/api/v1/overview/performance").session(adminSession(mvc)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope.userId").value("1"))
+                .andExpect(jsonPath("$.items.length()").value(4))
+                .andExpect(jsonPath("$.items[0].performanceStatus").value("PARTIAL"))
+                .andExpect(jsonPath("$.items[0].externalInflowKrw").value(nullValue()))
+                .andExpect(jsonPath("$.items[0].externalOutflowKrw").value(nullValue()))
+                .andExpect(jsonPath("$.items[0].netExternalFlowKrw").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].externalInflowKrw").value("20000.0000000001"))
+                .andExpect(jsonPath("$.items[1].externalOutflowKrw").value("25000.0000000000"))
+                .andExpect(jsonPath("$.items[1].netExternalFlowKrw").value("-4999.9999999999"))
+                .andExpect(jsonPath("$.items[1].periodReturnPercentage").value("1.1234567890"))
+                .andExpect(jsonPath("$.items[1].cumulativeReturnPercentage").value("2.1234567890"))
+                .andExpect(jsonPath("$.items[2].performanceStatus").value("COMPLETE"))
+                .andExpect(jsonPath("$.items[2].netExternalFlowKrw").value("0.0000000000"))
+                .andExpect(jsonPath("$.items[3].performanceStatus").value("BASELINE"))
+                .andExpect(jsonPath("$.items[3].periodStartAt").value(nullValue()))
+                .andExpect(jsonPath("$.items[3].periodReturnPercentage").value(nullValue()));
     }
     @ParameterizedTest @CsvSource({"2,UPBIT,KRW,2001", "1,BINANCE,KRW,2002", "1,UPBIT,BTC,2003"})
     void alternativeScopeDoesNotMixOwnersExchangesOrQuotes(long user, String exchange, String quote, String latest) {

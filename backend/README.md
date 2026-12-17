@@ -222,7 +222,7 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/research/automation-status` | 복합키별 저장 체크포인트 전체 |
 | `/api/v1/overview/summary` | 최신 계좌 평가, 같은 snapshot의 성과, 독립 Bot PnL |
 | `/api/v1/overview/positions` | 최신 계좌 snapshot에 속한 보유 자산 |
-| `/api/v1/overview/performance` | 저장된 Modified Dietz 성과 이력 |
+| `/api/v1/overview/performance` | 저장된 Modified Dietz 성과 이력과 기간별 외부 입금·출금·순유입 금액 |
 | `/api/v1/overview/recommendations` | scoped BUY/SELL/HOLD 추천 이력 |
 | `/api/v1/ai-trade-analysis/recommendations` | AI 추천 이력 검색과 페이지 조회 |
 | `/api/v1/ai-trade-analysis/recommendations/{id}` | 추천 상세, 분석, 승인·주문 시도·체결 요약 |

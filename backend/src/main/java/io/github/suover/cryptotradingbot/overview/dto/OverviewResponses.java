@@ -51,14 +51,16 @@ public final class OverviewResponses {
                               Instant periodEndAt, String returnMethod, String periodReturnPercentage,
                               String cumulativeReturnPercentage, String performanceIndex, String drawdownIndex,
                               String drawdownPercentage, String maxDrawdownPercentage,
-                              String performanceStatus, String safeReason, Instant calculatedAt, String endValueKrw) {
+                              String performanceStatus, String safeReason, Instant calculatedAt, String endValueKrw,
+                              String externalInflowKrw, String externalOutflowKrw, String netExternalFlowKrw) {
         public static Performance from(PortfolioPerformanceSnapshot p) {
             return new Performance(OverviewResponses.id(p.getId()), OverviewResponses.id(p.getPortfolioSnapshotId()),
                     p.getPeriodStartAt(), p.getPeriodEndAt(), p.getReturnMethod(),
                     decimal(p.getPeriodReturnPercentage()), decimal(p.getCumulativeReturnPercentage()),
                     decimal(p.getPerformanceIndex()), decimal(p.getDrawdownIndex()),
                     decimal(p.getDrawdownPercentage()), decimal(p.getMaxDrawdownPercentage()),
-                    p.getPerformanceStatus(), p.getSafeReason(), p.getCalculatedAt(), decimal(p.getEndValueKrw()));
+                    p.getPerformanceStatus(), p.getSafeReason(), p.getCalculatedAt(), decimal(p.getEndValueKrw()),
+                    decimal(p.getExternalInflowKrw()), decimal(p.getExternalOutflowKrw()), decimal(p.getNetExternalFlowKrw()));
         }
     }
     public record BotPnlScope(String userId, String exchange, String amountCurrency) {}
