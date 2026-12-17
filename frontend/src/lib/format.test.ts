@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { dateOnly, dateTime, krw, percent, quantity, ratio, shortTime, toNumber } from './format';
+import {
+  dateOnly,
+  dateTime,
+  elapsedTime,
+  krw,
+  percent,
+  quantity,
+  ratio,
+  shortTime,
+  toNumber,
+} from './format';
 
 describe('display-only formatters', () => {
   it('distinguishes missing values from measured zero', () => {
@@ -28,5 +38,21 @@ describe('display-only formatters', () => {
     expect(shortTime('2026-11-06T15:00:00Z')).toBe('00:00');
     expect(dateTime('invalid')).toBe('—');
     expect(dateOnly(null)).toBe('—');
+  });
+});
+
+describe('elapsed time from stored UTC timestamps', () => {
+  it.each([
+    ['2026-12-17T06:00:06.059733Z', '2026-12-17T06:00:21.471370Z', '15초'],
+    ['2026-12-17T06:00:00Z', '2026-12-17T06:01:12Z', '1분 12초'],
+    ['2026-12-17T23:59:59.8Z', '2026-12-18T01:00:00.8Z', '1시간 1초'],
+    ['2026-12-17T06:00:00.123456780Z', '2026-12-17T06:00:00.123456781Z', '1초 미만'],
+    ['2026-12-17T06:00:00.000000002Z', '2026-12-17T06:00:00.000000001Z', '확인 불가'],
+    ['2026-12-17T06:00:00Z', '2026-12-17T06:00:00.000000Z', '0초'],
+    ['2026-12-17T06:00:00Z', null, '종료 미기록'],
+    ['2026-12-17T06:00:00Z', '2026-02-30T06:00:00Z', '확인 불가'],
+    ['2026-12-17T06:00:00Z', 'invalid', '확인 불가'],
+  ])('formats %s to %s as %s', (start, end, expected) => {
+    expect(elapsedTime(start, end)).toBe(expected);
   });
 });

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { EmptyState, Panel } from '@/components/common';
 import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { accountReadOptions } from '@/hooks/use-overview-api';
+import { elapsedTime } from '@/lib/format';
 import { analysisStages, parseAnalysisRunHistory, sameScope } from '@/lib/overview-api-parser';
 import { QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
@@ -126,7 +127,7 @@ function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) 
         실행 ID <code>{run.pipelineRunId}</code>
       </p>
       <div className="table-scroll" role="region" aria-label="분석 단계 기록" tabIndex={0}>
-        <table className="data-table compact-table">
+        <table className="data-table compact-table analysis-stage-table">
           <caption className="sr-only">분석 단계별 실행 기록</caption>
           <thead>
             <tr>
@@ -134,6 +135,9 @@ function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) 
               <th scope="col">기록 상태</th>
               <th scope="col">시작 · KST</th>
               <th scope="col">종료 · KST</th>
+              <th scope="col" className="numeric">
+                소요 시간
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -146,11 +150,17 @@ function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) 
                     <td>기록 없음</td>
                     <td>—</td>
                     <td>—</td>
+                    <td className="numeric">미기록</td>
                   </tr>
                 );
-              return records.map((record) => (
+              return records.map((record, index) => (
                 <tr key={record.id}>
-                  <th scope="row">{stageNames[stage]}</th>
+                  <th scope="row">
+                    {stageNames[stage]}
+                    {records.length > 1 && (
+                      <span className="table-subtext">{index + 1}차 시도</span>
+                    )}
+                  </th>
                   <td>
                     {stageStatus(record.status)}
                     {stage === 'AI_RECOMMENDATION' &&
@@ -183,6 +193,7 @@ function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) 
                   <td>
                     <Time value={record.finishedAt} />
                   </td>
+                  <td className="numeric">{elapsedTime(record.startedAt, record.finishedAt)}</td>
                 </tr>
               ));
             })}

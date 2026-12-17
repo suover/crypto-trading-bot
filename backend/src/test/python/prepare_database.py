@@ -335,7 +335,10 @@ def prepare_analysis_history(session, time):
     add(20, "older-19", "MARKET_UNIVERSE", "SUCCESS", old, old)
     add(20, "other-only", "ACCOUNT_SNAPSHOT", "SUCCESS", old, old)
     retry_start = time - timedelta(days=1) + timedelta(minutes=2)
-    add(1, "older-1", "AI_RECOMMENDATION", "FAILED", retry_start, retry_start)
+    add(
+        1, "older-1", "AI_RECOMMENDATION", "FAILED", retry_start,
+        retry_start + timedelta(milliseconds=500),
+    )
     for minute, stage in enumerate(
         ["ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION"]
     ):
@@ -585,7 +588,11 @@ def prepare_overview(session, time):
                 trading_mode="AI_APPROVAL",
                 status="SUCCESS",
                 started_at=started if history_attempt else time,
-                finished_at=started if history_attempt else None,
+                finished_at=(
+                    started + timedelta(seconds=13 if rid == 4001 else 72)
+                    if history_attempt
+                    else None
+                ),
             )
         )
         session.flush()

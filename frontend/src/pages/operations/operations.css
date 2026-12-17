@@ -24,13 +24,24 @@
 }
 
 @media (max-width: 480px) {
-  .alert-analysis-run-drawer .data-table {
+  .analysis-stage-table {
     table-layout: fixed;
     white-space: normal;
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
-  .alert-analysis-run-drawer .data-table tr > :is(th, td) {
-    padding-inline: 6px;
+  .analysis-stage-table th:nth-child(3),
+  .analysis-stage-table th:nth-child(4) {
+    width: 21%;
+  }
+  .analysis-stage-table th:last-child {
+    width: 18%;
+  }
+  .data-table.analysis-stage-table tr > :is(th, td) {
+    padding-inline: 4px;
     vertical-align: top;
+  }
+  .analysis-stage-table td time {
+    font-size: 10px;
   }
 }

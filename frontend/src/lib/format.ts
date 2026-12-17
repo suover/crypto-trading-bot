@@ -73,3 +73,36 @@ export function shortTime(value: string | null | undefined): string {
   const parts = dateParts(value);
   return parts ? `${parts.hour}:${parts.minute}` : '—';
 }
+
+function utcNanoseconds(value: string): bigint | null {
+  const parts = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z$/.exec(value);
+  if (!parts) return null;
+  const milliseconds = Date.parse(`${parts[1]}Z`);
+  if (
+    !Number.isFinite(milliseconds) ||
+    new Date(milliseconds).toISOString().slice(0, 19) !== parts[1]
+  )
+    return null;
+  // Date only retains milliseconds. Preserve the full fraction when comparing timestamps.
+  return BigInt(milliseconds) * 1_000_000n + BigInt((parts[2] ?? '').padEnd(9, '0'));
+}
+
+export function elapsedTime(startedAt: string, finishedAt: string | null): string {
+  if (finishedAt === null) return '종료 미기록';
+  const start = utcNanoseconds(startedAt);
+  const end = utcNanoseconds(finishedAt);
+  if (start === null || end === null || end < start) return '확인 불가';
+  const elapsed = end - start;
+  if (elapsed === 0n) return '0초';
+  const seconds = elapsed / 1_000_000_000n;
+  if (seconds === 0n) return '1초 미만';
+  const units = [
+    [seconds / 3600n, '시간'],
+    [(seconds / 60n) % 60n, '분'],
+    [seconds % 60n, '초'],
+  ] as const;
+  return units
+    .filter(([value]) => value > 0n)
+    .map(([value, unit]) => `${value}${unit}`)
+    .join(' ');
+}
