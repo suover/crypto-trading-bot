@@ -365,10 +365,24 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(syncStates.getByRole('row', { name: /종료 주문/ })).toContainText('동기화 성공');
   const deposits = syncStates.getByRole('row', { name: /입금/ });
   await expect(deposits).toContainText('동기화 실패');
+  await expect(deposits.getByRole('cell').first()).toContainText('업비트 응답 시간 초과');
+  await expect(syncStates).not.toContainText(/ReadTimeout|TIMEOUT|private-provider-fixture/);
   await expect(deposits.locator('time').nth(1)).toHaveAttribute('datetime', '2025-12-31T23:00:00Z');
-  await page
-    .getByRole('region', { name: '계좌 활동 동기화 상태' })
-    .screenshot({ path: test.info().outputPath('account-activity-sync-status.png') });
+  const originalViewport = page.viewportSize()!;
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const reason = deposits.getByText('업비트 응답 시간 초과', { exact: true });
+    await reason.scrollIntoViewIfNeeded();
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await expect(deposits.locator('time').last()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page
+      .getByRole('region', { name: '계좌 활동 동기화 상태' })
+      .screenshot({ path: test.info().outputPath(`account-activity-sync-status-${width}.png`) });
+  }
+  await page.setViewportSize(originalViewport);
   await expect(activities.getByRole('row')).toHaveCount(4);
   await expect(activities).toContainText('봇 주문');
   await expect(activities).toContainText('외부 주문');
@@ -677,6 +691,13 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '업비트 조회 권한 부족',
   );
   await expect(syncStates.getByRole('row', { name: /입금/ })).toContainText('동기화 기록 없음');
+  await expect(
+    syncStates
+      .getByRole('row', { name: /종료 주문/ })
+      .getByRole('cell')
+      .first(),
+  ).toHaveText('동기화 실패');
+  await expect(syncStates).not.toContainText(/private-provider-fixture|업비트 응답 시간 초과/);
   await expect(activities).toContainText('0.0000000001 XRP');
   await expect(activities).toContainText('처리 중');
   await test.step('open only the exact LIVE order and restore activity filters and page', () =>

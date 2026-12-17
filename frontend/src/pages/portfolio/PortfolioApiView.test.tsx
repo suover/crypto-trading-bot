@@ -185,6 +185,54 @@ it('keeps saved activities visible when the separate sync status request fails',
   expect(await screen.findByRole('table', { name: '내 계좌 활동' })).toHaveTextContent('1.5 ETH');
 });
 
+it('shows a localized sync failure reason only for a known failed status', async () => {
+  const time = '2026-01-01T00:00:00Z';
+  const staleFailureReason = 'TIMEOUT';
+  const unknownFailureReason = 'private-provider-fixture';
+  const { user } = setup((url) => {
+    if (url.pathname.endsWith('/sync-status'))
+      return json({
+        scope: overviewScope,
+        generatedAt: time,
+        items: [
+          {
+            sourceType: 'UPBIT_CLOSED_ORDER',
+            status: 'COMPLETE',
+            lastAttemptAt: time,
+            lastSuccessAt: time,
+            failureReason: staleFailureReason,
+          },
+          {
+            sourceType: 'UPBIT_DEPOSIT',
+            status: 'FAILED',
+            lastAttemptAt: time,
+            lastSuccessAt: null,
+            failureReason: 'INCOMPLETE_COVERAGE',
+          },
+          {
+            sourceType: 'UPBIT_WITHDRAWAL',
+            status: 'FAILED',
+            lastAttemptAt: time,
+            lastSuccessAt: null,
+            failureReason: unknownFailureReason,
+          },
+        ],
+      });
+    if (url.pathname.endsWith('/activities'))
+      return json({ ...analysisPage([]), scope: overviewScope });
+  });
+  await user.click(screen.getByRole('button', { name: '계좌 활동' }));
+  const table = await screen.findByRole('table', { name: '유형별 마지막 동기화' });
+  const resultCell = (name: RegExp) =>
+    within(within(table).getByRole('row', { name })).getAllByRole('cell')[0];
+  expect(resultCell(/종료 주문/)).toHaveTextContent(/^동기화 성공$/);
+  expect(resultCell(/입금/)).toHaveTextContent(
+    '동기화 실패조회 기간의 전체 기록을 확인하지 못했습니다.',
+  );
+  expect(resultCell(/출금/)).toHaveTextContent(/^동기화 실패$/);
+  expect(table).not.toHaveTextContent(/INCOMPLETE_COVERAGE|private-provider-fixture|TIMEOUT/);
+});
+
 it('opens the matched BUY by ID from the SELL detail and restores the SELL on close', async () => {
   const sell = { ...analysisDetail.order, side: 'SELL', status: 'LIVE_DONE' };
   const partial = {

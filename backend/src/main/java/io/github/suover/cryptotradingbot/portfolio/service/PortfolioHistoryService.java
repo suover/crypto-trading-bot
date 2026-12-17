@@ -8,6 +8,7 @@ import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Paginat
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.*;
 import io.github.suover.cryptotradingbot.tradeanalysis.repository.AnalysisReadRepository;
 import io.github.suover.cryptotradingbot.portfolio.entity.AccountActivityRecord;
+import io.github.suover.cryptotradingbot.portfolio.entity.AccountActivitySyncRecord;
 import io.github.suover.cryptotradingbot.portfolio.repository.AccountActivityReadRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -68,7 +69,31 @@ public class PortfolioHistoryService {
         }
     }
 
-    public record SyncState(String sourceType, String status, Instant lastAttemptAt, Instant lastSuccessAt) {}
+    public enum SyncFailureReason {
+        TIMEOUT, CONNECTION_FAILED, INVALID_UPBIT_RESPONSE, INVALID_ACTIVITY_DATA, INCOMPLETE_COVERAGE, UPBIT_HTTP_ERROR;
+
+        static SyncFailureReason fromStoredCode(String code) {
+            if (code == null) return null;
+            return switch (code) {
+                case "ReadTimeout", "ConnectTimeout" -> TIMEOUT;
+                case "ConnectError" -> CONNECTION_FAILED;
+                case "InvalidResponse" -> INVALID_UPBIT_RESPONSE;
+                case "AccountActivityNormalizationError" -> INVALID_ACTIVITY_DATA;
+                case "AccountActivityCoverageError" -> INCOMPLETE_COVERAGE;
+                case "HTTPStatusError" -> UPBIT_HTTP_ERROR;
+                default -> null;
+            };
+        }
+    }
+
+    public record SyncState(String sourceType, String status, Instant lastAttemptAt, Instant lastSuccessAt,
+                            SyncFailureReason failureReason) {
+        static SyncState from(AccountActivitySyncRecord row) {
+            var status = row.getSyncStatus();
+            var reason = "FAILED".equals(status) ? SyncFailureReason.fromStoredCode(row.getLastSafeErrorCode()) : null;
+            return new SyncState(row.getSourceType(), status, row.getLastAttemptAt(), row.getLastSuccessAt(), reason);
+        }
+    }
     public record ActivitySyncStatus(Scope scope, List<SyncState> items, Instant generatedAt) {}
 
     private final CurrentTradingScope tradingScope;
@@ -92,7 +117,7 @@ public class PortfolioHistoryService {
     public ActivitySyncStatus activitySyncStatus() {
         var scope = tradingScope.resolve();
         var items = activities.syncStates(scope).stream()
-                .map(s -> new SyncState(s.getSourceType(), s.getSyncStatus(), s.getLastAttemptAt(), s.getLastSuccessAt()))
+                .map(SyncState::from)
                 .toList();
         return new ActivitySyncStatus(responseScope(scope), items, clock.instant());
     }

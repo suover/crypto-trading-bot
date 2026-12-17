@@ -302,6 +302,17 @@ export const parseOrderPage = (raw: string): Page<Order> =>
     if (result.items.some((item) => !marketMatches(item.market, result.scope))) return invalid();
     return result;
   });
+const activitySyncFailureReasons = [
+  'TIMEOUT',
+  'CONNECTION_FAILED',
+  'INVALID_UPBIT_RESPONSE',
+  'INVALID_ACTIVITY_DATA',
+  'INCOMPLETE_COVERAGE',
+  'UPBIT_HTTP_ERROR',
+] as const;
+
+export type ActivitySyncFailureReason = (typeof activitySyncFailureReasons)[number];
+
 export function parseActivitySyncStatus(raw: string) {
   return decode(raw, (value) => {
     const o = object(value);
@@ -310,15 +321,25 @@ export function parseActivitySyncStatus(raw: string) {
       o.items,
       (row) => {
         const r = object(row);
+        const status = choice(r.status, [
+          'COMPLETE',
+          'FAILED',
+          'OUT_OF_SCOPE',
+          'NEVER_SYNCED',
+        ] as const);
         return {
           sourceType: choice(r.sourceType, [
             'UPBIT_CLOSED_ORDER',
             'UPBIT_DEPOSIT',
             'UPBIT_WITHDRAWAL',
           ] as const),
-          status: choice(r.status, ['COMPLETE', 'FAILED', 'OUT_OF_SCOPE', 'NEVER_SYNCED'] as const),
+          status,
           lastAttemptAt: nullable(r.lastAttemptAt, timestamp),
           lastSuccessAt: nullable(r.lastSuccessAt, timestamp),
+          failureReason:
+            status === 'FAILED'
+              ? (activitySyncFailureReasons.find((reason) => reason === r.failureReason) ?? null)
+              : null,
         };
       },
       3,

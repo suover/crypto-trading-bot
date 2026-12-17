@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { EmptyState, Panel } from '@/components/common';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
+import type { ActivitySyncFailureReason } from '@/lib/analysis-api-parser';
 import { decimalText, moneySummary, moneyText } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { portfolioApi, type ActivityType } from '@/services/portfolio-api-client';
@@ -36,6 +37,14 @@ const syncLabels = {
   OUT_OF_SCOPE: '업비트 조회 권한 부족',
   NEVER_SYNCED: '동기화 기록 없음',
 } as const;
+const syncFailureLabels: Record<ActivitySyncFailureReason, string> = {
+  TIMEOUT: '업비트 응답 시간 초과',
+  CONNECTION_FAILED: '업비트 연결 실패',
+  INVALID_UPBIT_RESPONSE: '업비트 응답 형식을 확인할 수 없습니다.',
+  INVALID_ACTIVITY_DATA: '가져온 기록에 누락되거나 올바르지 않은 값이 있습니다.',
+  INCOMPLETE_COVERAGE: '조회 기간의 전체 기록을 확인하지 못했습니다.',
+  UPBIT_HTTP_ERROR: '업비트 조회 오류',
+};
 
 function ActivitySyncStatus({
   type,
@@ -59,7 +68,7 @@ function ActivitySyncStatus({
             <p>업비트 계좌에서 조회할 수 있습니다.</p>
           ) : (
             <div className="table-scroll">
-              <table className="data-table compact-table">
+              <table className="data-table compact-table activity-sync-table">
                 <caption className="sr-only">유형별 마지막 동기화</caption>
                 <thead>
                   <tr>
@@ -75,7 +84,14 @@ function ActivitySyncStatus({
                     return (
                       <tr key={kind}>
                         <th scope="row">{labels[kind]}</th>
-                        <td>{syncLabels[row?.status ?? 'NEVER_SYNCED']}</td>
+                        <td>
+                          {syncLabels[row?.status ?? 'NEVER_SYNCED']}
+                          {row?.failureReason && (
+                            <span className="table-subtext">
+                              {syncFailureLabels[row.failureReason]}
+                            </span>
+                          )}
+                        </td>
                         <td>
                           <Time value={row?.lastAttemptAt ?? null} />
                         </td>

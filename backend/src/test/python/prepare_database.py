@@ -366,16 +366,18 @@ def prepare_analysis_history(session, time):
 
 
 def prepare_account_activities(session, time):
-    for owner, exchange, source, status, success in (
-        (1, "UPBIT", "UPBIT_CLOSED_ORDER", "COMPLETE", time),
-        (1, "UPBIT", "UPBIT_DEPOSIT", "FAILED", time - timedelta(hours=1)),
-        (20, "UPBIT", "UPBIT_WITHDRAWAL", "OUT_OF_SCOPE", None),
-        (20, "UPBIT", "UPBIT_DEPOSIT", "NEVER_SYNCED", None),
-        (1, "OTHER", "UPBIT_WITHDRAWAL", "COMPLETE", time),
+    for owner, exchange, source, status, success, error in (
+        (1, "UPBIT", "UPBIT_CLOSED_ORDER", "COMPLETE", time, None),
+        (1, "UPBIT", "UPBIT_DEPOSIT", "FAILED", time - timedelta(hours=1), "ReadTimeout"),
+        (20, "UPBIT", "UPBIT_CLOSED_ORDER", "FAILED", time - timedelta(hours=2), "private-provider-fixture"),
+        (20, "UPBIT", "UPBIT_WITHDRAWAL", "OUT_OF_SCOPE", None, "OUT_OF_SCOPE"),
+        (20, "UPBIT", "UPBIT_DEPOSIT", "NEVER_SYNCED", None, None),
+        (1, "OTHER", "UPBIT_WITHDRAWAL", "COMPLETE", time, None),
     ):
         session.add(AccountActivitySyncState(
             user_id=owner, exchange=exchange, source_type=source, sync_status=status,
             last_attempt_at=None if status == "NEVER_SYNCED" else time, last_success_at=success,
+            last_safe_error_code=error,
         ))
 
     rows = [

@@ -18,9 +18,11 @@ public class AccountActivitySyncRecord {
     @Column(name = "sync_status") private String syncStatus;
     @Column(name = "last_attempt_at") private Instant lastAttemptAt;
     @Column(name = "last_success_at") private Instant lastSuccessAt;
+    @Column(name = "last_safe_error_code") private String lastSafeErrorCode;
 
     public String getSourceType() { return sourceType; }
     public String getSyncStatus() { return syncStatus; }
     public Instant getLastAttemptAt() { return lastAttemptAt; }
     public Instant getLastSuccessAt() { return lastSuccessAt; }
+    public String getLastSafeErrorCode() { return lastSafeErrorCode; }
 }

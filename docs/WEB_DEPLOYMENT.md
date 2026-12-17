@@ -5,7 +5,7 @@ React와 Spring Boot를 같은 HTTPS 주소로 제공하는 별도 배포 구성
 ## 실행 구조
 
 AI 추천 상세의 시장 변화 표를 배포하기 전에 대상 DB의 `backend_reader`에 [추천 평가 조회 권한](../backend/scripts/recommendation_outcome_permissions.sql)을 적용합니다.
-계좌 활동 탭은 활동 목록과 동기화 상태를 독립적으로 조회합니다. 배포 전에 대상 DB에서 [계좌 활동 조회 권한 SQL](../backend/scripts/account_activity_permissions.sql)을 적용합니다. 이전에 적용한 환경도 갱신된 SQL을 다시 적용합니다. 봇 주문 연결에는 `backend_reader`의 `account_activities.exchange_activity_id`와 `order_logs.exchange_order_id` 컬럼 조회 권한이 필요합니다. API는 거래소 주문 UUID를 제외하고 연결된 내부 주문 ID만 반환합니다.
+계좌 활동 탭은 활동 목록과 동기화 상태를 독립적으로 조회합니다. 배포 전에 대상 DB에서 [계좌 활동 조회 권한 SQL](../backend/scripts/account_activity_permissions.sql)을 적용합니다. 이전에 적용한 환경도 갱신된 SQL을 다시 적용합니다. 봇 주문 연결에는 `backend_reader`의 `account_activities.exchange_activity_id`와 `order_logs.exchange_order_id` 컬럼 조회 권한이 필요합니다. API는 거래소 주문 UUID를 제외하고 연결된 내부 주문 ID만 반환합니다. 동기화 실패 사유 분류에는 `account_activity_sync_states.last_safe_error_code` 컬럼 조회 권한이 필요하며, 응답에는 알려진 코드의 분류만 포함됩니다.
 봇 실현손익 탭을 배포하기 전에 대상 DB의 `backend_reader`에 [매도별 FIFO 조회 권한](../backend/scripts/portfolio_pnl_permissions.sql)을 적용합니다.
 
 ```text

@@ -79,6 +79,32 @@
   padding: 4px 24px 20px;
 }
 
+.activity-sync-table .table-subtext {
+  white-space: normal;
+  word-break: keep-all;
+}
+
+@media (max-width: 480px) {
+  .activity-sync-table {
+    table-layout: fixed;
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .activity-sync-table thead th:nth-child(2) {
+    width: 32%;
+  }
+  .activity-sync-table thead th:nth-child(n + 3) {
+    width: 24%;
+  }
+  .data-table.activity-sync-table tr > :is(th, td) {
+    padding-inline: 5px;
+    vertical-align: top;
+  }
+  .activity-sync-table time {
+    font-size: 10px;
+  }
+}
+
 .pnl-summary-row {
   display: flex;
   justify-content: space-between;

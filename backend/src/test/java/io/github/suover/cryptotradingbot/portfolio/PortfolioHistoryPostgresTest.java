@@ -167,22 +167,32 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
 
     private void assertSyncStates(MockHttpSession owner, MockHttpSession other) throws Exception {
         var path = ACTIVITIES + "/sync-status";
-        mvc.perform(get(path).session(owner))
+        var ownerResponse = mvc.perform(get(path).session(owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].sourceType").value("UPBIT_CLOSED_ORDER"))
                 .andExpect(jsonPath("$.items[0].status").value("COMPLETE"))
+                .andExpect(jsonPath("$.items[0].failureReason").value(nullValue()))
                 .andExpect(jsonPath("$.items[1].sourceType").value("UPBIT_DEPOSIT"))
                 .andExpect(jsonPath("$.items[1].status").value("FAILED"))
                 .andExpect(jsonPath("$.items[1].lastAttemptAt").value("2026-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.items[1].lastSuccessAt").value("2025-12-31T23:00:00Z"))
-                .andExpect(jsonPath("$.items[1].lastSafeErrorCode").doesNotExist());
-        mvc.perform(get(path).session(other))
+                .andExpect(jsonPath("$.items[1].failureReason").value("TIMEOUT"))
+                .andExpect(jsonPath("$.items[1].lastSafeErrorCode").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(ownerResponse).doesNotContain("ReadTimeout", "private-provider-fixture");
+        var otherResponse = mvc.perform(get(path).session(other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.scope.userId").value("20"))
-                .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].status").value("NEVER_SYNCED"))
-                .andExpect(jsonPath("$.items[1].sourceType").value("UPBIT_WITHDRAWAL"))
-                .andExpect(jsonPath("$.items[1].status").value("OUT_OF_SCOPE"))
-                .andExpect(jsonPath("$.items[1].lastSuccessAt").value(nullValue()));
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.items[0].failureReason").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].status").value("NEVER_SYNCED"))
+                .andExpect(jsonPath("$.items[1].failureReason").value(nullValue()))
+                .andExpect(jsonPath("$.items[2].sourceType").value("UPBIT_WITHDRAWAL"))
+                .andExpect(jsonPath("$.items[2].status").value("OUT_OF_SCOPE"))
+                .andExpect(jsonPath("$.items[2].lastSuccessAt").value(nullValue()))
+                .andExpect(jsonPath("$.items[2].failureReason").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(otherResponse).doesNotContain("private-provider-fixture", "TIMEOUT", "lastSafeErrorCode");
     }
 
     @Test void accountActivitiesAndSyncStatesAreScopedAndExcludePrivateFields() throws Exception {
