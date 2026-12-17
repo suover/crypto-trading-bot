@@ -3,12 +3,13 @@ import { Link } from 'react-router';
 import { EmptyState, Panel } from '@/components/common';
 import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { accountReadOptions } from '@/hooks/use-overview-api';
-import { analysisStages, parseAnalysisRunHistory } from '@/lib/overview-api-parser';
+import { analysisStages, parseAnalysisRunHistory, sameScope } from '@/lib/overview-api-parser';
 import { QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
 import type { Scope } from '@/types/overview-api';
 
 type AnalysisRun = ReturnType<typeof parseAnalysisRunHistory>['items'][number];
+export type ExpandedAnalysisRuns = { scope: Scope; ids: string[] };
 
 const stageNames: Record<(typeof analysisStages)[number], string> = {
   ACCOUNT_SNAPSHOT: '계좌 잔고 수집',
@@ -30,7 +31,13 @@ function stageStatus(status: string) {
   }
 }
 
-export function AnalysisRunHistory() {
+export function AnalysisRunHistory({
+  expanded,
+  onExpandedChange,
+}: {
+  expanded?: ExpandedAnalysisRuns;
+  onExpandedChange: (expanded: ExpandedAnalysisRuns) => void;
+}) {
   const history = useQuery({
     ...accountReadOptions,
     queryKey: ['operations-analysis-runs-api'],
@@ -43,28 +50,39 @@ export function AnalysisRunHistory() {
       description="첫 단계 기록 시각 기준 최근 20회 · 한국 시간"
     >
       <QueryContent query={history}>
-        {(data) =>
-          data.items.length === 0 ? (
-            <EmptyState title="기록된 AI 분석 실행이 없습니다" />
-          ) : (
+        {(data) => {
+          if (data.items.length === 0) return <EmptyState title="기록된 AI 분석 실행이 없습니다" />;
+          const openIds = expanded && sameScope(expanded.scope, data.scope) ? expanded.ids : [];
+          return (
             <div className="panel-body">
-              {data.items.map((run) => (
-                <details className="analysis-run" key={run.pipelineRunId}>
-                  <summary>
-                    <Time value={run.firstStartedAt} />
-                    <span className="analysis-run-count">
-                      단계 기록 {new Set(run.records.map((r) => r.stage)).size}/4
-                    </span>
-                    {run.records.some((r) => r.status === 'FAILED') && (
-                      <span> · 실패 기록 있음</span>
-                    )}
-                  </summary>
-                  <AnalysisRunRecords run={run} scope={data.scope} />
-                </details>
-              ))}
+              {data.items.map((run) => {
+                const isOpen = openIds.includes(run.pipelineRunId);
+                return (
+                  <details className="analysis-run" key={run.pipelineRunId} open={isOpen}>
+                    <summary
+                      onClick={(event) => {
+                        event.preventDefault();
+                        const ids = isOpen
+                          ? openIds.filter((id) => id !== run.pipelineRunId)
+                          : [...openIds, run.pipelineRunId];
+                        onExpandedChange({ scope: data.scope, ids });
+                      }}
+                    >
+                      <Time value={run.firstStartedAt} />
+                      <span className="analysis-run-count">
+                        단계 기록 {new Set(run.records.map((r) => r.stage)).size}/4
+                      </span>
+                      {run.records.some((r) => r.status === 'FAILED') && (
+                        <span> · 실패 기록 있음</span>
+                      )}
+                    </summary>
+                    <AnalysisRunRecords run={run} scope={data.scope} />
+                  </details>
+                );
+              })}
             </div>
-          )
-        }
+          );
+        }}
       </QueryContent>
     </Panel>
   );

@@ -102,7 +102,56 @@ async function verifyCandidateGateEvidence(page: Page) {
   expect((await page.request.get('/api/v1/research/candidates/204')).status()).toBe(404);
 }
 
+async function verifyOperationsRecommendationReturn(page: Page) {
+  const run = page.locator('details.analysis-run').filter({
+    has: page.getByText('older-1', { exact: true }),
+  });
+  const openAlert = page
+    .getByRole('row', { name: /Fixture failure before retry/ })
+    .getByRole('button', { name: '실행 상세 보기' });
+  const alertDetail = page.getByRole('dialog', { name: '분석 실행 상세' });
+  const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
+  const originalViewport = page.viewportSize()!;
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await run.locator('summary').click();
+    const runLink = run.getByRole('link', { name: /추천 4003 상세 보기/ });
+    for (const exit of ['back', 'close'] as const) {
+      await runLink.click();
+      await expect(recommendation).toContainText('추천 4003 · 분석 실행 14003');
+      if (exit === 'back') await page.goBack();
+      else await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(page).toHaveURL(/\/operations$/);
+      await expect(run).toHaveJSProperty('open', true);
+      await expect(runLink).toBeVisible();
+    }
+    await run.screenshot({ path: test.info().outputPath(`operations-return-run-${width}.png`) });
+    await run.locator('summary').click();
+    await expect(runLink).toBeHidden();
+
+    await openAlert.click();
+    const alertLink = alertDetail.getByRole('link', { name: /추천 4003 상세 보기/ });
+    for (const exit of ['back', 'close'] as const) {
+      await alertLink.click();
+      await expect(recommendation).toContainText('추천 4003 · 분석 실행 14003');
+      if (exit === 'back') await page.goBack();
+      else await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(page).toHaveURL(/\/operations$/);
+      await expect(alertDetail.getByText('older-1', { exact: true })).toBeVisible();
+      await expect(alertLink).toBeVisible();
+    }
+    await alertDetail.screenshot({
+      path: test.info().outputPath(`operations-return-alert-${width}.png`),
+    });
+    await alertDetail.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(openAlert).toBeFocused();
+    await expect(alertDetail).toBeHidden();
+  }
+  await page.setViewportSize(originalViewport);
+}
+
 test('real HTTPS guest → own data → reload → logout → demo', async ({ page, context }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/overview');
@@ -251,6 +300,8 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
     await expect(detail.getByRole('table')).toHaveCount(0);
     await page.keyboard.press('Escape');
   }
+  await test.step('return from recommendations to the same run or failed alert', () =>
+    verifyOperationsRecommendationReturn(page));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();

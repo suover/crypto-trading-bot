@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
 import {
   Dialog,
@@ -11,11 +11,15 @@ import {
 } from '@/components/ui/dialog';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
-import { parseOperationalAlerts } from '@/lib/overview-api-parser';
+import { parseOperationalAlerts, sameScope } from '@/lib/overview-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
 import type { Scope } from '@/types/overview-api';
-import { AlertAnalysisRun, AnalysisRunHistory } from './AnalysisRunHistory';
+import {
+  AlertAnalysisRun,
+  AnalysisRunHistory,
+  type ExpandedAnalysisRuns,
+} from './AnalysisRunHistory';
 import './operations.css';
 
 const alertTypes = {
@@ -25,9 +29,28 @@ const alertTypes = {
 const deliveryStatuses = { SENT: '전송 완료', PENDING: '전송 대기', FAILED: '전송 실패' } as const;
 const pageSize = 20;
 
+type OperationsHistoryState = {
+  alertPage?: number;
+  alert?: { id: string; scope: Scope } | null;
+  expandedRuns?: ExpandedAnalysisRuns;
+};
+
 export default function OperationsApiView() {
-  const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<{ id: string; scope: Scope } | null>(null);
+  const { pathname, search, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const view = (state as OperationsHistoryState | null) ?? {};
+  const page = view.alertPage ?? 0;
+  function updateView(next: OperationsHistoryState) {
+    // Preserve the origin entry without adding a browser Back step for each disclosure.
+    void navigate(
+      { pathname, search, hash },
+      {
+        replace: true,
+        preventScrollReset: true,
+        state: { ...view, ...next },
+      },
+    );
+  }
   const opener = useRef<HTMLButtonElement | null>(null);
   const alerts = useQuery({
     ...accountReadOptions,
@@ -43,13 +66,18 @@ export default function OperationsApiView() {
         signal,
       ),
   });
+  const selected =
+    view.alert && alerts.data && sameScope(view.alert.scope, alerts.data.scope) ? view.alert : null;
   return (
     <div className="page-stack">
       <SectionHeading
         title="운영 모니터링"
         description="내 계정의 AI 분석 실행 이력과 운영 알림을 확인합니다."
       />
-      <AnalysisRunHistory />
+      <AnalysisRunHistory
+        expanded={view.expandedRuns}
+        onExpandedChange={(expandedRuns) => updateView({ expandedRuns })}
+      />
       <Panel title="운영 알림" description="알림 전송 상태와 문제 해소 시각은 별도로 표시합니다.">
         <QueryContent query={alerts}>
           {(data) => (
@@ -90,9 +118,13 @@ export default function OperationsApiView() {
                                 <button
                                   type="button"
                                   className="text-button"
+                                  ref={(button) => {
+                                    if (button && selected?.id === alert.id)
+                                      opener.current = button;
+                                  }}
                                   onClick={(event) => {
                                     opener.current = event.currentTarget;
-                                    setSelected({ id: alert.id, scope: data.scope });
+                                    updateView({ alert: { id: alert.id, scope: data.scope } });
                                   }}
                                 >
                                   실행 상세 보기
@@ -140,7 +172,11 @@ export default function OperationsApiView() {
                   }
                 />
               )}
-              <Pages data={data} label="운영 알림" change={setPage} />
+              <Pages
+                data={data}
+                label="운영 알림"
+                change={(alertPage) => updateView({ alertPage })}
+              />
               <p className="panel-body small text-muted">
                 응답 생성 <Time value={data.generatedAt} />
               </p>
@@ -151,7 +187,7 @@ export default function OperationsApiView() {
       <Dialog
         open={selected !== null}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open) updateView({ alert: null });
         }}
       >
         <DialogContent

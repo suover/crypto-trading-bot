@@ -216,7 +216,7 @@ def main():
                 sent_at=time + timedelta(minutes=1) if sent else None,
                 resolved_at=time + timedelta(minutes=2) if alert_id == 9101 else None,
                 created_at=time - timedelta(minutes=1)
-                if alert_id in (9105, 9107, 9108, 9109, 9110)
+                if alert_id in (9105, 9107, 9108, 9109, 9110, 9111)
                 else time,
             )
             for alert_id, user_id, sent, message, pipeline, order_id in (
@@ -251,6 +251,7 @@ def main():
                     "other-only",
                     9702,
                 ),
+                (9111, 1, False, "Fixture failure before retry", "older-1", None),
             )
         )
         session.commit()
