@@ -278,6 +278,7 @@ function Execution({ detail: d }: { detail: Detail }) {
 }
 export default function AnalysisApiDetail({ reference }: { reference: DetailReference }) {
   const query = useAnalysisDetail(reference);
+  const { available: operationsAvailable } = useOverviewSource();
   return (
     <AnalysisQuery query={query}>
       {(d) => (
@@ -295,6 +296,15 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
             Pipeline: {d.analysis.pipelineRunId ?? '미기록'} · {d.analysis.runType} ·{' '}
             {d.analysis.tradingMode} · {d.analysis.status}
           </p>
+          {operationsAvailable && (
+            <Link
+              className="text-button"
+              to={`/operations?recommendation=${encodeURIComponent(d.recommendation.id)}`}
+              state={{ recommendationRunFromAnalysis: true, recommendationRunScope: d.scope }}
+            >
+              분석 실행 상세 보기
+            </Link>
+          )}
           <p>
             거래 비율{' '}
             <span title={ratioText(d.recommendation.tradeRatio)}>

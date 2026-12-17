@@ -334,6 +334,10 @@ def prepare_analysis_history(session, time):
     old = time - timedelta(days=19)
     add(20, "older-19", "MARKET_UNIVERSE", "SUCCESS", old, old)
     add(20, "other-only", "ACCOUNT_SNAPSHOT", "SUCCESS", old, old)
+    old = time - timedelta(days=21)
+    add(1, "older-linked", "ACCOUNT_SNAPSHOT", "SUCCESS", old, old + timedelta(seconds=2))
+    add(1, "older-linked", "AI_RECOMMENDATION", "FAILED", old + timedelta(minutes=1), old + timedelta(minutes=1, seconds=4))
+    add(20, "older-linked", "PORTFOLIO_VALUATION", "SUCCESS", old, old)
     retry_start = time - timedelta(days=1) + timedelta(minutes=2)
     add(
         1, "older-1", "AI_RECOMMENDATION", "FAILED", retry_start,
@@ -576,23 +580,22 @@ def prepare_overview(session, time):
         (4008, 1, "UPBIT", "KRW-", "BUY", 1),
     ]:
         # Two distinct recommendation attempts in the same pipeline, with an empty retry between them.
-        history_attempt = rid in (4001, 4003)
-        run_id = 10000 + rid if history_attempt else rid
-        started = time - timedelta(days=1) + timedelta(minutes=1 if rid == 4001 else 3)
+        history_attempt = rid in (4001, 4002, 4003)
+        run_id = 10000 + rid if rid in (4001, 4003) else rid
+        start_offsets = {4001: (1, 1, 13), 4002: (21, 2, 29), 4003: (1, 3, 72)}
+        days, minutes, seconds = start_offsets.get(rid, (0, 0, 0))
+        started = time - timedelta(days=days) + timedelta(minutes=minutes)
+        pipeline = {4001: "older-1", 4002: "older-linked", 4003: "older-1"}.get(rid)
         session.add(
             AnalysisRun(
                 id=run_id,
                 user_id=user,
                 run_type="AI_RECOMMENDATION" if history_attempt else "TEST",
-                pipeline_run_id="older-1" if history_attempt else None,
+                pipeline_run_id=pipeline,
                 trading_mode="AI_APPROVAL",
                 status="SUCCESS",
-                started_at=started if history_attempt else time,
-                finished_at=(
-                    started + timedelta(seconds=13 if rid == 4001 else 72)
-                    if history_attempt
-                    else None
-                ),
+                started_at=started,
+                finished_at=started + timedelta(seconds=seconds) if history_attempt else None,
             )
         )
         session.flush()

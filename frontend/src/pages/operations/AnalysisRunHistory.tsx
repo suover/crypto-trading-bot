@@ -119,7 +119,59 @@ export function AlertAnalysisRun({ id, scope }: { id: string; scope: Scope }) {
   );
 }
 
-function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) {
+export function RecommendationAnalysisRun({ id, scope }: { id: string; scope?: Scope }) {
+  const detail = useQuery({
+    ...accountReadOptions,
+    queryKey: ['operations-recommendation-analysis-run-api', scope, id],
+    queryFn: ({ signal }) =>
+      readAccountApi(
+        `/api/v1/operations/recommendations/${id}/analysis-run`,
+        (raw) => {
+          const { items, ...envelope } = parseAnalysisRunHistory(raw);
+          const run = items.at(0);
+          const attempts = run?.records.filter(
+            (record) =>
+              record.stage === 'AI_RECOMMENDATION' &&
+              record.recommendations.some((rec) => rec.id === id),
+          );
+          if (items.length > 1 || (run && attempts?.length !== 1))
+            throw new OverviewApiError('consistency');
+          return { ...envelope, run, attemptId: attempts?.[0]?.id };
+        },
+        signal,
+      ),
+  });
+  if (detail.error instanceof OverviewApiError && detail.error.status === 404)
+    return <EmptyState title="추천을 찾을 수 없습니다" />;
+  return (
+    <QueryContent query={detail} expectedScope={scope}>
+      {(data) =>
+        data.run ? (
+          <AnalysisRunRecords
+            run={data.run}
+            scope={data.scope}
+            attemptId={data.attemptId}
+            recommendationId={id}
+          />
+        ) : (
+          <EmptyState title="연결된 분석 실행 기록이 없습니다" />
+        )
+      }
+    </QueryContent>
+  );
+}
+
+function AnalysisRunRecords({
+  run,
+  scope,
+  attemptId,
+  recommendationId,
+}: {
+  run: AnalysisRun;
+  scope: Scope;
+  attemptId?: string;
+  recommendationId?: string;
+}) {
   const analysis = useAnalysisSource();
   return (
     <>
@@ -154,11 +206,17 @@ function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) 
                   </tr>
                 );
               return records.map((record, index) => (
-                <tr key={record.id}>
+                <tr
+                  key={record.id}
+                  className={record.id === attemptId ? 'analysis-source-attempt' : undefined}
+                >
                   <th scope="row">
                     {stageNames[stage]}
                     {records.length > 1 && (
                       <span className="table-subtext">{index + 1}차 시도</span>
+                    )}
+                    {record.id === attemptId && (
+                      <span className="table-subtext">이 추천을 만든 시도</span>
                     )}
                   </th>
                   <td>
@@ -168,19 +226,21 @@ function AnalysisRunRecords({ run, scope }: { run: AnalysisRun; scope: Scope }) 
                         record.recommendations.map((rec) => (
                           <div key={rec.id}>
                             {rec.market} · {rec.action}{' '}
-                            {analysis.available && (
-                              <Link
-                                className="text-button"
-                                to={`/ai-analysis?recommendation=${rec.id}`}
-                                state={{
-                                  analysisDetailFromApp: true,
-                                  analysisReference: { id: rec.id, scope },
-                                }}
-                                aria-label={`${rec.market} ${rec.action} 추천 ${rec.id} 상세 보기`}
-                              >
-                                추천 상세 보기
-                              </Link>
-                            )}
+                            {rec.id === recommendationId
+                              ? `· 추천 ${rec.id}`
+                              : analysis.available && (
+                                  <Link
+                                    className="text-button"
+                                    to={`/ai-analysis?recommendation=${rec.id}`}
+                                    state={{
+                                      analysisDetailFromApp: true,
+                                      analysisReference: { id: rec.id, scope },
+                                    }}
+                                    aria-label={`${rec.market} ${rec.action} 추천 ${rec.id} 상세 보기`}
+                                  >
+                                    추천 상세 보기
+                                  </Link>
+                                )}
                           </div>
                         ))
                       ) : (

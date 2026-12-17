@@ -33,6 +33,7 @@ export async function readAccountApi<T>(
     | `/api/v1/portfolio/realized-pnl/${string}/fifo-matches?${string}`
     | '/api/v1/operations/analysis-runs'
     | `/api/v1/operations/alerts/${string}/analysis-run`
+    | `/api/v1/operations/recommendations/${string}/analysis-run`
     | `/api/v1/operations/alerts?${string}`,
   read: (raw: string) => T,
   signal?: AbortSignal,

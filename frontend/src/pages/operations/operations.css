@@ -15,6 +15,12 @@
 .analysis-run-id {
   overflow-wrap: anywhere;
 }
+.analysis-stage-table .analysis-source-attempt {
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+.analysis-source-attempt th .table-subtext:last-child {
+  color: var(--primary);
+}
 
 .operations-alert-message {
   min-width: 16rem;

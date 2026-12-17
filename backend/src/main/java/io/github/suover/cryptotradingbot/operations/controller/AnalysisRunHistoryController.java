@@ -31,4 +31,11 @@ public class AnalysisRunHistoryController {
         return found.isPresent() ? ResponseEntity.ok(found.get())
                 : ResponseEntity.status(404).body(ApiError.of("NOT_FOUND", "Analysis failure alert not found"));
     }
+
+    @GetMapping("/api/v1/operations/recommendations/{id}/analysis-run")
+    public AnalysisRunHistoryService.History forRecommendation(@PathVariable String id,
+                                                                @RequestParam MultiValueMap<String, String> params) {
+        if (!params.isEmpty() || !id.matches("[1-9]\\d{0,18}")) throw new IllegalArgumentException("Invalid recommendation request");
+        return history.forRecommendation(Long.parseLong(id));
+    }
 }

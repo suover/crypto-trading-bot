@@ -167,6 +167,54 @@ async function verifyOperationsRecommendationReturn(page: Page) {
   await page.setViewportSize(originalViewport);
 }
 
+async function verifyRecommendationSourceRun(page: Page) {
+  const originalViewport = page.viewportSize()!;
+  const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
+  const detail = page.getByRole('dialog', { name: '분석 실행 상세' });
+  const recommendationUrl = '/ai-analysis?recommendation=4002';
+  await page.goto(recommendationUrl);
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const exit of ['back', 'close'] as const) {
+      await recommendation.getByRole('link', { name: '분석 실행 상세 보기' }).click();
+      await expect(page).toHaveURL(/\/operations\?recommendation=4002$/);
+      await expect(detail.getByText('older-linked', { exact: true })).toBeVisible();
+      const attempts = detail.getByRole('row', { name: /AI 추천 생성/ });
+      await expect(attempts).toHaveCount(2);
+      await expect(attempts.nth(0)).toContainText('1차 시도');
+      await expect(attempts.nth(0)).toContainText('실패');
+      await expect(attempts.nth(0)).not.toContainText('이 추천을 만든 시도');
+      await expect(attempts.nth(1)).toContainText('2차 시도');
+      await expect(attempts.nth(1)).toContainText('이 추천을 만든 시도');
+      await expect(attempts.nth(1)).toContainText('추천 4002');
+      await expect(attempts.nth(1).getByRole('cell').last()).toHaveText('29초');
+      await expect(detail.getByRole('row', { name: /포트폴리오 평가/ })).toContainText('미기록');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      if (exit === 'back') {
+        await page.screenshot({ path: test.info().outputPath(`source-run-${width}.png`) });
+        await page.goBack();
+      } else {
+        await detail.getByRole('button', { name: '닫기', exact: true }).click();
+      }
+      await expect(page).toHaveURL(/\/ai-analysis\?recommendation=4002$/);
+      await expect(recommendation).toContainText('추천 4002 · 분석 실행 4002');
+    }
+  }
+  await page.goto('/ai-analysis?recommendation=9007199254741003');
+  await recommendation.getByRole('link', { name: '분석 실행 상세 보기' }).click();
+  await expect(detail.getByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
+  await expect(detail.getByRole('table')).toHaveCount(0);
+  await detail.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(recommendation).toContainText('추천 9007199254741003');
+  await page.goto('/operations?recommendation=4006');
+  await expect(detail.getByText('추천을 찾을 수 없습니다')).toBeVisible();
+  await detail.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(page).toHaveURL(/\/operations$/);
+  await page.setViewportSize(originalViewport);
+}
+
 async function verifyActivityOrderReturn(page: Page) {
   const viewport = page.viewportSize()!;
   const filter = page.getByLabel('활동 유형');
@@ -360,6 +408,8 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   }
   await test.step('return from recommendations to the same run or failed alert', () =>
     verifyOperationsRecommendationReturn(page));
+  await test.step('open a recommendation source run and return at both viewport sizes', () =>
+    verifyRecommendationSourceRun(page));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByText('DEMO', { exact: true })).toBeVisible();
@@ -439,6 +489,8 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   );
   expect((await request.get('/api/v1/operations/alerts')).status()).toBe(401);
   expect((await request.get('/api/v1/operations/alerts/9102/analysis-run')).status()).toBe(401);
+  const sourceRunApi = '/api/v1/operations/recommendations/4002/analysis-run';
+  expect((await request.get(sourceRunApi)).status()).toBe(401);
   expect((await request.get('/api/v1/operations/analysis-runs')).status()).toBe(401);
   expect((await request.post('/api/v1/auth/login')).status()).toBe(403);
   let csrf = await (await request.get('/api/v1/auth/csrf')).json();
@@ -461,6 +513,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '/api/v1/portfolio/orders',
     '/api/v1/operations/alerts',
     '/api/v1/operations/alerts/9102/analysis-run',
+    sourceRunApi,
   ]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
@@ -483,6 +536,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
     '/api/v1/portfolio/orders/9701/fills',
     '/api/v1/operations/alerts',
     '/api/v1/operations/alerts/9102/analysis-run',
+    sourceRunApi,
     '/api/v1/research/candidates',
     '/api/v1/auth/register',
   ]) {
@@ -511,6 +565,12 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   expect((await page.request.get('/api/v1/operations/alerts/9102/analysis-run')).status()).toBe(
     404,
   );
+  expect((await request.get(sourceRunApi)).status()).toBe(404);
+  await page.goto('/operations?recommendation=4002');
+  const sourceRun = page.getByRole('dialog', { name: '분석 실행 상세' });
+  await expect(sourceRun.getByText('추천을 찾을 수 없습니다')).toBeVisible();
+  await expect(sourceRun.getByRole('table')).toHaveCount(0);
+  await sourceRun.getByRole('button', { name: '닫기', exact: true }).click();
   const shared = page
     .locator('details.analysis-run')
     .filter({ hasText: '00000000-0000-4000-8000-000000000001' });

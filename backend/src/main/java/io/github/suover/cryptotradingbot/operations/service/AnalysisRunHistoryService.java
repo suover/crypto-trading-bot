@@ -11,6 +11,7 @@ import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Sco
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.QAnalysisRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.AnalysisRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.repository.AnalysisReadRepository;
+import io.github.suover.cryptotradingbot.tradeanalysis.service.AnalysisNotFoundException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -64,10 +65,23 @@ public class AnalysisRunHistoryService {
                 .where(ALERT.id.eq(alertId), ALERT.userId.eq(scope.tradingUserId()),
                         ALERT.alertType.eq("PIPELINE_FAILURE")).fetchOne();
         if (alert == null) return Optional.empty();
-        String pipeline = alert.get(ALERT.pipelineRunId);
+        return Optional.of(pipelineHistory(scope, alert.get(ALERT.pipelineRunId)));
+    }
+
+    public History forRecommendation(long recommendationId) {
+        var scope = tradingScope.resolve();
+        var recommendation = analysis.recommendation(scope, recommendationId)
+                .orElseThrow(AnalysisNotFoundException::new);
+        var attempt = analysis.analysis(scope, recommendation.getAnalysisRunId());
+        String pipeline = attempt != null && "AI_RECOMMENDATION".equals(attempt.getRunType())
+                ? attempt.getPipelineRunId() : null;
+        return pipelineHistory(scope, pipeline);
+    }
+
+    private History pipelineHistory(CurrentTradingScope.Scope scope, String pipeline) {
         List<Tuple> starts = pipeline == null || pipeline.isBlank() ? List.of()
                 : firstStarts(scope).where(RUN.pipelineRunId.eq(pipeline)).fetch();
-        return Optional.of(history(scope, starts));
+        return history(scope, starts);
     }
 
     private BooleanExpression ownedRuns(CurrentTradingScope.Scope scope) {

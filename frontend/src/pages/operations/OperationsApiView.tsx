@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
+import { DetailDrawer, EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
 import {
   Dialog,
   DialogContent,
@@ -12,12 +12,14 @@ import {
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { parseOperationalAlerts, sameScope } from '@/lib/overview-api-parser';
+import { validId } from '@/lib/research-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
 import type { Scope } from '@/types/overview-api';
 import {
   AlertAnalysisRun,
   AnalysisRunHistory,
+  RecommendationAnalysisRun,
   type ExpandedAnalysisRuns,
 } from './AnalysisRunHistory';
 import './operations.css';
@@ -33,13 +35,28 @@ type OperationsHistoryState = {
   alertPage?: number;
   alert?: { id: string; scope: Scope } | null;
   expandedRuns?: ExpandedAnalysisRuns;
+  recommendationRunFromAnalysis?: boolean;
+  recommendationRunScope?: Scope;
 };
 
 export default function OperationsApiView() {
   const { pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
   const view = (state as OperationsHistoryState | null) ?? {};
+  const params = new URLSearchParams(search);
+  const recommendationId = params.get('recommendation');
   const page = view.alertPage ?? 0;
+  function closeRecommendationRun() {
+    if (view.recommendationRunFromAnalysis) {
+      void navigate(-1);
+      return;
+    }
+    params.delete('recommendation');
+    void navigate(
+      { pathname, search: params.toString(), hash },
+      { replace: true, preventScrollReset: true },
+    );
+  }
   function updateView(next: OperationsHistoryState) {
     // Preserve the origin entry without adding a browser Back step for each disclosure.
     void navigate(
@@ -67,7 +84,12 @@ export default function OperationsApiView() {
       ),
   });
   const selected =
-    view.alert && alerts.data && sameScope(view.alert.scope, alerts.data.scope) ? view.alert : null;
+    recommendationId === null &&
+    view.alert &&
+    alerts.data &&
+    sameScope(view.alert.scope, alerts.data.scope)
+      ? view.alert
+      : null;
   return (
     <div className="page-stack">
       <SectionHeading
@@ -210,6 +232,23 @@ export default function OperationsApiView() {
           </div>
         </DialogContent>
       </Dialog>
+      {recommendationId !== null && (
+        <DetailDrawer
+          open
+          onOpenChange={(open) => {
+            if (!open) closeRecommendationRun();
+          }}
+          title="분석 실행 상세"
+          description="이 AI 추천이 만들어진 실행의 단계별 기록입니다."
+          sourceLabel="API · READ ONLY"
+        >
+          {params.getAll('recommendation').length === 1 && validId(recommendationId) ? (
+            <RecommendationAnalysisRun id={recommendationId} scope={view.recommendationRunScope} />
+          ) : (
+            <EmptyState title="추천 ID를 확인해 주세요" />
+          )}
+        </DetailDrawer>
+      )}
     </div>
   );
 }

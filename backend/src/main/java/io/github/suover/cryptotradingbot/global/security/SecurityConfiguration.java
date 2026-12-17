@@ -48,6 +48,7 @@ public class SecurityConfiguration {
                                 "/api/v1/portfolio/realized-pnl/{id}/fifo-matches").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/operations/alerts",
                                 "/api/v1/operations/alerts/{id}/analysis-run",
+                                "/api/v1/operations/recommendations/{id}/analysis-run",
                                 "/api/v1/operations/analysis-runs").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .formLogin(login -> login.loginPage("/login").loginProcessingUrl(AdminSessionFilter.LOGIN_PATH)
