@@ -33,8 +33,11 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath("$.items[0].records[2].finishedAt").value(nullValue()))
                 .andExpect(jsonPath("$.items[1].records.length()").value(4))
                 .andExpect(jsonPath("$.items[19].pipelineRunId").value("older-18"))
+                .andExpect(jsonPath("$.nextCursor.pipelineRunId").value("older-18-tie"))
+                .andExpect(jsonPath("$.nextCursor.firstStartedAt").value("2025-12-14T00:00:00Z"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("older-19", "older-linked", "errorMessage", "private-history-fixture", "APPROVAL_TEST");
+        verifyDateRangeAndOlderPage(session);
         var older = mvc.perform(get(RECOMMENDATION_RUN, 4002).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope.userId").value("1"))
@@ -56,6 +59,34 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(RECOMMENDATION_RUN, 4002).session(other)).andExpect(status().isNotFound());
         mvc.perform(get(RECOMMENDATION_RUN, 9007199254741003L).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(PATH).session(other).param("from", "2025-12-11").param("to", "2025-12-11"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scope.userId").value("20"))
+                .andExpect(jsonPath("$.items[0].records.length()").value(1))
+                .andExpect(jsonPath("$.items[0].records[0].stage").value("PORTFOLIO_VALUATION"));
+    }
+
+    private void verifyDateRangeAndOlderPage(org.springframework.mock.web.MockHttpSession session) throws Exception {
+        mvc.perform(get(PATH).session(session).param("startAt", "2025-12-14T00:00:00Z")
+                        .param("startRunId", "older-18-tie"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].pipelineRunId").value(org.hamcrest.Matchers.contains(
+                        "older-18-tie", "older-19", "boundary-after", "older-linked", "boundary-before")))
+                .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+        mvc.perform(get(PATH).session(session).param("from", "2025-12-11").param("to", "2025-12-11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].pipelineRunId").value("older-linked"))
+                .andExpect(jsonPath("$.items[0].firstStartedAt").value("2025-12-10T15:00:00Z"))
+                .andExpect(jsonPath("$.items[0].records.length()").value(3))
+                .andExpect(jsonPath("$.items[0].records[1].status").value("FAILED"))
+                .andExpect(jsonPath("$.items[0].records[2].startedAt").value("2025-12-11T15:02:00Z"))
+                .andExpect(jsonPath("$.items[0].records[2].recommendations[0].id").value("4002"))
+                .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+        mvc.perform(get(PATH).session(session).param("from", "2026-01-03"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(PATH).session(session).param("to", "2025-12-10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[*].pipelineRunId")
+                        .value(org.hamcrest.Matchers.contains("boundary-before")));
     }
 
     @Test void linksOnlyReadableRecommendationsToTheirExactAttempts() throws Exception {
@@ -80,6 +111,13 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(PATH)).andExpect(status().isUnauthorized());
         mvc.perform(get(PATH).with(user("viewer").roles("VIEWER"))).andExpect(status().isForbidden());
         mvc.perform(get(PATH).session(session).param("userId", "20")).andExpect(status().isBadRequest());
+        mvc.perform(get(PATH).session(session).param("from", "2025-02-29")).andExpect(status().isBadRequest());
+        mvc.perform(get(PATH).session(session).param("from", "2025-12-12").param("to", "2025-12-11"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(PATH).session(session).param("to", "2025-12-11", "2025-12-12"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(PATH).session(session).param("startAt", "2025-12-14T00:00:00Z"))
+                .andExpect(status().isBadRequest());
         mvc.perform(post(PATH).session(session).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(delete(PATH).session(session).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(get(RECOMMENDATION_RUN, 4002)).andExpect(status().isUnauthorized());

@@ -167,6 +167,90 @@ async function verifyOperationsRecommendationReturn(page: Page) {
   await page.setViewportSize(originalViewport);
 }
 
+async function verifyOlderAnalysisRuns(page: Page) {
+  const originalViewport = page.viewportSize()!;
+  const runs = page.locator('details.analysis-run');
+  const olderRun = runs.filter({ has: page.getByText('older-linked', { exact: true }) });
+  const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
+  const navigation = page.getByRole('navigation', { name: '분석 실행 페이지 이동' });
+  const olderPage = navigation.getByRole('button', { name: '이전 실행', exact: true });
+  const from = page.getByLabel('시작일 · KST', { exact: true });
+  const to = page.getByLabel('종료일 · KST', { exact: true });
+  const apply = page.getByRole('button', { name: '기간 적용', exact: true });
+  await expect(runs).toHaveCount(20);
+  await expect(olderRun).toHaveCount(0);
+  await olderPage.click();
+  await expect(navigation).toContainText('2 페이지');
+  await expect(runs).toHaveCount(5);
+  await expect(olderRun).toBeVisible();
+  await expect(olderPage).toBeDisabled();
+  await navigation.getByRole('button', { name: '더 최근 실행', exact: true }).click();
+  await expect(runs).toHaveCount(20);
+  await expect(olderRun).toHaveCount(0);
+
+  await from.fill('2025-12-12');
+  await to.fill('2025-12-11');
+  await apply.click();
+  await expect(page.getByRole('alert')).toContainText('시작일은 종료일보다 늦을 수 없습니다.');
+  await expect(runs).toHaveCount(20);
+  await from.fill('2025-12-11');
+  await apply.click();
+  await expect(runs).toHaveCount(1);
+  await expect(olderRun).toBeVisible();
+  await olderRun.locator('summary').click();
+  await expect(olderRun).toHaveJSProperty('open', true);
+  await expect(olderRun.getByRole('row', { name: /AI 추천 생성.*2차 시도/ })).toContainText(
+    '2025.12.12',
+  );
+
+  await to.fill('2026-01-02');
+  await apply.click();
+  await expect(runs).toHaveCount(20);
+  await olderPage.click();
+  await expect(runs).toHaveCount(4);
+  await expect(navigation).toContainText('2 페이지');
+  await expect(olderRun).toHaveJSProperty('open', true);
+  const recommendationLink = olderRun.getByRole('link', { name: /추천 4002 상세 보기/ });
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const exit of ['back', 'close'] as const) {
+      await recommendationLink.click();
+      await expect(recommendation).toContainText('추천 4002 · 분석 실행 4002');
+      if (exit === 'back') await page.goBack();
+      else await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(page).toHaveURL(/\/operations$/);
+      await expect(from).toHaveValue('2025-12-11');
+      await expect(to).toHaveValue('2026-01-02');
+      await expect(
+        page.getByText('조회 기간 2025-12-11 ~ 2026-01-02', { exact: true }),
+      ).toBeVisible();
+      await expect(navigation).toContainText('2 페이지');
+      await expect(olderRun).toHaveJSProperty('open', true);
+      await expect(recommendationLink).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await from.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath(`analysis-history-filter-${width}.png`) });
+    await olderRun.screenshot({
+      path: test.info().outputPath(`analysis-history-retries-${width}.png`),
+    });
+  }
+
+  await from.fill('2026-01-03');
+  await to.fill('');
+  await apply.click();
+  await expect(
+    page.getByText('해당 기간에 기록된 AI 분석 실행이 없습니다', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '초기화', exact: true }).click();
+  await expect(from).toHaveValue('');
+  await expect(to).toHaveValue('');
+  await expect(runs).toHaveCount(20);
+  await page.setViewportSize(originalViewport);
+}
+
 async function verifyRecommendationSourceRun(page: Page) {
   const originalViewport = page.viewportSize()!;
   const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
@@ -408,6 +492,8 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   }
   await test.step('return from recommendations to the same run or failed alert', () =>
     verifyOperationsRecommendationReturn(page));
+  await test.step('browse older runs and restore the date range, page and expanded run', () =>
+    verifyOlderAnalysisRuns(page));
   await test.step('open a recommendation source run and return at both viewport sizes', () =>
     verifyRecommendationSourceRun(page));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

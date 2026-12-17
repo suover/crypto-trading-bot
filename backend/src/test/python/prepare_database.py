@@ -331,12 +331,20 @@ def prepare_analysis_history(session, time):
         at = time - timedelta(days=day)
         status = "FAILED" if day == 19 else "SUCCESS"
         add(1, f"older-{day}", "ACCOUNT_SNAPSHOT", status, at, at)
+    at = time - timedelta(days=18)
+    add(1, "older-18-tie", "ACCOUNT_SNAPSHOT", "SUCCESS", at, at)
     old = time - timedelta(days=19)
     add(20, "older-19", "MARKET_UNIVERSE", "SUCCESS", old, old)
     add(20, "other-only", "ACCOUNT_SNAPSHOT", "SUCCESS", old, old)
-    old = time - timedelta(days=21)
+    # The older run starts exactly at KST midnight and its successful retry is the next day.
+    old = time - timedelta(days=21, hours=9)
+    before = old - timedelta(microseconds=1)
+    after = old + timedelta(days=1)
+    add(1, "boundary-before", "ACCOUNT_SNAPSHOT", "SUCCESS", before, before)
+    add(1, "boundary-after", "ACCOUNT_SNAPSHOT", "SUCCESS", after, after)
     add(1, "older-linked", "ACCOUNT_SNAPSHOT", "SUCCESS", old, old + timedelta(seconds=2))
-    add(1, "older-linked", "AI_RECOMMENDATION", "FAILED", old + timedelta(minutes=1), old + timedelta(minutes=1, seconds=4))
+    failed = after - timedelta(minutes=1)
+    add(1, "older-linked", "AI_RECOMMENDATION", "FAILED", failed, failed + timedelta(seconds=4))
     add(20, "older-linked", "PORTFOLIO_VALUATION", "SUCCESS", old, old)
     retry_start = time - timedelta(days=1) + timedelta(minutes=2)
     add(
@@ -582,9 +590,12 @@ def prepare_overview(session, time):
         # Two distinct recommendation attempts in the same pipeline, with an empty retry between them.
         history_attempt = rid in (4001, 4002, 4003)
         run_id = 10000 + rid if rid in (4001, 4003) else rid
-        start_offsets = {4001: (1, 1, 13), 4002: (21, 2, 29), 4003: (1, 3, 72)}
-        days, minutes, seconds = start_offsets.get(rid, (0, 0, 0))
-        started = time - timedelta(days=days) + timedelta(minutes=minutes)
+        history_times = {
+            4001: (time - timedelta(days=1) + timedelta(minutes=1), 13),
+            4002: (time - timedelta(days=20, hours=9) + timedelta(minutes=2), 29),
+            4003: (time - timedelta(days=1) + timedelta(minutes=3), 72),
+        }
+        started, seconds = history_times.get(rid, (time, 0))
         pipeline = {4001: "older-1", 4002: "older-linked", 4003: "older-1"}.get(rid)
         session.add(
             AnalysisRun(

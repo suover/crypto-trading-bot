@@ -72,7 +72,10 @@ beforeEach(() => {
       businessReads.push(path);
       const url = new URL(path, 'http://local');
       if (url.pathname === '/api/v1/operations/analysis-runs') {
-        return json({ scope: overviewScope, items: [], generatedAt: observedAt }, historyStatus);
+        return json(
+          { scope: overviewScope, items: [], generatedAt: observedAt, nextCursor: null },
+          historyStatus,
+        );
       }
       if (url.pathname === '/api/v1/operations/alerts') {
         return json(

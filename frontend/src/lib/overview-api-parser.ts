@@ -238,35 +238,55 @@ export const analysisStages = [
   'AI_RECOMMENDATION',
 ] as const;
 
-export function parseAnalysisRunHistory(raw: string) {
-  return decode(raw, (v) => {
-    const o = object(v);
-    if (!Array.isArray(o.items) || o.items.length > 20) return invalid();
-    const items = o.items.map((entry) => {
-      const run = object(entry);
-      const records = list(run.records, (entry) => {
-        const row = object(entry);
-        return {
-          id: id(row.id),
-          stage: choice(row.stage, analysisStages),
-          status: text(row.status),
-          startedAt: timestamp(row.startedAt),
-          finishedAt: nullable(row.finishedAt, timestamp),
-          recommendations: list(row.recommendations, (item) => {
-            const rec = object(item);
-            return { id: id(rec.id), market: text(rec.market), action: text(rec.action) };
-          }),
-        };
-      });
-      if (!records.length) return invalid();
+function analysisRunHistory(o: Record<string, unknown>) {
+  if (!Array.isArray(o.items) || o.items.length > 20) return invalid();
+  const items = o.items.map((entry) => {
+    const run = object(entry);
+    const records = list(run.records, (entry) => {
+      const row = object(entry);
       return {
-        pipelineRunId: text(run.pipelineRunId),
-        firstStartedAt: timestamp(run.firstStartedAt),
-        records,
+        id: id(row.id),
+        stage: choice(row.stage, analysisStages),
+        status: text(row.status),
+        startedAt: timestamp(row.startedAt),
+        finishedAt: nullable(row.finishedAt, timestamp),
+        recommendations: list(row.recommendations, (item) => {
+          const rec = object(item);
+          return { id: id(rec.id), market: text(rec.market), action: text(rec.action) };
+        }),
       };
     });
-    if (new Set(items.map((run) => run.pipelineRunId)).size !== items.length) return invalid();
-    return { scope: scope(o.scope), items, generatedAt: timestamp(o.generatedAt) };
+    if (!records.length) return invalid();
+    return {
+      pipelineRunId: text(run.pipelineRunId),
+      firstStartedAt: timestamp(run.firstStartedAt),
+      records,
+    };
+  });
+  if (new Set(items.map((run) => run.pipelineRunId)).size !== items.length) return invalid();
+  return { scope: scope(o.scope), items, generatedAt: timestamp(o.generatedAt) };
+}
+
+export const parseAnalysisRunHistory = (raw: string) =>
+  decode(raw, (v) => analysisRunHistory(object(v)));
+
+export function parseAnalysisRunsPage(raw: string) {
+  return decode(raw, (v) => {
+    const o = object(v);
+    const history = analysisRunHistory(o);
+    const nextCursor = nullable(o.nextCursor, (value) => {
+      const cursor = object(value);
+      const pipelineRunId = text(cursor.pipelineRunId);
+      if (pipelineRunId.length > 36 || !pipelineRunId.trim()) return invalid();
+      return { firstStartedAt: timestamp(cursor.firstStartedAt), pipelineRunId };
+    });
+    if (
+      nextCursor &&
+      (history.items.length !== 20 ||
+        history.items.some((run) => run.pipelineRunId === nextCursor.pipelineRunId))
+    )
+      return invalid();
+    return { ...history, nextCursor };
   });
 }
 

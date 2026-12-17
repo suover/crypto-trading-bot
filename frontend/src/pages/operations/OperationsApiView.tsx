@@ -20,6 +20,7 @@ import {
   AlertAnalysisRun,
   AnalysisRunHistory,
   RecommendationAnalysisRun,
+  type AnalysisRunNavigation,
   type ExpandedAnalysisRuns,
 } from './AnalysisRunHistory';
 import './operations.css';
@@ -35,6 +36,7 @@ type OperationsHistoryState = {
   alertPage?: number;
   alert?: { id: string; scope: Scope } | null;
   expandedRuns?: ExpandedAnalysisRuns;
+  runNavigation?: AnalysisRunNavigation;
   recommendationRunFromAnalysis?: boolean;
   recommendationRunScope?: Scope;
 };
@@ -98,7 +100,11 @@ export default function OperationsApiView() {
       />
       <AnalysisRunHistory
         expanded={view.expandedRuns}
-        onExpandedChange={(expandedRuns) => updateView({ expandedRuns })}
+        navigation={view.runNavigation}
+        onExpandedChange={(expandedRuns, runNavigation) =>
+          updateView({ expandedRuns, runNavigation })
+        }
+        onNavigate={(runNavigation) => updateView({ runNavigation })}
       />
       <Panel title="운영 알림" description="알림 전송 상태와 문제 해소 시각은 별도로 표시합니다.">
         <QueryContent query={alerts}>

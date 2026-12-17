@@ -236,7 +236,10 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/portfolio/realized-pnl/{id}/fifo-matches` | 내 봇 매도 주문의 저장된 손익 요약과 FIFO 순서의 매수 주문별 매칭 수량·배분 원가·순액·수수료·실현손익. `{id}`는 매도 주문 ID |
 | `/api/v1/operations/alerts` | 로그인한 거래 사용자의 운영 알림과 전송 상태·해소 시각 |
 | `/api/v1/operations/alerts/{id}/analysis-run` | 내 분석 실패 알림에 연결된 실행과 단계별 기록. 최근 20회 밖의 실행도 조회하며 연결된 기록이 없으면 `items`가 비어 있음 |
-| `/api/v1/operations/analysis-runs` | 내 거래 사용자의 최근 AI 분석 20회와 단계별 상태·시작·종료 시각. 추천 생성 시도마다 해당 실행에서 생성한 추천 중 상세 조회가 가능한 ID·마켓·행동을 반환. 기존 `analysis_runs`, `trade_recommendations` 조회 권한 사용 |
+| `/api/v1/operations/analysis-runs` | 내 거래 사용자의 AI 분석 실행을 20회씩 조회. 기본은 최신 실행이며 단계별 상태·시작·종료 시각과 시도별 추천을 반환 |
+| `/api/v1/operations/recommendations/{id}/analysis-run` | 내 추천을 생성한 실행의 전체 단계 기록. 연결된 실행 기록이 없으면 `items`가 비어 있고, 조회할 수 없는 추천은 404 |
+
+분석 실행 목록의 `from`과 `to`는 선택적 `YYYY-MM-DD`이며 첫 단계 시작일을 한국 시간으로 비교해 양쪽 날짜를 포함합니다. 페이지 끝에 반환되는 `nextCursor`의 `firstStartedAt`과 `pipelineRunId`를 `startAt`과 `startRunId`로 함께 보내면 이전 실행을 조회합니다. 마지막 페이지의 `nextCursor`는 `null`입니다. 범위는 실행 단위로 적용되며 선택된 실행의 재시도와 단계들은 모두 반환합니다. 기존 `analysis_runs`, `trade_recommendations` 조회 권한을 사용합니다.
 
 운영 알림은 `page`(기본 0), `size`(기본 20, 최대 100)로 조회합니다. 생성 시각과 ID 내림차순으로 정렬하며, 세션에 연결된 거래 사용자 ID로 범위를 결정합니다. 응답의 공통 `scope`는 대시보드 설정을 표시하며 알림 소유 범위는 사용자 ID를 기준으로 합니다. 전송 상태·전송 시각·해소 시각은 저장값을 각각 반환합니다. 장기 미확정 알림에 연결된 LIVE 주문을 같은 세션의 주문 이력에서 조회할 수 있으면 `linkedOrderId`를 반환합니다. 조회 가능한 주문이 없거나 다른 유형의 알림이면 이 값은 `null`입니다.
 

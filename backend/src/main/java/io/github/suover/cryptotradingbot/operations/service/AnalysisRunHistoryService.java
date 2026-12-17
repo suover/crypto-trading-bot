@@ -29,7 +29,7 @@ public class AnalysisRunHistoryService {
     private static final QAnalysisRecord RUN = QAnalysisRecord.analysisRecord;
     private static final QOperationalAlertRecord ALERT = QOperationalAlertRecord.operationalAlertRecord;
     private static final DateTimeExpression<Instant> FIRST_START = RUN.startedAt.min();
-    private static final int RECENT_RUNS = 20;
+    private static final int PAGE_SIZE = 20;
     private static final List<String> STAGES = List.of(
             "ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION");
 
@@ -38,6 +38,8 @@ public class AnalysisRunHistoryService {
                               List<RecommendationLink> recommendations) {}
     public record Run(String pipelineRunId, Instant firstStartedAt, List<StageRecord> records) {}
     public record History(Scope scope, List<Run> items, Instant generatedAt) {}
+    public record RunCursor(Instant firstStartedAt, String pipelineRunId) {}
+    public record HistoryPage(Scope scope, List<Run> items, Instant generatedAt, RunCursor nextCursor) {}
 
     private final CurrentTradingScope tradingScope;
     private final JPAQueryFactory query;
@@ -52,11 +54,24 @@ public class AnalysisRunHistoryService {
         this.clock = clock;
     }
 
-    public History recent() {
+    public HistoryPage page(Instant from, Instant toExclusive, RunCursor start) {
         var scope = tradingScope.resolve();
-        var latest = firstStarts(scope).orderBy(FIRST_START.desc(), RUN.pipelineRunId.asc())
-                .limit(RECENT_RUNS).fetch();
-        return history(scope, latest);
+        var starts = firstStarts(scope);
+        // Filter the pipeline's original start, then fetch the complete records for the selected IDs.
+        if (from != null) starts.having(FIRST_START.goe(from));
+        if (toExclusive != null) starts.having(FIRST_START.lt(toExclusive));
+        if (start != null) {
+            Instant time = start.firstStartedAt();
+            starts.having(FIRST_START.lt(time).or(FIRST_START.eq(time).and(RUN.pipelineRunId.goe(start.pipelineRunId()))));
+        }
+        var rows = starts.orderBy(FIRST_START.desc(), RUN.pipelineRunId.asc()).limit(PAGE_SIZE + 1L).fetch();
+        RunCursor next = null;
+        if (rows.size() > PAGE_SIZE) {
+            var firstOlder = rows.get(PAGE_SIZE);
+            next = new RunCursor(firstOlder.get(FIRST_START), firstOlder.get(RUN.pipelineRunId));
+        }
+        var page = history(scope, rows.subList(0, Math.min(rows.size(), PAGE_SIZE)));
+        return new HistoryPage(page.scope(), page.items(), page.generatedAt(), next);
     }
 
     public Optional<History> forFailureAlert(long alertId) {

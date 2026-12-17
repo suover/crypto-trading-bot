@@ -212,14 +212,16 @@ for (const width of [375, 1440]) {
     await operationsGuide.screenshot({ path: testInfo.outputPath('operations-guide.png') });
     const empty = { scope: overviewScope, items: [], generatedAt: observedAt };
     await page.route('**/api/v1/operations/analysis-runs', (route) =>
-      route.fulfill({ json: empty }),
+      route.fulfill({ json: { ...empty, nextCursor: null } }),
     );
     await page.route('**/api/v1/operations/alerts?*', (route) =>
       route.fulfill({ json: { ...empty, page: 0, size: 20, totalPages: 0, totalElements: 0 } }),
     );
     await operationsGuide.getByRole('link', { name: '운영 모니터링 보기' }).click();
     await expect(page).toHaveURL(/\/operations$/);
-    await expect(page.getByRole('heading', { name: '최근 AI 분석 실행 이력' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'AI 분석 실행 이력', exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole('heading', { name: '운영 알림', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });

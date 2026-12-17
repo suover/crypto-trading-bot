@@ -1,16 +1,26 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { EmptyState, Panel } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { elapsedTime } from '@/lib/format';
-import { analysisStages, parseAnalysisRunHistory, sameScope } from '@/lib/overview-api-parser';
+import {
+  analysisStages,
+  parseAnalysisRunHistory,
+  parseAnalysisRunsPage,
+  sameScope,
+} from '@/lib/overview-api-parser';
 import { QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
 import type { Scope } from '@/types/overview-api';
 
 type AnalysisRun = ReturnType<typeof parseAnalysisRunHistory>['items'][number];
+type RunCursor = NonNullable<ReturnType<typeof parseAnalysisRunsPage>['nextCursor']>;
 export type ExpandedAnalysisRuns = { scope: Scope; ids: string[] };
+export type AnalysisRunNavigation = { from: string; to: string; pages: (RunCursor | null)[] };
+const latestRuns: AnalysisRunNavigation = { from: '', to: '', pages: [null] };
 
 const stageNames: Record<(typeof analysisStages)[number], string> = {
   ACCOUNT_SNAPSHOT: '계좌 잔고 수집',
@@ -34,28 +44,150 @@ function stageStatus(status: string) {
 
 export function AnalysisRunHistory({
   expanded,
+  navigation = latestRuns,
   onExpandedChange,
+  onNavigate,
 }: {
   expanded?: ExpandedAnalysisRuns;
-  onExpandedChange: (expanded: ExpandedAnalysisRuns) => void;
+  navigation?: AnalysisRunNavigation;
+  onExpandedChange: (expanded: ExpandedAnalysisRuns, navigation: AnalysisRunNavigation) => void;
+  onNavigate: (navigation: AnalysisRunNavigation) => void;
 }) {
+  const { from, to, pages } = navigation;
+  const cursor = pages.at(-1);
+  const [draft, setDraft] = useState({ from, to });
+  const [error, setError] = useState('');
+  const params = new URLSearchParams();
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  if (cursor) {
+    params.set('startAt', cursor.firstStartedAt);
+    params.set('startRunId', cursor.pipelineRunId);
+  }
+  const search = params.toString();
   const history = useQuery({
     ...accountReadOptions,
-    queryKey: ['operations-analysis-runs-api'],
+    queryKey: ['operations-analysis-runs-api', search],
     queryFn: ({ signal }) =>
-      readAccountApi('/api/v1/operations/analysis-runs', parseAnalysisRunHistory, signal),
+      readAccountApi(
+        search ? `/api/v1/operations/analysis-runs?${search}` : '/api/v1/operations/analysis-runs',
+        parseAnalysisRunsPage,
+        signal,
+      ),
   });
   return (
-    <Panel
-      title="최근 AI 분석 실행 이력"
-      description="첫 단계 기록 시각 기준 최근 20회 · 한국 시간"
-    >
+    <Panel title="AI 분석 실행 이력" description="첫 단계 시작일 기준 · 한 번에 20회 · 한국 시간">
+      <form
+        className="panel-body analysis-run-filters"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft.from && draft.to && draft.from > draft.to) {
+            setError('시작일은 종료일보다 늦을 수 없습니다.');
+            return;
+          }
+          setError('');
+          onNavigate({ ...draft, pages: [null] });
+        }}
+      >
+        <label>
+          시작일 · KST
+          <input
+            className="field"
+            type="date"
+            min="0001-01-01"
+            max="9999-12-31"
+            value={draft.from}
+            onChange={(event) => setDraft({ ...draft, from: event.target.value })}
+          />
+        </label>
+        <label>
+          종료일 · KST
+          <input
+            className="field"
+            type="date"
+            min="0001-01-01"
+            max="9999-12-31"
+            value={draft.to}
+            onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+          />
+        </label>
+        <div className="pagination-actions">
+          <Button type="submit" variant="outline">
+            기간 적용
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setDraft({ from: '', to: '' });
+              setError('');
+              onNavigate(latestRuns);
+            }}
+          >
+            초기화
+          </Button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {(from || to) && (
+          <p className="analysis-run-period small text-muted">
+            조회 기간 {from || '시작일 제한 없음'} ~ {to || '종료일 제한 없음'}
+          </p>
+        )}
+      </form>
       <QueryContent query={history}>
         {(data) => {
-          if (data.items.length === 0) return <EmptyState title="기록된 AI 분석 실행이 없습니다" />;
+          const first = data.items.at(0);
+          // Keep the first displayed run as the page start when the list is restored.
+          const anchoredPages =
+            cursor || !first
+              ? pages
+              : [
+                  {
+                    firstStartedAt: first.firstStartedAt,
+                    pipelineRunId: first.pipelineRunId,
+                  },
+                ];
+          const older = data.nextCursor;
           const openIds = expanded && sameScope(expanded.scope, data.scope) ? expanded.ids : [];
           return (
             <div className="panel-body">
+              {!first && (
+                <EmptyState
+                  title={
+                    from || to
+                      ? '해당 기간에 기록된 AI 분석 실행이 없습니다'
+                      : '기록된 AI 분석 실행이 없습니다'
+                  }
+                />
+              )}
+              {(pages.length > 1 || older) && (
+                <nav
+                  className="pagination analysis-run-pagination"
+                  aria-label="분석 실행 페이지 이동"
+                >
+                  <span>{pages.length} 페이지</span>
+                  <div className="pagination-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pages.length === 1}
+                      onClick={() => onNavigate({ ...navigation, pages: pages.slice(0, -1) })}
+                    >
+                      더 최근 실행
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!older}
+                      onClick={() =>
+                        older && onNavigate({ ...navigation, pages: [...anchoredPages, older] })
+                      }
+                    >
+                      이전 실행
+                    </Button>
+                  </div>
+                </nav>
+              )}
               {data.items.map((run) => {
                 const isOpen = openIds.includes(run.pipelineRunId);
                 return (
@@ -66,7 +198,10 @@ export function AnalysisRunHistory({
                         const ids = isOpen
                           ? openIds.filter((id) => id !== run.pipelineRunId)
                           : [...openIds, run.pipelineRunId];
-                        onExpandedChange({ scope: data.scope, ids });
+                        onExpandedChange(
+                          { scope: data.scope, ids },
+                          { ...navigation, pages: anchoredPages },
+                        );
                       }}
                     >
                       <Time value={run.firstStartedAt} />
