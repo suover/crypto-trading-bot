@@ -9,13 +9,22 @@ import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisQuery.Paginat
 import io.github.suover.cryptotradingbot.portfolio.entity.AccountActivitySyncRecord;
 import io.github.suover.cryptotradingbot.portfolio.entity.QAccountActivitySyncRecord;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AccountActivityReadRepository {
     private static final QAccountActivityRecord A = QAccountActivityRecord.accountActivityRecord;
     private final JPAQueryFactory query;
-    public AccountActivityReadRepository(JPAQueryFactory query) { this.query = query; }
+    private final JdbcClient jdbc;
+    public AccountActivityReadRepository(JPAQueryFactory query, JdbcClient jdbc) {
+        this.query = query;
+        this.jdbc = jdbc;
+    }
+
+    private record OrderLink(long activityId, long orderId) {}
 
     private BooleanExpression filter(Scope scope, String type) {
         // Transfers are account-wide and do not carry a trading pair.
@@ -30,6 +39,24 @@ public class AccountActivityReadRepository {
     public List<AccountActivityRecord> activities(Scope scope, String type, Pagination pagination) {
         return query.selectFrom(A).where(filter(scope, type)).orderBy(A.occurredAt.desc(), A.id.desc())
                 .offset((long) pagination.page() * pagination.size()).limit(pagination.size()).fetch();
+    }
+
+    public Map<Long, Long> linkedLiveOrders(Scope scope, List<Long> activityIds) {
+        if (activityIds.isEmpty()) return Map.of();
+        // Count all owned LIVE records for this UUID before checking the market and side.
+        return jdbc.sql("""
+                    SELECT a.id, min(o.id)
+                    FROM account_activities a
+                    JOIN order_logs o ON o.exchange_order_id = a.exchange_activity_id
+                        AND o.user_id = a.user_id AND o.exchange = a.exchange AND o.trading_mode = 'LIVE'
+                    WHERE a.id IN (:activityIds) AND a.user_id = :userId AND a.exchange = 'UPBIT'
+                        AND a.activity_type = 'ORDER' AND a.origin = 'BOT'
+                    GROUP BY a.id
+                    HAVING count(*) = 1 AND bool_and(coalesce(o.market = a.market AND o.side = a.side, false))
+                    """)
+                .param("activityIds", activityIds).param("userId", scope.tradingUserId())
+                .query((row, index) -> new OrderLink(row.getLong(1), row.getLong(2))).list().stream()
+                .collect(Collectors.toMap(OrderLink::activityId, OrderLink::orderId));
     }
 
     public List<AccountActivitySyncRecord> syncStates(Scope scope) {

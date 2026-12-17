@@ -343,16 +343,19 @@ export function parseActivityPage(raw: string) {
         completedAt: nullable(o.completedAt, timestamp),
       };
       const activityType = choice(o.activityType, ['ORDER', 'DEPOSIT', 'WITHDRAWAL'] as const);
-      if (activityType === 'ORDER')
+      if (activityType === 'ORDER') {
+        const origin = choice(o.origin, ['BOT', 'EXTERNAL'] as const);
         return {
           ...common,
           activityType,
           market: text(o.market),
           side: choice(o.side, ['BUY', 'SELL'] as const),
-          origin: choice(o.origin, ['BOT', 'EXTERNAL'] as const),
+          origin,
+          linkedOrderId: origin === 'BOT' ? nullable(o.linkedOrderId ?? null, id) : null,
           executedQuantity: nullable(o.executedQuantity, decimal),
           executedFundsKrw: nullable(o.executedFundsKrw, decimal),
         };
+      }
       return {
         ...common,
         activityType,

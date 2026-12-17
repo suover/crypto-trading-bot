@@ -14,7 +14,8 @@ export function useLinkedOrderNavigation() {
     if (
       state?.orderDetailFromAnalysis === true ||
       state?.orderDetailFromFifo === true ||
-      state?.orderDetailFromOperations === true
+      state?.orderDetailFromOperations === true ||
+      state?.orderDetailFromActivity === true
     ) {
       void navigate(-1);
       return;

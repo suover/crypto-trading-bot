@@ -203,11 +203,31 @@ class PortfolioHistoryPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(ACTIVITIES).session(session).param("type", "WITHDRAWAL"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(ACTIVITIES).session(other))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(28))
                 .andExpect(jsonPath("$.items[0].currency").value("XRP"))
                 .andExpect(jsonPath("$.items[0].completedAt").value(nullValue()));
         mvc.perform(get(ACTIVITIES).session(session).param("type", "anything")).andExpect(status().isBadRequest());
         mvc.perform(get(ACTIVITIES).session(session).param("type", "ORDER", "DEPOSIT")).andExpect(status().isBadRequest());
+        assertOnlyTheExactLiveActivityLinks(session, other);
+    }
+
+    private void assertOnlyTheExactLiveActivityLinks(MockHttpSession admin, MockHttpSession owner) throws Exception {
+        var response = mvc.perform(get(ACTIVITIES).session(owner).param("type", "ORDER").param("size", "30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(27))
+                .andExpect(jsonPath("$.items[26].id").value("11100"))
+                .andExpect(jsonPath("$.items[26].linkedOrderId").value("9701"));
+        // Another LIVE record with the same UUID, MOCK, foreign owner, foreign venue,
+        // invalid recommendation ownership and no exact match all leave the link absent.
+        for (int i = 0; i < 26; i++) {
+            response.andExpect(jsonPath("$.items[" + i + "].linkedOrderId").value(nullValue()));
+        }
+        var body = response.andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("fixture-private-order-", "exchangeOrderId", "exchangeActivityId");
+        mvc.perform(get(ACTIVITIES).session(admin).param("type", "ORDER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].linkedOrderId").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].linkedOrderId").value(nullValue()));
     }
 
     @Test void realizedPnlUsesStoredFifoResultsAndScopedSourceOrders() throws Exception {

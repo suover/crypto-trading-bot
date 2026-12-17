@@ -230,7 +230,7 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | `/api/v1/ai-trade-analysis/recommendations/{id}/candidates` | 추천에 연결된 당시 후보 목록 |
 | `/api/v1/portfolio/orders` | 로그인 사용자의 봇 주문 이력, 요청 값과 누적 체결 값 |
 | `/api/v1/portfolio/orders/{id}/fills` | 해당 주문에 저장된 개별 체결 수량·가격·금액과 원장 기록 시각 |
-| `/api/v1/portfolio/activities` | 내 업비트 종료 주문·입금·출금. `type=ORDER`, `DEPOSIT`, `WITHDRAWAL`로 필터링하며 생략하면 전체 조회. [계좌 활동 조회 권한](scripts/account_activity_permissions.sql) 필요 |
+| `/api/v1/portfolio/activities` | 내 업비트 종료 주문·입금·출금. `type=ORDER`, `DEPOSIT`, `WITHDRAWAL`로 필터링하며 생략하면 전체 조회. 거래소 ID가 내 LIVE 주문 한 건과 일치하는 봇 주문은 `linkedOrderId`를 반환합니다. [계좌 활동 조회 권한](scripts/account_activity_permissions.sql) 필요 |
 | `/api/v1/portfolio/activities/sync-status` | 로그인 사용자의 업비트 주문·입금·출금별 저장된 마지막 수집 결과와 시도·성공 시각. 기록이 있는 유형만 반환 |
 | `/api/v1/portfolio/realized-pnl` | 내 UPBIT KRW 봇 매도별 FIFO 매칭 수량·상태·인식 손익 및 연결 주문 요약 |
 | `/api/v1/portfolio/realized-pnl/{id}/fifo-matches` | 내 봇 매도 주문의 저장된 손익 요약과 FIFO 순서의 매수 주문별 매칭 수량·배분 원가·순액·수수료·실현손익. `{id}`는 매도 주문 ID |

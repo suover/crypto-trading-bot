@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,11 +59,12 @@ public class PortfolioHistoryService {
 
     public record Activity(String id, String activityType, String origin, String market, String currency,
                            String side, String state, String transferAmount, String executedQuantity,
-                           String executedFundsKrw, Instant occurredAt, Instant completedAt) {
-        static Activity from(AccountActivityRecord r) {
+                           String executedFundsKrw, Instant occurredAt, Instant completedAt, String linkedOrderId) {
+        static Activity from(AccountActivityRecord r, Long linkedOrderId) {
             return new Activity(r.getId().toString(), r.getActivityType(), r.getOrigin(), r.getMarket(),
                     r.getCurrency(), r.getSide(), r.getState(), "ORDER".equals(r.getActivityType()) ? null : decimal(r.getAmount()),
-                    decimal(r.getExecutedQuantity()), decimal(r.getExecutedFundsKrw()), r.getOccurredAt(), r.getCompletedAt());
+                    decimal(r.getExecutedQuantity()), decimal(r.getExecutedFundsKrw()), r.getOccurredAt(), r.getCompletedAt(),
+                    linkedOrderId == null ? null : linkedOrderId.toString());
         }
     }
 
@@ -97,7 +99,15 @@ public class PortfolioHistoryService {
 
     public Page<Activity> activities(String type, Pagination pagination) {
         var scope = tradingScope.resolve();
-        var rows = activities.activities(scope, type, pagination).stream().map(Activity::from).toList();
+        var records = activities.activities(scope, type, pagination);
+        var links = activities.linkedLiveOrders(scope, records.stream()
+                .filter(r -> "ORDER".equals(r.getActivityType()) && "BOT".equals(r.getOrigin()))
+                .map(AccountActivityRecord::getId).toList());
+        var readableIds = Set.copyOf(orders.liveOrderIds(scope, List.copyOf(links.values())));
+        var rows = records.stream().map(r -> {
+            Long orderId = links.get(r.getId());
+            return Activity.from(r, orderId != null && readableIds.contains(orderId) ? orderId : null);
+        }).toList();
         long total = activities.count(scope, type);
         return new Page<>(responseScope(scope), rows, pagination.page(), pagination.size(), total,
                 Math.ceilDiv(total, pagination.size()), clock.instant());

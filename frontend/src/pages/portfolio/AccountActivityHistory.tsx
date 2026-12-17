@@ -1,6 +1,7 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { EmptyState, Panel } from '@/components/common';
+import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneySummary, moneyText } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
@@ -95,8 +96,18 @@ function ActivitySyncStatus({
 }
 
 export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scope }) {
-  const [type, setType] = useState<ActivityType | ''>('');
-  const [page, setPage] = useState(0);
+  const { pathname, search, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const { activityType: type = '', activityPage: page = 0 } = (state ?? {}) as {
+    activityType?: ActivityType | '';
+    activityPage?: number;
+  };
+  function updateActivityList(activityType: ActivityType | '', activityPage: number) {
+    void navigate(
+      { pathname, search, hash },
+      { replace: true, preventScrollReset: true, state: { activityType, activityPage } },
+    );
+  }
   const query = useQuery({
     ...accountReadOptions,
     queryKey: ['portfolio-api', 'activities', type, page],
@@ -111,10 +122,7 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
         활동 유형{' '}
         <select
           value={type}
-          onChange={(e) => {
-            setPage(0);
-            setType(e.target.value as ActivityType | '');
-          }}
+          onChange={(e) => updateActivityList(e.target.value as ActivityType | '', 0)}
         >
           <option value="">전체</option>
           {Object.entries(labels).map(([value, label]) => (
@@ -156,6 +164,18 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                             <span className="table-subtext">
                               {row.origin === 'BOT' ? '봇 주문' : '외부 주문'}
                             </span>
+                          )}
+                          {row.activityType === 'ORDER' && row.linkedOrderId && (
+                            <div className="table-subtext">
+                              <Link
+                                className="text-button"
+                                to={linkedOrderPath(row.linkedOrderId)}
+                                state={{ orderDetailFromActivity: true, orderScope: data.scope }}
+                                aria-label={`${row.market} 주문 ${row.linkedOrderId} 상세 보기`}
+                              >
+                                주문 상세 보기
+                              </Link>
+                            </div>
                           )}
                         </td>
                         <td>
@@ -204,7 +224,11 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
             ) : (
               <EmptyState title={`저장된 ${type ? labels[type] : '계좌 활동'} 내역이 없습니다`} />
             )}
-            <Pages data={data} label="계좌 활동" change={setPage} />
+            <Pages
+              data={data}
+              label="계좌 활동"
+              change={(next) => updateActivityList(type, next)}
+            />
           </>
         )}
       </QueryContent>

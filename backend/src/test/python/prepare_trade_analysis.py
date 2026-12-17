@@ -277,7 +277,7 @@ def prepare_trade_analysis(session, time):
                 quantity=Decimal("2"),
                 price=Decimal("5000"),
                 status=status,
-                exchange_order_id="fixture-private-exchange-id",
+                exchange_order_id=f"fixture-private-order-{9702 if oid == 9707 else oid}",
                 raw_response={"private": "fixture-private-audit"},
                 error_message="fixture-private-audit",
                 executed_quantity=Decimal("1") if oid == 9701 else None,

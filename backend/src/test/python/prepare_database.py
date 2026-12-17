@@ -401,6 +401,26 @@ def prepare_account_activities(session, time):
             )
         )
 
+    # These rows belong to the second login and push its uniquely linked order to page two.
+    tested_orders = (9701, 9702, 9703, 9704, 9705, 9706, 9999)
+    for i, order_id in enumerate((*tested_orders, *range(20))):
+        session.add(
+            AccountActivity(
+                id=11100 + i,
+                user_id=20,
+                exchange="UPBIT",
+                source_type="UPBIT_CLOSED_ORDER",
+                activity_type="ORDER",
+                origin="BOT" if order_id in tested_orders else "EXTERNAL",
+                exchange_activity_id=f"fixture-private-order-{order_id}",
+                market="KRW-ETH" if order_id == 9706 else "KRW-BTC",
+                side="SELL" if order_id == 9702 else "BUY",
+                state="done",
+                executed_quantity=Decimal("1"),
+                occurred_at=time - timedelta(days=2 if order_id == 9701 else 1),
+            )
+        )
+
 
 def prepare_overview(session, time):
     """Separate IDs; do not alter Research fixtures or create any production data."""

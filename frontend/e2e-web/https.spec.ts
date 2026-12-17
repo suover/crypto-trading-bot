@@ -150,6 +150,46 @@ async function verifyOperationsRecommendationReturn(page: Page) {
   await page.setViewportSize(originalViewport);
 }
 
+async function verifyActivityOrderReturn(page: Page) {
+  const viewport = page.viewportSize()!;
+  const filter = page.getByLabel('활동 유형');
+  const table = page.getByRole('table', { name: '내 계좌 활동' });
+  const link = table.getByRole('link', { name: 'KRW-BTC 주문 9701 상세 보기' });
+  const pages = page.getByRole('navigation', { name: '계좌 활동 페이지 이동' });
+  const detail = page.getByRole('dialog', { name: '주문 9701 체결 상세' });
+
+  await filter.selectOption('ORDER');
+  await expect(pages).toContainText('1 / 2');
+  await expect(table.getByRole('link')).toHaveCount(0);
+  await pages.getByRole('button', { name: '다음 계좌 활동 페이지' }).click();
+  await expect(link).toBeVisible();
+  await expect(table.getByRole('link')).toHaveCount(1);
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const exit of ['back', 'close'] as const) {
+      await link.click();
+      const fills = detail.getByRole('table', { name: '개별 체결 내역' });
+      await expect(fills.getByRole('cell', { name: '375원', exact: true })).toBeVisible();
+      await expect(detail).toContainText('LIVE');
+      if (exit === 'back') {
+        await detail.screenshot({
+          path: test.info().outputPath(`activity-order-detail-${width}.png`),
+        });
+        await page.goBack();
+      } else {
+        await detail.getByRole('button', { name: '닫기', exact: true }).click();
+      }
+      await expect(page).toHaveURL(/\/portfolio\?tab=activities$/);
+      await expect(filter).toHaveValue('ORDER');
+      await expect(pages).toContainText('2 / 2');
+      await expect(link).toBeVisible();
+    }
+    await link.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath(`activity-order-return-${width}.png`) });
+  }
+  await page.setViewportSize(viewport);
+}
+
 test('real HTTPS guest → own data → reload → logout → demo', async ({ page, context }) => {
   test.setTimeout(60_000);
   const errors: string[] = [];
@@ -467,7 +507,7 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   await page.goto('/portfolio');
   await page.getByRole('button', { name: '계좌 활동' }).click();
   const activities = page.getByRole('table', { name: '내 계좌 활동' });
-  await expect(activities.getByRole('row')).toHaveCount(2);
+  await expect(activities.getByRole('row')).toHaveCount(21);
   const syncStates = page.getByRole('table', { name: '유형별 마지막 동기화' });
   await expect(syncStates.getByRole('row', { name: /출금/ })).toContainText(
     '업비트 조회 권한 부족',
@@ -475,6 +515,8 @@ test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation a
   await expect(syncStates.getByRole('row', { name: /입금/ })).toContainText('동기화 기록 없음');
   await expect(activities).toContainText('0.0000000001 XRP');
   await expect(activities).toContainText('처리 중');
+  await test.step('open only the exact LIVE order and restore activity filters and page', () =>
+    verifyActivityOrderReturn(page));
   await page.getByRole('button', { name: '주문·체결 이력' }).click();
   const orders = page.getByRole('table', { name: '봇 주문 이력' });
   await orders.getByRole('button', { name: '주문 9701 체결 상세' }).click();
