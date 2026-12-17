@@ -273,15 +273,18 @@ export const parseOperationalAlerts = (raw: string): Page<OperationalAlert> =>
       v,
       (x) => {
         const o = object(x);
+        const alertType = choice(o.alertType, ['PIPELINE_FAILURE', 'STALE_LIVE_ORDER']);
         return {
           id: id(o.id),
-          alertType: choice(o.alertType, ['PIPELINE_FAILURE', 'STALE_LIVE_ORDER']),
+          alertType,
           severity: choice(o.severity, ['WARNING', 'CRITICAL']),
           message: text(o.message),
           deliveryStatus: choice(o.deliveryStatus, ['PENDING', 'SENT', 'FAILED']),
           sentAt: nullable(o.sentAt, timestamp),
           resolvedAt: nullable(o.resolvedAt, timestamp),
           createdAt: timestamp(o.createdAt),
+          linkedOrderId:
+            alertType === 'STALE_LIVE_ORDER' ? nullable(o.linkedOrderId ?? null, id) : null,
         };
       },
       100,

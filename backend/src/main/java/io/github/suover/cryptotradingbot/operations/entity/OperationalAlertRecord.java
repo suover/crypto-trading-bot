@@ -15,6 +15,7 @@ public class OperationalAlertRecord {
     @Column(name = "user_id") private Long userId;
     @Column(name = "alert_type") private String alertType;
     @Column(name = "pipeline_run_id") private String pipelineRunId;
+    @Column(name = "order_log_id") private Long orderLogId;
     @Column private String severity;
     @Column(name = "safe_message") private String safeMessage;
     @Column(name = "delivery_status") private String deliveryStatus;

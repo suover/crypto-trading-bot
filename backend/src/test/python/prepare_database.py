@@ -209,20 +209,48 @@ def main():
                 alert_type="STALE_LIVE_ORDER" if sent else "PIPELINE_FAILURE",
                 severity="WARNING" if sent else "CRITICAL",
                 pipeline_run_id=pipeline,
+                order_log_id=order_id,
                 safe_message=message,
                 dedup_key=f"private-alert-key-{alert_id}",
                 delivery_status="SENT" if sent else "FAILED",
                 sent_at=time + timedelta(minutes=1) if sent else None,
                 resolved_at=time + timedelta(minutes=2) if alert_id == 9101 else None,
-                created_at=time - timedelta(minutes=1) if alert_id == 9105 else time,
+                created_at=time - timedelta(minutes=1)
+                if alert_id in (9105, 9107, 9108, 9109, 9110)
+                else time,
             )
-            for alert_id, user_id, sent, message, pipeline in (
-                (9101, 1, True, "Fixture resolved order alert", None),
-                (9102, 1, False, "Fixture analysis failure", "older-19"),
-                (9103, 20, True, "Fixture other account alert", None),
-                (9104, None, False, "Fixture unassigned alert", "older-19"),
-                (9105, 1, False, "Fixture failure without a linked run", "other-only"),
-                (9106, 22, False, "Fixture failure without a pipeline ID", None),
+            for alert_id, user_id, sent, message, pipeline, order_id in (
+                (9101, 1, True, "Fixture resolved order alert", None, None),
+                (9102, 1, False, "Fixture analysis failure", "older-19", None),
+                (9103, 20, True, "Fixture other account alert", None, 9702),
+                (9104, None, False, "Fixture unassigned alert", "older-19", None),
+                (
+                    9105,
+                    1,
+                    False,
+                    "Fixture failure without a linked run",
+                    "other-only",
+                    None,
+                ),
+                (9106, 22, False, "Fixture failure without a pipeline ID", None, None),
+                (9107, 20, True, "Fixture alert without an order", None, None),
+                (
+                    9108,
+                    20,
+                    True,
+                    "Fixture alert with an out-of-scope order",
+                    None,
+                    9712,
+                ),
+                (9109, 20, True, "Fixture alert with a mock order", None, 9703),
+                (
+                    9110,
+                    20,
+                    False,
+                    "Fixture analysis with an order reference",
+                    "other-only",
+                    9702,
+                ),
             )
         )
         session.commit()

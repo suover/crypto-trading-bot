@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
 import {
   Dialog,
@@ -9,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { accountReadOptions } from '@/hooks/use-overview-api';
+import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { parseOperationalAlerts } from '@/lib/overview-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
@@ -95,6 +97,21 @@ export default function OperationsApiView() {
                                 >
                                   실행 상세 보기
                                 </button>
+                              </div>
+                            )}
+                            {alert.alertType === 'STALE_LIVE_ORDER' && (
+                              <div className="table-subtext">
+                                {alert.linkedOrderId ? (
+                                  <Link
+                                    className="text-button"
+                                    to={linkedOrderPath(alert.linkedOrderId)}
+                                    state={{ orderDetailFromOperations: true }}
+                                  >
+                                    주문 상세 보기
+                                  </Link>
+                                ) : (
+                                  '연결된 주문 기록이 없습니다'
+                                )}
                               </div>
                             )}
                           </td>

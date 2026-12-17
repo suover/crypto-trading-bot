@@ -13,6 +13,7 @@ export interface OperationalAlert {
   sentAt: string | null;
   resolvedAt: string | null;
   createdAt: string;
+  linkedOrderId: string | null;
 }
 export interface Portfolio {
   snapshotId: string;

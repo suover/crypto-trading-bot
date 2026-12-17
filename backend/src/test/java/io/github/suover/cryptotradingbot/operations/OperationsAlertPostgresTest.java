@@ -40,10 +40,43 @@ class OperationsAlertPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(ALERTS).session(adminSession(mvc, "fixture-other")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope.userId").value("20"))
-                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalElements").value(5))
                 .andExpect(jsonPath("$.items[0].id").value("9103"))
                 .andExpect(jsonPath("$.items[0].deliveryStatus").value("SENT"))
                 .andExpect(jsonPath("$.items[0].resolvedAt").value(nullValue()));
+    }
+
+    @Test void linksOnlyReadableLiveOrdersAndLooksUpTheOrderOutsideTheFirstPage() throws Exception {
+        var session = adminSession(mvc, "fixture-other");
+        String body = mvc.perform(get(ALERTS).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value("9103"))
+                .andExpect(jsonPath("$.items[0].linkedOrderId").value("9702"))
+                .andExpect(jsonPath("$.items[1].id").value("9110"))
+                .andExpect(jsonPath("$.items[1].linkedOrderId").value(nullValue()))
+                .andExpect(jsonPath("$.items[2].id").value("9109"))
+                .andExpect(jsonPath("$.items[2].linkedOrderId").value(nullValue()))
+                .andExpect(jsonPath("$.items[3].id").value("9108"))
+                .andExpect(jsonPath("$.items[3].linkedOrderId").value(nullValue()))
+                .andExpect(jsonPath("$.items[4].id").value("9107"))
+                .andExpect(jsonPath("$.items[4].linkedOrderId").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("9712", "9703", "orderLogId");
+
+        String orders = "/api/v1/portfolio/orders";
+        mvc.perform(get(orders).session(session).param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value("9703"));
+        mvc.perform(get(orders).session(session).param("orderId", "9702"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value("9702"))
+                .andExpect(jsonPath("$.items[0].status").value("LIVE_UNKNOWN"));
+        var otherSession = adminSession(mvc);
+        mvc.perform(get(ALERTS).session(otherSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id == '9103')]").isEmpty());
+        mvc.perform(get(orders).session(otherSession).param("orderId", "9702"))
+                .andExpect(status().isNotFound());
     }
 
     @Test void requiresSessionAndRejectsWritesAndScopeOrPaginationOverrides() throws Exception {

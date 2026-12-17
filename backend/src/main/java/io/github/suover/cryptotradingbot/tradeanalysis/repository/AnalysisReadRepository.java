@@ -130,6 +130,10 @@ public class AnalysisReadRepository {
     public boolean containsOrder(Scope scope, long orderId) {
         return ownedOrders(scope, O.id).where(O.id.eq(orderId)).fetchOne() != null;
     }
+    public List<Long> liveOrderIds(Scope scope, List<Long> orderIds) {
+        if (orderIds.isEmpty()) return List.of();
+        return ownedOrders(scope, O.id).where(O.id.in(orderIds), O.tradingMode.eq("LIVE")).fetch();
+    }
     private <T> JPAQuery<T> ownedRealizedSells(Scope scope, Expression<T> projection) {
         return ownedOrders(scope, projection).join(S).on(S.sourceSellOrderLogId.eq(O.id))
                 .where(S.userId.eq(O.userId), S.exchange.eq(O.exchange), S.market.eq(O.market),

@@ -191,6 +191,64 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   expect(errors).toEqual([]);
 });
 
+async function verifyStaleOrderAlert(page: Page) {
+  const ordersApi = '/api/v1/portfolio/orders';
+  const orderId = '9702';
+  const firstId = 970200;
+  const lastId = 970219;
+  orderPageFixture(orderId, firstId, lastId, 'insert');
+  try {
+    const firstPage = await page.request.get(ordersApi + '?page=0&size=20');
+    expect(firstPage.status()).toBe(200);
+    const { items } = await firstPage.json();
+    expect(items).toHaveLength(20);
+    expect(items).not.toContainEqual(expect.objectContaining({ id: orderId }));
+
+    await page.goto('/operations');
+    const alerts = page.getByRole('table', { name: '내 운영 알림' });
+    const openOrder = alerts
+      .getByRole('row', { name: /Fixture other account alert/ })
+      .getByRole('link', { name: '주문 상세 보기' });
+    for (const message of [
+      'Fixture alert without an order',
+      'Fixture alert with an out-of-scope order',
+      'Fixture alert with a mock order',
+    ]) {
+      const row = alerts.getByRole('row').filter({ hasText: message });
+      await expect(row).toContainText('연결된 주문 기록이 없습니다');
+      await expect(row.getByRole('link')).toHaveCount(0);
+    }
+    await expect(alerts.getByText('Fixture resolved order alert')).toHaveCount(0);
+    const analysis = alerts.getByRole('row', { name: /Fixture analysis with an order reference/ });
+    await expect(analysis.getByRole('button', { name: '실행 상세 보기' })).toBeVisible();
+    await expect(analysis.getByRole('link')).toHaveCount(0);
+
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(openOrder).toHaveAttribute('href', '/portfolio?tab=orders&order=9702');
+      const lookup = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === ordersApi && url.searchParams.get('orderId') === orderId;
+      });
+      await openOrder.click();
+      expect((await lookup).status()).toBe(200);
+      const detail = page.getByRole('dialog', { name: '주문 9702 체결 상세' });
+      await expect(detail).toContainText('KRW-BTC · SELL · LIVE');
+      await expect(detail.getByRole('heading', { name: '개별 체결 내역' })).toBeVisible();
+      await detail.screenshot({ path: test.info().outputPath(`stale-order-detail-${width}.png`) });
+      if (width === 1440) {
+        await page.goBack();
+      } else {
+        await detail.getByRole('button', { name: '닫기', exact: true }).click();
+      }
+      await expect(page).toHaveURL(/\/operations$/);
+      await expect(openOrder).toBeVisible();
+    }
+  } finally {
+    orderPageFixture(orderId, firstId, lastId, 'remove');
+  }
+}
+
 test('HTTPS enforces CSRF, session rotation, scoped reads, logout invalidation and no writes', async ({
   page,
 }) => {
@@ -569,6 +627,10 @@ for (const flow of [
       await expect(trigger).toBeVisible();
     } finally {
       orderPageFixture(flow.order, firstId, nextId, 'remove');
+    }
+    if (flow.tab === 'orders') {
+      await test.step('an owned stale-order alert opens the off-page order and returns to operations', () =>
+        verifyStaleOrderAlert(page));
     }
   });
 
