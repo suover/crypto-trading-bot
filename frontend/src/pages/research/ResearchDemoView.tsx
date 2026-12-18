@@ -32,6 +32,7 @@ import type {
   ResearchPolicyCandidate,
 } from '../../types/dashboard';
 import './research.css';
+import './research-provenance.css';
 
 const weightLabels: Record<keyof RankingWeights, string> = {
   liquidity: 'Liquidity',

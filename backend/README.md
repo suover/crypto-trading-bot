@@ -97,6 +97,8 @@ ON public.order_logs TO backend_reader;
 
 **운영 알림 조회**에는 [운영 알림 권한 SQL](scripts/operations_alert_permissions.sql)을 적용합니다. 분석 실패 알림의 실행 상세에는 `public.operational_alerts.pipeline_run_id`, 장기 미확정 주문의 상세 연결에는 `public.operational_alerts.order_log_id`의 `SELECT` 권한이 필요합니다. 기존 운영 알림 권한을 적용한 DB에도 배포 전에 이 SQL을 다시 적용합니다.
 
+**분석 실행의 시장 후보 선정 정책 조회**에는 배포 전에 [분석 실행 정책 권한 SQL](scripts/analysis_run_policy_permissions.sql)을 적용합니다. 같은 시도의 Replay 조회는 기존 `public.strategy_replay_snapshots` 조회 권한을 사용합니다.
+
 이는 DB 관리자가 대상 환경과 기존 권한을 검토한 뒤 적용할 예시입니다. 새 테이블의 callback token, Telegram 식별정보, raw 응답·자유형 error message 컬럼은 부여하지 않습니다. 기존 `trade_recommendations`는 전체 SELECT를 유지하지만 API Entity/DTO에서 `ai_response`를 제외합니다. 상세 계약은 [AI Trade Analysis Read API v1](docs/AI_TRADE_ANALYSIS_READ_API_V1.md)을 참고하세요.
 
 계정 등록용 `dashboard_auth_writer`도 준비합니다. 역할이 이미 있으면 `CREATE ROLE`을 건너뜁니다. 새 비밀번호는 psql의 `\password` 프롬프트에 입력합니다.

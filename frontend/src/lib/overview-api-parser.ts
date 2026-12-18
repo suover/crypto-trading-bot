@@ -244,12 +244,28 @@ function analysisRunHistory(o: Record<string, unknown>) {
     const run = object(entry);
     const records = list(run.records, (entry) => {
       const row = object(entry);
+      const stage = choice(row.stage, analysisStages);
       return {
         id: id(row.id),
-        stage: choice(row.stage, analysisStages),
+        stage,
         status: text(row.status),
         startedAt: timestamp(row.startedAt),
         finishedAt: nullable(row.finishedAt, timestamp),
+        rankingPolicy:
+          stage === 'MARKET_UNIVERSE'
+            ? nullable(row.rankingPolicy ?? null, (value) => {
+                const policy = object(value);
+                return {
+                  mode: nullable(policy.mode ?? null, (mode) =>
+                    choice(mode, ['BASELINE', 'FULL_LIVE'] as const),
+                  ),
+                  universeMode: nullable(policy.universeMode ?? null, (mode) =>
+                    choice(mode, ['STATIC', 'DYNAMIC'] as const),
+                  ),
+                  replaySnapshotId: nullable(policy.replaySnapshotId ?? null, id),
+                };
+              })
+            : null,
         recommendations: list(row.recommendations, (item) => {
           const rec = object(item);
           return { id: id(rec.id), market: text(rec.market), action: text(rec.action) };

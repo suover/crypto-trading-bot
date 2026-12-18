@@ -65,6 +65,9 @@
 .analysis-source-attempt th .table-subtext:last-child {
   color: var(--primary);
 }
+.analysis-ranking-policy .text-button {
+  white-space: nowrap;
+}
 
 .operations-alert-message {
   min-width: 16rem;
@@ -82,10 +85,13 @@
   }
   .analysis-stage-table th:nth-child(3),
   .analysis-stage-table th:nth-child(4) {
-    width: 21%;
+    width: 20%;
+  }
+  .analysis-stage-table th:nth-child(2) {
+    width: 29%;
   }
   .analysis-stage-table th:last-child {
-    width: 18%;
+    width: 15%;
   }
   .data-table.analysis-stage-table tr > :is(th, td) {
     padding-inline: 4px;

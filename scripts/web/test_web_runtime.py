@@ -166,6 +166,8 @@ def main():
             f"type=bind,source={ROOT / 'backend/scripts/portfolio_pnl_permissions.sql'},target=/workspace/backend/scripts/portfolio_pnl_permissions.sql,readonly",
             "--mount",
             f"type=bind,source={ROOT / 'backend/scripts/operations_alert_permissions.sql'},target=/workspace/backend/scripts/operations_alert_permissions.sql,readonly",
+            "--mount",
+            f"type=bind,source={ROOT / 'backend/scripts/analysis_run_policy_permissions.sql'},target=/workspace/backend/scripts/analysis_run_policy_permissions.sql,readonly",
             "-e",
             "BACKEND_TEST_MIGRATION_URL=postgresql+psycopg://fixture_owner:fixture-only@fixture-db:5432/backend_fixture",
             "-e",

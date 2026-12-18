@@ -6,6 +6,7 @@ import {
   overviewScope,
   overviewSummary,
 } from '../src/test/overview-api-fixtures';
+import { referenceId, snapshotWeightsBody } from '../src/test/research-api-fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
@@ -224,6 +225,94 @@ for (const width of [375, 1440]) {
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: '운영 알림', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test(`shows ranking policy per market selection attempt at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const attempt = {
+      stage: 'MARKET_UNIVERSE',
+      status: 'SUCCESS',
+      startedAt: observedAt,
+      finishedAt: '2026-01-04T00:00:02Z',
+      recommendations: [],
+    };
+    const pipelineRunId = 'fixture-policy-retries';
+    const empty = { scope: overviewScope, generatedAt: observedAt, items: [] };
+    await page.route(/\/api\/v1\/operations\/analysis-runs(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        json: {
+          ...empty,
+          nextCursor: null,
+          items: [
+            {
+              pipelineRunId,
+              firstStartedAt: observedAt,
+              records: [
+                { ...attempt, id: '1', status: 'FAILED', rankingPolicy: { mode: 'FULL_LIVE' } },
+                {
+                  ...attempt,
+                  id: '2',
+                  status: 'STARTED',
+                  finishedAt: null,
+                  rankingPolicy: { mode: 'BASELINE' },
+                },
+                {
+                  ...attempt,
+                  id: '3',
+                  rankingPolicy: {
+                    mode: 'BASELINE',
+                    universeMode: 'DYNAMIC',
+                    replaySnapshotId: referenceId,
+                  },
+                },
+                { ...attempt, id: '4', rankingPolicy: { universeMode: 'STATIC' } },
+                { ...attempt, id: '5' },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/v1/operations/alerts?*', (route) =>
+      route.fulfill({ json: { ...empty, page: 0, size: 20, totalPages: 0, totalElements: 0 } }),
+    );
+    await page.route(`**/api/v1/research/snapshots/${referenceId}`, (route) => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({ contentType: 'application/json', body: snapshotWeightsBody() });
+    });
+    await page.goto('/operations');
+    const run = page.locator('.analysis-run').filter({
+      has: page.getByText(pipelineRunId, { exact: true }),
+    });
+    await run.locator('summary').click();
+    const rows = run.getByRole('row', { name: /시장 후보 선정/ });
+    await expect(rows).toHaveCount(5);
+    await expect(rows.nth(0)).toContainText('실패');
+    await expect(rows.nth(0)).toContainText('선택한 순위 정책 · 승격 정책');
+    await expect(rows.nth(1)).toContainText('시작 기록 · 종료 미확인');
+    await expect(rows.nth(1)).toContainText('선택한 순위 정책 · 기본 정책');
+    await expect(rows.nth(2)).toContainText('당시 순위 정책 · 기본 정책');
+    await expect(rows.nth(3)).toContainText('정적 후보 선정 · 순위 가중치 미적용');
+    await expect(rows.nth(4)).toContainText('순위 정책 미기록');
+    await expect(run.getByRole('button', { name: /가중치 보기/ })).toHaveCount(1);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await run.screenshot({ path: testInfo.outputPath(`ranking-policy-${width}.png`) });
+    const trigger = rows.nth(2).getByRole('button', {
+      name: `스냅샷 ${referenceId} 순위 가중치 보기`,
+    });
+    await trigger.click();
+    const replay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
+    await expect(replay.getByText(referenceId, { exact: true })).toBeVisible();
+    await expect(replay.getByText('35.0000000000000000000000001%', { exact: true })).toBeVisible();
+    await replay.screenshot({ path: testInfo.outputPath(`ranking-weights-${width}.png`) });
+    await replay.getByRole('button', { name: '닫기' }).click();
+    await expect(replay).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(run).toHaveAttribute('open', '');
   });
 
   test(`shows analysis failure reasons under the stages at ${width}px`, async ({

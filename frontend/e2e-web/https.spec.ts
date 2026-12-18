@@ -449,9 +449,13 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   const failedAttempt = stages.getByRole('row', { name: /시장 후보 선정.*1차 시도.*실패/ });
   await expect(failedAttempt).toContainText('2026.01.02 09:02 KST');
   await expect(failedAttempt.getByRole('cell').last()).toHaveText('1분');
+  await expect(failedAttempt).toContainText('선택한 순위 정책 · 기본 정책');
+  await expect(failedAttempt.getByRole('button', { name: /가중치 보기/ })).toHaveCount(0);
   const startedAttempt = stages.getByRole('row', { name: /시장 후보 선정.*2차 시도.*시작 기록/ });
   await expect(startedAttempt).toContainText('종료 미확인');
   await expect(startedAttempt.getByRole('cell').last()).toHaveText('종료 미기록');
+  await expect(startedAttempt).toContainText('선택한 순위 정책 · 기본 정책');
+  await expect(startedAttempt.getByRole('button', { name: /가중치 보기/ })).toHaveCount(0);
   await expect(stages.getByRole('row', { name: /AI 추천 생성/ })).toContainText('기록 없음');
   await expect(recent.getByRole('region', { name: '실패 사유' })).toHaveText(
     /연결된 실패 알림 기록 없음/,
@@ -461,6 +465,17 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(stages).toBeHidden();
   await runs.nth(1).locator('summary').click();
   await expect(runs.nth(1).getByRole('row', { name: /성공/ })).toHaveCount(4);
+  const marketSelection = runs.nth(1).getByRole('row', { name: /시장 후보 선정/ });
+  await expect(marketSelection).toContainText('당시 순위 정책 · 기본 정책');
+  const policyWeights = marketSelection.getByRole('button', {
+    name: '스냅샷 101 순위 가중치 보기',
+  });
+  await policyWeights.click();
+  const policyReplay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
+  await expect(policyReplay.getByText('101', { exact: true })).toBeVisible();
+  await expect(policyReplay.getByText('유동성', { exact: true })).toBeVisible();
+  await policyReplay.getByRole('button', { name: '닫기' }).click();
+  await expect(policyWeights).toBeFocused();
   const retries = runs.filter({ has: page.getByText('older-1', { exact: true }) });
   await retries.locator('summary').click();
   const attempts = retries.getByRole('row', { name: /AI 추천 생성/ });

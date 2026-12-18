@@ -31,9 +31,6 @@
   max-width: 100%;
   min-width: 0;
 }
-.api-provenance dd {
-  overflow-wrap: anywhere;
-}
 .research-api-view .metric-value {
   overflow-wrap: anywhere;
 }
@@ -352,28 +349,6 @@
   line-height: 1.7;
 }
 
-.research-provenance {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  padding: 20px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.research-provenance dt {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-bottom: 7px;
-}
-
-.research-provenance dd {
-  font-size: 12px;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .research-readonly {
   display: inline-flex;
   align-items: center;
@@ -437,9 +412,5 @@
   .research-weight-row {
     grid-template-columns: 70px 1fr 82px;
     gap: 8px;
-  }
-
-  .research-provenance {
-    grid-template-columns: 1fr;
   }
 }

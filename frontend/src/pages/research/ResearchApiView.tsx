@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -7,7 +7,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { EmptyState, MetricCard, Panel, SectionHeading } from '@/components/common';
 import {
@@ -16,83 +15,21 @@ import {
   useResearchCandidates,
   useResearchCandidateDetail,
   useResearchSnapshots,
-  useResearchSnapshotWeights,
   useResearchAutomationStatus,
 } from '@/hooks/use-research-api';
-import { ResearchApiError, candidateQuery } from '@/services/research-api-client';
+import { candidateQuery } from '@/services/research-api-client';
 import {
   defaultFilters,
-  snapshotWeightLabels,
   type CandidateFilters,
   type CandidateSort,
   type LongString,
   type Page,
 } from '@/types/research-api';
-import { dateTime } from '@/lib/format';
-import { ratioText } from '@/lib/overview-format';
 import { CandidateGateEvidence, GateOutcome } from './CandidateGateEvidence';
+import { ReplayWeightsButton } from './ReplayWeightsButton';
+import { Provenance, QueryContent, Time } from './research-api-components';
 
 const count = (value: LongString) => BigInt(value).toLocaleString('ko-KR');
-function Time({ value }: { value: string | null }) {
-  return value === null ? (
-    <>미기록</>
-  ) : (
-    <time dateTime={value} title={value}>
-      {dateTime(value)} KST
-    </time>
-  );
-}
-function ApiError({ error, retry }: { error: Error; retry: () => void }) {
-  const status = error instanceof ResearchApiError ? error.status : undefined;
-  const kind = error instanceof ResearchApiError ? error.kind : 'data';
-  const message =
-    status === 401
-      ? '관리자 인증이 필요합니다'
-      : status === 403
-        ? '접근이 거부되었습니다. 관리자 권한 또는 설정된 사용자 범위를 확인하세요.'
-        : status === 404
-          ? '후보를 찾을 수 없습니다'
-          : status === 400 || kind === 'input'
-            ? '입력 조건을 확인해 주세요'
-            : status !== undefined
-              ? '서버 오류로 데이터를 조회하지 못했습니다'
-              : kind === 'network'
-                ? 'API 연결에 실패했습니다'
-                : '잘못된 API 데이터입니다. 응답 계약을 확인해 주세요.';
-  return (
-    <div className="empty-state" role="alert">
-      <h3>{message}</h3>
-      <p>실패한 조회를 Mock 데이터나 0으로 대체하지 않습니다.</p>
-      <Button variant="outline" onClick={retry}>
-        다시 시도
-      </Button>
-    </div>
-  );
-}
-function QueryContent<T>({
-  query,
-  children,
-}: {
-  query: UseQueryResult<T, Error>;
-  children: (value: T) => ReactNode;
-}) {
-  if (query.isFetching || query.isPending)
-    return (
-      <div role="status" className="empty-state">
-        API 데이터 조회 중…
-      </div>
-    );
-  if (query.isError)
-    return (
-      <ApiError
-        error={query.error}
-        retry={() => {
-          void query.refetch();
-        }}
-      />
-    );
-  return <>{children(query.data)}</>;
-}
 function Pages({
   data,
   label,
@@ -127,82 +64,6 @@ function Pages({
         </Button>
       </div>
     </nav>
-  );
-}
-function Provenance({ entries }: { entries: [string, ReactNode][] }) {
-  return (
-    <dl className="research-provenance api-provenance">
-      {entries.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value ?? '미기록'}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-function ReplayWeights({ id }: { id: LongString }) {
-  const query = useResearchSnapshotWeights(id);
-  if (query.error instanceof ResearchApiError && query.error.status === 404)
-    return <EmptyState title="Replay 스냅샷을 찾을 수 없습니다" />;
-  return (
-    <QueryContent query={query}>
-      {(data) => (
-        <div className="page-stack">
-          <Provenance
-            entries={[
-              ['스냅샷 ID', data.id],
-              ['관측 시각 · KST', <Time value={data.capturedAt} />],
-            ]}
-          />
-          {data.status === 'AVAILABLE' ? (
-            <>
-              <h3>당시 순위 정책 · {data.policyName}</h3>
-              <Provenance
-                entries={(
-                  Object.keys(snapshotWeightLabels) as (keyof typeof snapshotWeightLabels)[]
-                ).map((key) => [
-                  snapshotWeightLabels[key],
-                  <span title={data.componentWeights[key]}>
-                    {ratioText(data.componentWeights[key])}
-                  </span>,
-                ])}
-              />
-            </>
-          ) : (
-            <p>
-              {data.status === 'NOT_APPLIED'
-                ? '정적 후보 선정 · 순위 가중치 미적용'
-                : '저장된 가중치 확인 불가'}
-            </p>
-          )}
-        </div>
-      )}
-    </QueryContent>
-  );
-}
-function ReplayWeightsButton({ id, reference = false }: { id: LongString; reference?: boolean }) {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="text-button"
-          aria-label={reference ? `기준 스냅샷 ${id} 열기` : `스냅샷 ${id} 순위 가중치 보기`}
-        >
-          {reference ? `기준 스냅샷 ${id} 열기` : '가중치 보기'}
-        </button>
-      </DialogTrigger>
-      <DialogContent placement="right">
-        <DialogHeader>
-          <DialogTitle>Replay 스냅샷 가중치</DialogTitle>
-          <DialogDescription>이 스냅샷에서 기록한 후보 순위 정책입니다.</DialogDescription>
-        </DialogHeader>
-        <div className="drawer-body">
-          <ReplayWeights id={id} />
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 function Detail({ id }: { id: LongString }) {

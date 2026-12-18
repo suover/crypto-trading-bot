@@ -3,13 +3,17 @@ package io.github.suover.cryptotradingbot.operations.service;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.DateTimeExpression;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.github.suover.cryptotradingbot.global.security.CurrentTradingScope;
+import io.github.suover.cryptotradingbot.operations.entity.QMarketUniversePolicyRecord;
 import io.github.suover.cryptotradingbot.operations.entity.QOperationalAlertRecord;
+import io.github.suover.cryptotradingbot.research.entity.QReplaySnapshot;
 import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.Scope;
-import io.github.suover.cryptotradingbot.tradeanalysis.entity.QAnalysisRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.AnalysisRecord;
+import io.github.suover.cryptotradingbot.tradeanalysis.entity.QAnalysisRecord;
+import io.github.suover.cryptotradingbot.tradeanalysis.entity.QUniverseCandidateRecord;
 import io.github.suover.cryptotradingbot.tradeanalysis.repository.AnalysisReadRepository;
 import io.github.suover.cryptotradingbot.tradeanalysis.service.AnalysisNotFoundException;
 import java.time.Clock;
@@ -28,15 +32,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class AnalysisRunHistoryService {
     private static final QAnalysisRecord RUN = QAnalysisRecord.analysisRecord;
     private static final QOperationalAlertRecord ALERT = QOperationalAlertRecord.operationalAlertRecord;
+    private static final QMarketUniversePolicyRecord POLICY = QMarketUniversePolicyRecord.marketUniversePolicyRecord;
+    private static final QReplaySnapshot REPLAY = QReplaySnapshot.replaySnapshot;
+    private static final QUniverseCandidateRecord CANDIDATE = QUniverseCandidateRecord.universeCandidateRecord;
+    private static final String MARKET_UNIVERSE = "MARKET_UNIVERSE";
     private static final String PIPELINE_FAILURE = "PIPELINE_FAILURE";
     private static final DateTimeExpression<Instant> FIRST_START = RUN.startedAt.min();
     private static final int PAGE_SIZE = 20;
     private static final List<String> STAGES = List.of(
-            "ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION");
+            "ACCOUNT_SNAPSHOT", MARKET_UNIVERSE, "PORTFOLIO_VALUATION", "AI_RECOMMENDATION");
 
     public record RecommendationLink(String id, String market, String action) {}
+    public record RankingPolicy(String mode, String universeMode, String replaySnapshotId) {}
     public record StageRecord(String id, String stage, String status, Instant startedAt, Instant finishedAt,
-                              List<RecommendationLink> recommendations) {}
+                              List<RecommendationLink> recommendations, RankingPolicy rankingPolicy) {}
     public record FailureAlert(String id, String message, Instant createdAt) {}
     public record Run(String pipelineRunId, Instant firstStartedAt, List<StageRecord> records,
                       List<FailureAlert> failureAlerts) {}
@@ -135,6 +144,8 @@ public class AnalysisRunHistoryService {
                 .orderBy(RUN.startedAt.asc(), RUN.id.asc()).fetch();
         var attemptIds = records.stream().filter(r -> "AI_RECOMMENDATION".equals(r.getRunType()))
                 .map(AnalysisRecord::getId).toList();
+        var universeAttempts = records.stream().filter(r -> MARKET_UNIVERSE.equals(r.getRunType())).toList();
+        var policies = rankingPolicies(scope, universeAttempts);
         var links = new HashMap<Long, List<RecommendationLink>>();
         for (var rec : analysis.recommendationsForAttempts(scope, attemptIds)) {
             links.computeIfAbsent(rec.analysisRunId(), key -> new ArrayList<>())
@@ -144,9 +155,58 @@ public class AnalysisRunHistoryService {
         for (var row : records) {
             stages.computeIfAbsent(row.getPipelineRunId(), key -> new ArrayList<>())
                     .add(new StageRecord(row.getId().toString(), row.getRunType(), row.getStatus(),
-                            row.getStartedAt(), row.getFinishedAt(), links.getOrDefault(row.getId(), List.of())));
+                            row.getStartedAt(), row.getFinishedAt(), links.getOrDefault(row.getId(), List.of()),
+                            policies.get(row.getId())));
         }
         return stages;
+    }
+
+    private Map<Long, RankingPolicy> rankingPolicies(CurrentTradingScope.Scope scope, List<AnalysisRecord> attempts) {
+        if (attempts.isEmpty()) return Map.of();
+        var ids = attempts.stream().map(AnalysisRecord::getId).toList();
+        var universeMode = Expressions.stringTemplate(
+                "cast(function('jsonb_extract_path_text', {0}, 'market_universe', 'mode') as string)",
+                REPLAY.policyData);
+        var rows = query.select(RUN.id, POLICY.mode, universeMode, REPLAY.id).from(RUN)
+                .leftJoin(POLICY).on(POLICY.analysisRunId.eq(RUN.id),
+                        POLICY.userId.eq(RUN.userId), POLICY.exchange.eq(scope.exchange()),
+                        POLICY.quoteAsset.eq(scope.quoteAsset()))
+                .leftJoin(REPLAY).on(REPLAY.analysisRunId.eq(RUN.id),
+                        REPLAY.userId.eq(RUN.userId), REPLAY.exchange.eq(scope.exchange()),
+                        REPLAY.quoteAsset.eq(scope.quoteAsset()),
+                        POLICY.analysisRunId.isNull().or(REPLAY.policySignature.eq(POLICY.effectivePolicySignature)))
+                .where(RUN.userId.eq(scope.tradingUserId()), RUN.runType.eq(MARKET_UNIVERSE), RUN.id.in(ids))
+                .fetch();
+        var policies = new HashMap<Long, RankingPolicy>();
+        for (var row : rows) {
+            String selected = row.get(POLICY.mode);
+            Long snapshot = row.get(REPLAY.id);
+            if (selected == null && snapshot == null) continue;
+            String mode = row.get(universeMode);
+            if (!"STATIC".equals(mode) && !"DYNAMIC".equals(mode)) mode = null;
+            policies.put(row.get(RUN.id),
+                    new RankingPolicy(selected, mode, snapshot == null ? null : snapshot.toString()));
+        }
+        var withoutMode = attempts.stream().filter(run -> "SUCCESS".equals(run.getStatus())).map(AnalysisRecord::getId)
+                .filter(id -> !policies.containsKey(id) || policies.get(id).universeMode() == null).toList();
+        if (!withoutMode.isEmpty()) {
+            // Replay is optional. A completed attempt can still have explicit selection sources.
+            var source = CANDIDATE.selectionSource.min();
+            var candidates = query.select(CANDIDATE.analysisRunId, source).from(CANDIDATE)
+                    .where(CANDIDATE.analysisRunId.in(withoutMode), CANDIDATE.userId.eq(scope.tradingUserId()),
+                            CANDIDATE.exchange.eq(scope.exchange()), CANDIDATE.quoteAsset.eq(scope.quoteAsset()),
+                            CANDIDATE.selectionSource.in("STATIC", "RANKED"))
+                    .groupBy(CANDIDATE.analysisRunId).having(source.eq(CANDIDATE.selectionSource.max()))
+                    .fetch();
+            for (var row : candidates) {
+                Long id = row.get(CANDIDATE.analysisRunId);
+                RankingPolicy policy = policies.get(id);
+                String mode = "STATIC".equals(row.get(source)) ? "STATIC" : "DYNAMIC";
+                policies.put(id, new RankingPolicy(policy == null ? null : policy.mode(), mode,
+                        policy == null ? null : policy.replaySnapshotId()));
+            }
+        }
+        return policies;
     }
 
     private Map<String, List<FailureAlert>> failureAlerts(CurrentTradingScope.Scope scope, List<String> pipelines) {

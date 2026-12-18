@@ -22,6 +22,8 @@ from crypto_trading_bot.db.models import (
     AccountActivity,
     AccountActivitySyncState,
     AccountSnapshot,
+    MarketUniverseCandidate,
+    MarketUniversePolicyRun,
     OperationalAlert,
     PortfolioSnapshot,
     PortfolioPositionSnapshot,
@@ -332,6 +334,7 @@ def main():
             "recommendation_outcome_permissions.sql",
             "portfolio_pnl_permissions.sql",
             "operations_alert_permissions.sql",
+            "analysis_run_policy_permissions.sql",
         ):
             connection.exec_driver_sql((scripts / name).read_text(encoding="utf-8"))
     engine.dispose()
@@ -341,12 +344,29 @@ def prepare_analysis_history(session, time):
     shared = "00000000-0000-4000-8000-000000000001"
     complete = "00000000-0000-4000-8000-000000000002"
 
-    def add(owner, pipeline, kind, status, start, end=None):
+    def add(owner, pipeline, kind, status, start, end=None, snapshot_id=None):
+        run = AnalysisRun() if snapshot_id is None else session.get(AnalysisRun, snapshot_id)
+        run.user_id = owner
+        run.pipeline_run_id = pipeline
+        run.run_type = kind
+        run.trading_mode = "AI_APPROVAL"
+        run.status = status
+        run.started_at = start
+        run.finished_at = end
+        run.error_message = "private-history-fixture"
+        session.add(run)
+        if snapshot_id is not None:
+            session.get(StrategyReplaySnapshot, snapshot_id).pipeline_run_id = pipeline
+        return run
+
+    def record_policy(run, effective_signature="baseline", owner=None):
+        session.flush()
         session.add(
-            AnalysisRun(
-                user_id=owner, pipeline_run_id=pipeline, run_type=kind,
-                trading_mode="AI_APPROVAL", status=status, started_at=start,
-                finished_at=end, error_message="private-history-fixture",
+            MarketUniversePolicyRun(
+                analysis_run_id=run.id, user_id=run.user_id if owner is None else owner,
+                exchange="UPBIT", quote_asset="KRW",
+                policy_run_schema_version="fixture", mode="BASELINE", baseline_policy_signature="baseline",
+                effective_policy_signature=effective_signature,
             )
         )
 
@@ -379,11 +399,38 @@ def prepare_analysis_history(session, time):
         ["ACCOUNT_SNAPSHOT", "MARKET_UNIVERSE", "PORTFOLIO_VALUATION", "AI_RECOMMENDATION"]
     ):
         at = time + timedelta(minutes=minute)
-        add(1, complete, stage, "SUCCESS", at, at + timedelta(seconds=10))
+        snapshot_id = 101 if stage == "MARKET_UNIVERSE" else None
+        run = add(1, complete, stage, "SUCCESS", at, at + timedelta(seconds=10), snapshot_id)
+        if snapshot_id is not None:
+            record_policy(run)
     at = time + timedelta(days=1)
     add(1, shared, "ACCOUNT_SNAPSHOT", "SUCCESS", at, at + timedelta(seconds=2))
-    add(1, shared, "MARKET_UNIVERSE", "FAILED", at + timedelta(minutes=1), at + timedelta(minutes=2))
-    add(1, shared, "MARKET_UNIVERSE", "STARTED", at + timedelta(minutes=3))
+    failed = add(1, shared, "MARKET_UNIVERSE", "FAILED", at + timedelta(minutes=1), at + timedelta(minutes=2), 103)
+    record_policy(failed, "fixture-inconsistent-signature")
+    record_policy(add(1, shared, "MARKET_UNIVERSE", "STARTED", at + timedelta(minutes=3)))
+    static_at = time - timedelta(days=2) + timedelta(minutes=1)
+    add(1, "older-2", "MARKET_UNIVERSE", "SUCCESS", static_at, static_at, 102)
+    missing_at = time - timedelta(days=3) + timedelta(minutes=1)
+    # Snapshot 104 belongs to another account even when its attempt ID matches.
+    missing = add(1, "older-3", "MARKET_UNIVERSE", "SUCCESS", missing_at, missing_at, 104)
+    record_policy(missing, owner=20)
+    static_at = time - timedelta(days=4) + timedelta(minutes=1)
+    static = add(1, "older-4", "MARKET_UNIVERSE", "SUCCESS", static_at, static_at)
+    ranked_at = time - timedelta(days=5) + timedelta(minutes=1)
+    ranked = add(1, "older-5", "MARKET_UNIVERSE", "SUCCESS", ranked_at, ranked_at)
+    record_policy(ranked)
+    for run, owner, quote, source in (
+        (missing, 20, "KRW", "STATIC"),
+        (missing, 1, "BTC", "STATIC"),
+        (static, 1, "KRW", "STATIC"),
+        (ranked, 1, "KRW", "RANKED"),
+    ):
+        session.add(MarketUniverseCandidate(
+            analysis_run_id=run.id, user_id=owner, exchange="UPBIT",
+            market=f"{quote}-ETH", base_asset="ETH", quote_asset=quote,
+            rank=1, selection_source=source, buy_eligible=True, sell_eligible=True,
+            feature_data={}, created_at=run.started_at,
+        ))
     add(20, shared, "AI_RECOMMENDATION", "SUCCESS", at, at)
     add(1, shared, "APPROVAL_TEST", "SUCCESS", at, at)
     add(1, None, "ACCOUNT_SNAPSHOT", "SUCCESS", at, at)

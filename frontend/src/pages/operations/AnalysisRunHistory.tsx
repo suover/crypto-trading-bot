@@ -13,6 +13,7 @@ import {
   sameScope,
 } from '@/lib/overview-api-parser';
 import { QueryContent, Time } from '@/pages/overview/api-components';
+import { ReplayWeightsButton } from '@/pages/research/ReplayWeightsButton';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
 import type { Scope } from '@/types/overview-api';
 
@@ -314,6 +315,26 @@ export function RecommendationAnalysisRun({ id, scope }: { id: string; scope?: S
   );
 }
 
+function MarketRankingPolicy({ record }: { record: AnalysisRun['records'][number] }) {
+  const policy = record.rankingPolicy;
+  let description = '순위 정책 미기록';
+  if (policy?.universeMode === 'STATIC') {
+    description = '정적 후보 선정 · 순위 가중치 미적용';
+  } else if (policy?.mode) {
+    const label =
+      record.status === 'SUCCESS' && policy.universeMode === 'DYNAMIC'
+        ? '당시 순위 정책'
+        : '선택한 순위 정책';
+    description = label + (policy.mode === 'BASELINE' ? ' · 기본 정책' : ' · 승격 정책');
+  }
+  return (
+    <div className="table-subtext analysis-ranking-policy">
+      <div>{description}</div>
+      {policy?.replaySnapshotId && <ReplayWeightsButton id={policy.replaySnapshotId} />}
+    </div>
+  );
+}
+
 function AnalysisRunRecords({
   run,
   scope,
@@ -374,6 +395,7 @@ function AnalysisRunRecords({
                   </th>
                   <td>
                     {stageStatus(record.status)}
+                    {stage === 'MARKET_UNIVERSE' && <MarketRankingPolicy record={record} />}
                     {stage === 'AI_RECOMMENDATION' &&
                       (record.recommendations.length ? (
                         record.recommendations.map((rec) => (

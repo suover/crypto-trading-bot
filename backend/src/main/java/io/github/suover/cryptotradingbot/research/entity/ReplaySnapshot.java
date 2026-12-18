@@ -13,6 +13,8 @@ public class ReplaySnapshot {
     @Id
     @Column(name = "id")
     private Long id;
+    @Column(name = "analysis_run_id")
+    private Long analysisRunId;
     @Column(name = "user_id")
     private Long userId;
     @Column(name = "exchange")
