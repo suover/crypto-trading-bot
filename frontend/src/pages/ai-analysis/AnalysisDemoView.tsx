@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import {
   ArrowDownLeft,
@@ -37,6 +36,7 @@ const initialFilters: AnalysisFilters = {
   days: null,
   sort: 'newest',
 };
+const initialList = { filters: initialFilters, page: 1 };
 
 function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: DashboardData }) {
   const recommendation = analysis.recommendation;
@@ -249,9 +249,14 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
 
 export default function AnalysisDemoView() {
   const { data } = useDashboardData();
-  const [filters, setFilters] = useState<AnalysisFilters>(initialFilters);
-  const [page, setPage] = useState(1);
-  const { id: selectedId, openDetail, closeDetail } = useAnalysisDetailNavigation('analysis');
+  const {
+    id: selectedId,
+    openDetail,
+    closeDetail,
+    list = initialList,
+    updateList,
+  } = useAnalysisDetailNavigation<typeof initialList>('analysis');
+  const { filters, page } = list;
   if (!data) return null;
 
   const filtered = selectAnalyses(data.analyses, filters, data.asOf);
@@ -263,8 +268,7 @@ export default function AnalysisDemoView() {
     data.analyses.filter((analysis) => analysis.recommendation.action === action).length;
 
   function updateFilters(next: Partial<AnalysisFilters>) {
-    setFilters((current) => ({ ...current, ...next }));
-    setPage(1);
+    updateList({ filters: { ...filters, ...next }, page: 1 });
   }
 
   return (
@@ -480,14 +484,7 @@ export default function AnalysisDemoView() {
             {Math.min(currentPage * PAGE_SIZE, filtered.length)} 표시
           </span>
           <div className="pagination-actions">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFilters(initialFilters);
-                setPage(1);
-              }}
-            >
+            <Button variant="ghost" size="sm" onClick={() => updateList(initialList)}>
               필터 초기화
             </Button>
             <Button
@@ -495,7 +492,7 @@ export default function AnalysisDemoView() {
               size="icon"
               aria-label="이전 분석 페이지"
               disabled={currentPage === 1}
-              onClick={() => setPage(currentPage - 1)}
+              onClick={() => updateList({ filters, page: currentPage - 1 })}
             >
               <ChevronLeft size={16} />
             </Button>
@@ -507,7 +504,7 @@ export default function AnalysisDemoView() {
               size="icon"
               aria-label="다음 분석 페이지"
               disabled={currentPage === pages}
-              onClick={() => setPage(currentPage + 1)}
+              onClick={() => updateList({ filters, page: currentPage + 1 })}
             >
               <ChevronRight size={16} />
             </Button>

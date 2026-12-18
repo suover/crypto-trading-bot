@@ -270,9 +270,18 @@ async function verifyRecommendationSourceRun(page: Page) {
   const missingUrl = '/ai-analysis?recommendation=9007199254741003';
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(recommendationUrl);
-    await expect(recommendation.getByText('연결된 분석 실행 기록이 없습니다')).toHaveCount(0);
+    await page.goto('/ai-analysis');
+    const market = page.getByLabel('추천 마켓');
+    const action = page.getByLabel('추천 판단');
+    const end = page.getByLabel('추천 기간 종료 · KST');
+    const open = page.getByRole('button', { name: '4002 추천 상세', exact: true });
+    await market.fill('KRW-ETH');
+    await action.selectOption('SELL');
+    await end.fill('2026-01-01T09:00');
+    await page.getByRole('button', { name: '조건 적용' }).click();
     for (const exit of ['back', 'close'] as const) {
+      await open.click();
+      await expect(recommendation.getByText('연결된 분석 실행 기록이 없습니다')).toHaveCount(0);
       await recommendation.getByRole('link', { name: '분석 실행 상세 보기' }).click();
       await expect(page).toHaveURL(/\/operations\?recommendation=4002$/);
       await expect(detail.getByText('older-linked', { exact: true })).toBeVisible();
@@ -295,9 +304,18 @@ async function verifyRecommendationSourceRun(page: Page) {
       } else {
         await detail.getByRole('button', { name: '닫기', exact: true }).click();
       }
-      await expect(page).toHaveURL(/\/ai-analysis\?recommendation=4002$/);
+      await expect(page).toHaveURL(recommendationUrl);
       await expect(recommendation).toContainText('추천 4002 · 분석 실행 4002');
+      await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(page).toHaveURL(/\/ai-analysis$/);
+      await expect(market).toHaveValue('KRW-ETH');
+      await expect(action).toHaveValue('SELL');
+      await expect(end).toHaveValue('2026-01-01T09:00');
+      await expect(page.getByRole('navigation', { name: '추천 페이지 이동' })).toContainText(
+        '총 1건',
+      );
     }
+    await page.screenshot({ path: test.info().outputPath(`restored-run-list-${width}.png`) });
     await page.goto(missingUrl);
     await expect(recommendation).toContainText('추천 9007199254741003');
     const missingRun = recommendation.getByText('연결된 분석 실행 기록이 없습니다', {
@@ -1046,34 +1064,59 @@ for (const flow of [
     const index = items.findIndex((item: { id: string }) => item.id === flow.order);
     expect(index).toBeGreaterThanOrEqual(0);
 
-    const recommendationUrl = `/ai-analysis?recommendation=${flow.rec}`;
-    await page.goto(recommendationUrl);
     const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
     const orderLink = recommendation.getByRole('link', { name: '주문 상세 보기' });
-    await expect(orderLink).toHaveAttribute('href', `/portfolio?tab=orders&order=${flow.order}`);
 
     const firstId = Number(flow.order) * 100;
-    const lastId = firstId + size - index - 1;
+    const lastId = firstId + size - 1;
     orderPageFixture(flow.order, firstId, lastId, 'insert');
     try {
       const moved = await (await page.request.get(firstPage)).json();
       expect(moved.items.map((item: { id: string }) => item.id)).not.toContain(flow.order);
-      const lookup = page.waitForResponse((response) => {
-        const url = new URL(response.url());
-        return url.pathname === endpoint && url.searchParams.get('orderId') === flow.order;
-      });
-      await orderLink.click();
-      expect((await lookup).status()).toBe(200);
+      await page.goto('/ai-analysis');
+      const market = page.getByLabel('추천 마켓');
+      const action = page.getByLabel('추천 판단');
+      const start = page.getByLabel('추천 기간 시작 · KST');
+      const selectedAction = flow.tab === 'orders' ? 'BUY' : 'SELL';
+      await market.fill('KRW-BTC');
+      await action.selectOption(selectedAction);
+      await start.fill('2025-12-31T09:00');
+      await page.getByRole('button', { name: '조건 적용' }).click();
+      await page.getByRole('button', { name: '다음 추천 페이지' }).click();
+      const previousPage = page.getByRole('button', { name: '이전 추천 페이지' });
+      const open = page.getByRole('button', { name: `${flow.rec} 추천 상세`, exact: true });
       const order = page.getByRole('dialog', { name: `주문 ${flow.order} 체결 상세` });
-      await expect(order).toBeInViewport({ ratio: 1 });
-      await expect(order.getByRole('table', { name: '개별 체결 내역' })).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath(`linked-api-order-${flow.width}.png`) });
-      await order.getByRole('button', { name: '닫기', exact: true }).click();
-      await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
-      await orderLink.click();
-      await expect(order.getByRole('table', { name: '개별 체결 내역' })).toBeVisible();
-      await page.goBack();
-      await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
+      for (const exit of ['close', 'back'] as const) {
+        await open.click();
+        await expect(orderLink).toHaveAttribute(
+          'href',
+          `/portfolio?tab=orders&order=${flow.order}`,
+        );
+        const lookup = page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return url.pathname === endpoint && url.searchParams.get('orderId') === flow.order;
+        });
+        await orderLink.click();
+        expect((await lookup).status()).toBe(200);
+        await expect(order).toBeInViewport({ ratio: 1 });
+        await expect(order.getByRole('table', { name: '개별 체결 내역' })).toBeVisible();
+        if (exit === 'close') {
+          await page.screenshot({
+            path: testInfo.outputPath(`linked-api-order-${flow.width}.png`),
+          });
+          await order.getByRole('button', { name: '닫기', exact: true }).click();
+        } else await page.goBack();
+        await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
+        await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+        await expect(page).toHaveURL(/\/ai-analysis$/);
+        await expect(market).toHaveValue('KRW-BTC');
+        await expect(action).toHaveValue(selectedAction);
+        await expect(start).toHaveValue('2025-12-31T09:00');
+        await expect(previousPage).toBeEnabled();
+        await expect(open).toBeVisible();
+      }
+      await open.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`restored-order-list-${flow.width}.png`) });
     } finally {
       orderPageFixture(flow.order, firstId, lastId, 'remove');
     }

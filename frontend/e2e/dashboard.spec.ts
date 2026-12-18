@@ -296,6 +296,38 @@ for (const width of [375, 1440]) {
     await page.goBack();
     await expect(recommendation).toContainText('RUN-1270');
   });
+
+  test(`demo recommendation restores the filtered list at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/ai-analysis');
+    const action = page.getByRole('combobox', { name: '판단 필터' });
+    const period = page.getByRole('combobox', { name: '분석 기간' });
+    const previous = page.getByRole('button', { name: '이전 분석 페이지' });
+    const open = page.getByRole('button', { name: 'RUN-1262 분석 상세', exact: true });
+    const recommendation = page.getByRole('dialog', { name: 'KRW-ETH 분석 상세' });
+    const order = page.getByRole('dialog', { name: 'KRW-ETH 체결 기록' });
+    await action.selectOption('BUY');
+    await period.selectOption('90');
+    await page.getByRole('button', { name: '다음 분석 페이지' }).click();
+    for (const exit of ['back', 'close'] as const) {
+      await open.click();
+      await recommendation.getByRole('link', { name: '주문 상세 보기', exact: true }).click();
+      await expect(order).toBeInViewport({ ratio: 1 });
+      if (exit === 'back') await page.goBack();
+      else await order.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(recommendation).toContainText('RUN-1262');
+      await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(page).toHaveURL(/\/ai-analysis$/);
+      await expect(action).toHaveValue('BUY');
+      await expect(period).toHaveValue('90');
+      await expect(previous).toBeEnabled();
+      await expect(open).toBeVisible();
+    }
+    await open.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`restored-demo-list-${width}.png`) });
+  });
 }
 
 test('research Gate evidence and operations filters remain read only', async ({

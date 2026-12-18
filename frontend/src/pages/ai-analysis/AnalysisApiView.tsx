@@ -9,21 +9,19 @@ import type { Search } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
 import AnalysisApiDetail from './AnalysisApiDetail';
 const initial: Search = { from: '', to: '', market: '', action: '', page: 0, size: 20 };
+const initialList = { filter: initial, dates: { from: '', to: '' } };
 export default function AnalysisApiView() {
-  const [filter, setFilter] = useState<Search>(initial);
-  const [draft, setDraft] = useState({
-    from: '',
-    to: '',
-    market: '',
-    action: '' as Search['action'],
-  });
-  const [inputError, setInputError] = useState(false);
   const {
     id,
     reference: linked,
     openDetail: openRecommendation,
     closeDetail,
-  } = useAnalysisDetailNavigation('recommendation');
+    list = initialList,
+    updateList,
+  } = useAnalysisDetailNavigation<typeof initialList>('recommendation');
+  const { filter, dates } = list;
+  const [draft, setDraft] = useState({ ...dates, market: filter.market, action: filter.action });
+  const [inputError, setInputError] = useState(false);
   const query = useAnalysisRecommendations(filter);
   const reference = id !== null ? (linked?.id === id ? linked : { id }) : null;
   return (
@@ -48,7 +46,10 @@ export default function AnalysisApiView() {
               const market = draft.market.trim().toUpperCase();
               if (market && (market.length > 30 || !/^[A-Z0-9]+-[A-Z0-9]+$/.test(market)))
                 throw new Error();
-              setFilter({ ...initial, ...draft, market, from, to });
+              updateList({
+                filter: { ...initial, action: draft.action, market, from, to },
+                dates: { from: draft.from, to: draft.to },
+              });
               setInputError(false);
             } catch {
               setInputError(true);
@@ -172,7 +173,11 @@ export default function AnalysisApiView() {
                   description="추천 기록 부재이며 분석 실패나 0 체결을 뜻하지 않습니다."
                 />
               )}
-              <Pages data={data} label="추천" change={(page) => setFilter({ ...filter, page })} />
+              <Pages
+                data={data}
+                label="추천"
+                change={(page) => updateList({ ...list, filter: { ...filter, page } })}
+              />
             </>
           )}
         </AnalysisQuery>
