@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { dashboardData } from '@/data/mock/dashboard';
@@ -37,6 +37,19 @@ describe('analysis interactions', () => {
     expect(screen.getByText('조건에 맞는 분석이 없습니다')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '필터 초기화' }));
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('combines filter changes before the navigation render commits', () => {
+    renderPage();
+    const action = screen.getByRole('combobox', { name: '판단 필터' });
+    const period = screen.getByRole('combobox', { name: '분석 기간' });
+    act(() => {
+      fireEvent.change(action, { target: { value: 'BUY' } });
+      fireEvent.change(period, { target: { value: '90' } });
+    });
+    expect(action).toHaveValue('BUY');
+    expect(period).toHaveValue('90');
+    expect(screen.getByText('총 14개 · 1–8 표시')).toBeVisible();
   });
 
   it('changes pages and date/sort controls reset to the first page', async () => {

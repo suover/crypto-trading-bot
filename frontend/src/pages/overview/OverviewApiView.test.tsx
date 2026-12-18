@@ -141,7 +141,7 @@ describe('Overview API view', () => {
               }),
       ),
     );
-    setup();
+    const { user } = setup();
     expect(
       await screen.findByText('이 snapshot에 저장된 보유 자산이 없습니다'),
     ).toBeInTheDocument();
@@ -150,7 +150,78 @@ describe('Overview API view', () => {
       .closest('article')!;
     expect(within(valuation).getByText('0원')).toBeVisible();
     expect(screen.getByText(/새 기준점 · 검증된 성과 아님/)).toBeInTheDocument();
+    await user.click(screen.getByText('계좌 평가·성과 집계 상세', { exact: true }));
+    expect(screen.getByText(/누적 수익률 0% \(기준점 값\)/)).toBeVisible();
+    expect(
+      screen.getByText(/성과를 계산할 수 없던 구간 이후 새 기준점을 설정했습니다/, {
+        selector: 'p',
+      }),
+    ).toBeVisible();
     expect(screen.getByText('회계 요약 미기록')).toBeInTheDocument();
+  });
+  it('explains saved performance reasons and keeps baseline zero distinct from measured zero', async () => {
+    const unknownReason = 'UNRECOGNIZED_DIAGNOSTIC';
+    const partial = performanceRow(1, 'PARTIAL');
+    const rows = [
+      {
+        ...performanceRow(7, 'BASELINE'),
+        safeReason: 'REBASELINE_AFTER_VALUATION_POLICY_CHANGE',
+      },
+      { ...performanceRow(6, 'PARTIAL'), safeReason: 'CASH_FLOW_VALUATION_EVENT_TIME_STALE' },
+      { ...performanceRow(5, 'PARTIAL'), safeReason: null },
+      { ...performanceRow(4, 'PARTIAL'), safeReason: unknownReason },
+      { ...performanceRow(3, 'PARTIAL'), safeReason: 'constructor' },
+      {
+        ...performanceRow(2),
+        periodReturnPercentage: '0.0000000000',
+        cumulativeReturnPercentage: '0.0000000000',
+      },
+      partial,
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://local');
+        if (url.pathname.endsWith('/summary')) {
+          return json({
+            ...overviewSummary,
+            performance: { ...overviewSummary.performance!, safeReason: unknownReason },
+          });
+        }
+        if (url.pathname.endsWith('/performance')) {
+          return json({
+            ...JSON.parse(overviewFixtureResponse(url)),
+            items: rows,
+            totalElements: rows.length,
+            totalPages: 1,
+          });
+        }
+        return new Response(overviewFixtureResponse(url), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+    const { user } = setup();
+    const table = within(await screen.findByRole('table', { name: 'API 성과 이력' }));
+    const cells = (id: string) =>
+      within(table.getByText(id, { exact: true }).closest('tr')!).getAllByRole('cell');
+    expect(cells('1007')[1]).toHaveTextContent('자산 평가 기준이 바뀌어 새 기준점을 설정했습니다');
+    expect(cells('1007')[2]).toHaveTextContent('미기록');
+    expect(cells('1007')[3]).toHaveTextContent(/0%\s*기준점 값/);
+    expect(cells('1002')[2]).toHaveTextContent(/^0%$/);
+    expect(cells('1002')[3]).toHaveTextContent(/^0%$/);
+    expect(cells('1001')[1]).toHaveTextContent(
+      '계좌 평가 자료가 불완전해 수익률을 계산하지 못했습니다',
+    );
+    expect(cells('1006')[1]).toHaveTextContent(
+      '입출금 완료 시각과 원화 환산 기준 시각이 일치하지 않습니다',
+    );
+    expect(cells('1005')[1]).toHaveTextContent('사유 미기록');
+    expect(cells('1004')[1]).toHaveTextContent('상세 사유 확인 불가');
+    expect(cells('1003')[1]).toHaveTextContent('상세 사유 확인 불가');
+    await user.click(screen.getByText('계좌 평가·성과 집계 상세', { exact: true }));
+    expect(screen.getByText(/상세 사유 확인 불가/, { selector: 'p' })).toBeVisible();
+    expect(screen.queryByText(new RegExp(unknownReason))).not.toBeInTheDocument();
   });
   it('leaves a genuinely absent snapshot as unrecorded', async () => {
     vi.stubGlobal(

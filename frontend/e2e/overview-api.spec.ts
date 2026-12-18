@@ -5,6 +5,7 @@ import {
   overviewPositions,
   overviewScope,
   overviewSummary,
+  performanceRow,
 } from '../src/test/overview-api-fixtures';
 import { referenceId, snapshotWeightsBody } from '../src/test/research-api-fixtures';
 
@@ -150,6 +151,59 @@ test('no portfolio is distinct from a zero valued portfolio', async ({ page }) =
   await expect(page.getByText('평가 기준 시각', { exact: false })).toHaveCount(0);
 });
 for (const width of [375, 1440]) {
+  test(`shows Korean performance reasons and baseline zero at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/api/v1/overview/summary', (route) =>
+      route.fulfill({
+        json: {
+          ...overviewSummary,
+          performance: {
+            ...performanceRow(93, 'BASELINE'),
+            portfolioSnapshotId: overviewSummary.portfolio!.snapshotId,
+            periodEndAt: observedAt,
+            safeReason: 'REBASELINE_AFTER_VALUATION_POLICY_CHANGE',
+          },
+        },
+      }),
+    );
+    await page.goto('/overview');
+    await page.getByText('계좌 평가·성과 집계 상세', { exact: true }).click();
+    const summaryReason = page.getByText(/자산 평가 기준이 바뀌어 새 기준점을 설정했습니다/);
+    await expect(summaryReason).toContainText('누적 수익률 0% (기준점 값)');
+    await summaryReason.scrollIntoViewIfNeeded();
+    await expect(summaryReason).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath(`performance-reason-summary-${width}.png`) });
+
+    const table = page.getByRole('table', { name: 'API 성과 이력' });
+    const partial = table.getByRole('row').filter({ has: page.getByText('1092', { exact: true }) });
+    const partialReason = partial.getByText(
+      '계좌 평가 자료가 불완전해 수익률을 계산하지 못했습니다',
+      {
+        exact: true,
+      },
+    );
+    await partialReason.scrollIntoViewIfNeeded();
+    await expect(partialReason).toBeInViewport({ ratio: 1 });
+    const baseline = table
+      .getByRole('row')
+      .filter({ has: page.getByText('1093', { exact: true }) });
+    await expect(baseline).toContainText(
+      '성과를 계산할 수 없던 구간 이후 새 기준점을 설정했습니다',
+    );
+    const cumulative = baseline.getByRole('cell', { name: /^0%\s*기준점 값$/ });
+    await cumulative.scrollIntoViewIfNeeded();
+    await expect(cumulative).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('body')).not.toContainText(
+      /NAV_INCOMPLETE|REBASELINE_AFTER_PARTIAL_GAP|REBASELINE_AFTER_VALUATION_POLICY_CHANGE/,
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: testInfo.outputPath(`performance-reason-history-${width}.png`) });
+  });
+
   test(`API ${width}px dark/light and keyboard with no page overflow`, async ({
     page,
   }, testInfo) => {

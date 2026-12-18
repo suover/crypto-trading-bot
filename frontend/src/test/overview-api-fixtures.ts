@@ -31,7 +31,7 @@ export const overviewSummary: Summary = {
     drawdownPercentage: null,
     maxDrawdownPercentage: null,
     performanceStatus: 'PARTIAL',
-    safeReason: 'UNPRICED_ASSET',
+    safeReason: 'NAV_INCOMPLETE',
     calculatedAt: '2026-01-04T01:00:00Z',
     endValueKrw: null,
     externalInflowKrw: null,
@@ -98,7 +98,7 @@ export function performanceRow(
     netExternalFlowKrw: status === 'PARTIAL' ? null : '0.0000000000',
     safeReason:
       status === 'PARTIAL'
-        ? 'UNPRICED_ASSET'
+        ? 'NAV_INCOMPLETE'
         : status === 'BASELINE'
           ? 'REBASELINE_AFTER_PARTIAL_GAP'
           : null,

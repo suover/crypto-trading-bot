@@ -36,6 +36,31 @@ import { QueryContent, Source, Time, Pages } from './api-components';
 import { PerformanceChart } from './PerformanceChart';
 import { StoredPositions } from './StoredPositions';
 
+const performanceReasons = new Map([
+  ['NO_PREVIOUS_SNAPSHOT', '첫 계좌 평가를 성과 기준점으로 설정했습니다'],
+  ['REBASELINE_AFTER_PARTIAL_GAP', '성과를 계산할 수 없던 구간 이후 새 기준점을 설정했습니다'],
+  ['REBASELINE_AFTER_VALUATION_POLICY_CHANGE', '자산 평가 기준이 바뀌어 새 기준점을 설정했습니다'],
+  ['NAV_INCOMPLETE', '계좌 평가 자료가 불완전해 수익률을 계산하지 못했습니다'],
+  ['INVALID_PERIOD', '성과 기간의 시작·종료 시각이 올바르지 않습니다'],
+  ['CUMULATIVE_CHAIN_BROKEN', '이전 성과 기록과 이어지지 않아 누적 수익률을 계산하지 못했습니다'],
+  ['ACCOUNT_ACTIVITY_COVERAGE_INCOMPLETE', '성과 기간의 입출금 이력이 충분하지 않습니다'],
+  ['CASH_FLOW_COMPLETION_TIME_MISSING', '입출금 완료 시각을 확인할 수 없습니다'],
+  ['CASH_FLOW_VALUATION_MISSING', '입출금의 원화 환산 기록이 없습니다'],
+  [
+    'CASH_FLOW_VALUATION_EVENT_TIME_STALE',
+    '입출금 완료 시각과 원화 환산 기준 시각이 일치하지 않습니다',
+  ],
+  ['CASH_FLOW_VALUATION_INCOMPLETE', '입출금의 원화 환산 자료가 불완전합니다'],
+  ['INVALID_DIETZ_DENOMINATOR', '수익률 계산에 필요한 기준 금액이 올바르지 않습니다'],
+]);
+
+function performanceReason(entry: Performance, completeLabel: string) {
+  if (entry.safeReason === null) {
+    return entry.performanceStatus === 'COMPLETE' ? completeLabel : '사유 미기록';
+  }
+  return performanceReasons.get(entry.safeReason) ?? '상세 사유 확인 불가';
+}
+
 function SummaryCards({ data }: { data: Summary }) {
   const { portfolio: p, performance: f, botPnl: b } = data;
   return (
@@ -182,9 +207,10 @@ function SummaryCards({ data }: { data: Summary }) {
         )}
         {f && (
           <p className="small text-muted">
-            누적 수익률 {percentText(f.cumulativeReturnPercentage)} · {f.returnMethod} · 성과 계산{' '}
+            누적 수익률 {percentText(f.cumulativeReturnPercentage)}
+            {f.performanceStatus === 'BASELINE' && ' (기준점 값)'} · {f.returnMethod} · 성과 계산{' '}
             <Time value={f.calculatedAt} /> · 기간 종료 <Time value={f.periodEndAt} /> ·{' '}
-            {f.safeReason ?? '추가 사유 없음'}
+            {performanceReason(f, '추가 사유 없음')}
           </p>
         )}
         {b && (
@@ -258,13 +284,16 @@ function PerformanceHistoryRow({ entry }: { entry: Performance }) {
         </td>
         <td>
           <StatusBadge status={entry.performanceStatus} />
-          <span className="table-subtext">{entry.safeReason ?? entry.returnMethod}</span>
+          <span className="table-subtext overview-performance-reason">
+            {performanceReason(entry, entry.returnMethod)}
+          </span>
         </td>
         <td className="numeric" title={percentText(entry.periodReturnPercentage)}>
           {percentSummary(entry.periodReturnPercentage)}
         </td>
         <td className="numeric" title={percentText(entry.cumulativeReturnPercentage)}>
           {percentSummary(entry.cumulativeReturnPercentage)}
+          {baseline && <span className="table-subtext">기준점 값</span>}
         </td>
         <td className="numeric" title={decimalText(entry.performanceIndex)}>
           {decimalSummary(entry.performanceIndex)}

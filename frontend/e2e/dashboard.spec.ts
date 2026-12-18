@@ -310,6 +310,8 @@ for (const width of [375, 1440]) {
     const order = page.getByRole('dialog', { name: 'KRW-ETH 체결 기록' });
     await action.selectOption('BUY');
     await period.selectOption('90');
+    await expect(action).toHaveValue('BUY');
+    await expect(period).toHaveValue('90');
     await page.getByRole('button', { name: '다음 분석 페이지' }).click();
     for (const exit of ['back', 'close'] as const) {
       await open.click();

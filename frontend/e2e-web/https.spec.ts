@@ -15,6 +15,14 @@ async function verifyPerformanceCashFlows(page: Page) {
     await page.setViewportSize({ width, height: 900 });
     for (const { snapshot, amounts } of cases) {
       const row = table.getByRole('row').filter({ has: page.getByText(snapshot, { exact: true }) });
+      if (snapshot === '1001') {
+        await expect(row).toContainText('첫 계좌 평가를 성과 기준점으로 설정했습니다');
+        await expect(row.getByRole('cell', { name: /^0%\s*기준점 값$/ })).toBeVisible();
+      }
+      if (snapshot === '9007199254740993') {
+        await expect(row).toContainText('상세 사유 확인 불가');
+        await expect(row).not.toContainText('UNPRICED_ASSET');
+      }
       const toggle = row.getByRole('button', { name: '입출금 반영 내역' });
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await toggle.press('Enter');

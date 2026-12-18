@@ -71,6 +71,12 @@
 .overview-performance-table {
   container-type: inline-size;
 }
+.overview-performance-reason {
+  max-width: 23ch;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .overview-cash-flow-toggle {
   min-height: 24px;
 }

@@ -46,10 +46,10 @@ export default function AnalysisApiView() {
               const market = draft.market.trim().toUpperCase();
               if (market && (market.length > 30 || !/^[A-Z0-9]+-[A-Z0-9]+$/.test(market)))
                 throw new Error();
-              updateList({
+              updateList(() => ({
                 filter: { ...initial, action: draft.action, market, from, to },
                 dates: { from: draft.from, to: draft.to },
-              });
+              }));
               setInputError(false);
             } catch {
               setInputError(true);
@@ -176,7 +176,12 @@ export default function AnalysisApiView() {
               <Pages
                 data={data}
                 label="추천"
-                change={(page) => updateList({ ...list, filter: { ...filter, page } })}
+                change={(page) =>
+                  updateList((current = initialList) => ({
+                    ...current,
+                    filter: { ...current.filter, page },
+                  }))
+                }
               />
             </>
           )}

@@ -1,9 +1,11 @@
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLayoutEffect, useRef } from 'react';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import type { DetailReference, Scope } from '@/types/analysis-api';
 
 export function useAnalysisDetailNavigation<List>(param: 'analysis' | 'recommendation') {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const [params, setParams] = useSearchParams();
   const state = location.state as {
     analysisDetailFromApp?: boolean;
@@ -12,8 +14,20 @@ export function useAnalysisDetailNavigation<List>(param: 'analysis' | 'recommend
   } | null;
   const id = params.get(param);
   const analysisList = state?.analysisList?.param === param ? state.analysisList : undefined;
+  const latestList = useRef<typeof analysisList>(undefined);
 
-  function updateList(value: List) {
+  useLayoutEffect(() => {
+    // Back/Forward or a new entry restores its own list rather than reusing pending edits.
+    if (navigationType !== 'REPLACE' || !analysisList) latestList.current = undefined;
+  }, [analysisList, location.key, navigationType]);
+
+  function currentList() {
+    return latestList.current ?? analysisList;
+  }
+
+  function updateList(update: (current: List | undefined) => List) {
+    // Consecutive edits can arrive before React Router commits a replace to the view.
+    latestList.current = { param, value: update(currentList()?.value) };
     // Keep the list state on this history entry without adding a Back step for each filter change.
     const { pathname, search, hash } = location;
     void navigate(
@@ -21,7 +35,7 @@ export function useAnalysisDetailNavigation<List>(param: 'analysis' | 'recommend
       {
         replace: true,
         preventScrollReset: true,
-        state: { ...state, analysisList: { param, value } },
+        state: { ...state, analysisList: latestList.current },
       },
     );
   }
@@ -33,7 +47,7 @@ export function useAnalysisDetailNavigation<List>(param: 'analysis' | 'recommend
       state: {
         analysisDetailFromApp: true,
         analysisReference: scope && { id, scope },
-        analysisList,
+        analysisList: currentList(),
       },
       preventScrollReset: true,
     });
@@ -47,7 +61,11 @@ export function useAnalysisDetailNavigation<List>(param: 'analysis' | 'recommend
     // A pasted URL or new tab has no known in-app opener.
     const next = new URLSearchParams(params);
     next.delete(param);
-    setParams(next, { replace: true, preventScrollReset: true, state: { analysisList } });
+    setParams(next, {
+      replace: true,
+      preventScrollReset: true,
+      state: { analysisList: currentList() },
+    });
   }
 
   return {

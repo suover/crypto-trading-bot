@@ -268,7 +268,7 @@ export default function AnalysisDemoView() {
     data.analyses.filter((analysis) => analysis.recommendation.action === action).length;
 
   function updateFilters(next: Partial<AnalysisFilters>) {
-    updateList({ filters: { ...filters, ...next }, page: 1 });
+    updateList((current = initialList) => ({ filters: { ...current.filters, ...next }, page: 1 }));
   }
 
   return (
@@ -484,7 +484,7 @@ export default function AnalysisDemoView() {
             {Math.min(currentPage * PAGE_SIZE, filtered.length)} 표시
           </span>
           <div className="pagination-actions">
-            <Button variant="ghost" size="sm" onClick={() => updateList(initialList)}>
+            <Button variant="ghost" size="sm" onClick={() => updateList(() => initialList)}>
               필터 초기화
             </Button>
             <Button
@@ -492,7 +492,9 @@ export default function AnalysisDemoView() {
               size="icon"
               aria-label="이전 분석 페이지"
               disabled={currentPage === 1}
-              onClick={() => updateList({ filters, page: currentPage - 1 })}
+              onClick={() =>
+                updateList((current = initialList) => ({ ...current, page: currentPage - 1 }))
+              }
             >
               <ChevronLeft size={16} />
             </Button>
@@ -504,7 +506,9 @@ export default function AnalysisDemoView() {
               size="icon"
               aria-label="다음 분석 페이지"
               disabled={currentPage === pages}
-              onClick={() => updateList({ filters, page: currentPage + 1 })}
+              onClick={() =>
+                updateList((current = initialList) => ({ ...current, page: currentPage + 1 }))
+              }
             >
               <ChevronRight size={16} />
             </Button>
