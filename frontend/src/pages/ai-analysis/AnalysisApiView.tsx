@@ -8,6 +8,7 @@ import { ratioSummary, ratioText, kstInstant } from '@/lib/overview-format';
 import type { Search } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
 import AnalysisApiDetail from './AnalysisApiDetail';
+import { analysisStatusLabel } from './status-labels';
 const initial: Search = { from: '', to: '', market: '', action: '', page: 0, size: 20 };
 const initialList = { filter: initial, dates: { from: '', to: '' } };
 export default function AnalysisApiView() {
@@ -152,7 +153,7 @@ export default function AnalysisApiView() {
                           <td>{r.action}</td>
                           <td title={ratioText(r.tradeRatio)}>{ratioSummary(r.tradeRatio)}</td>
                           <td title={ratioText(r.confidence)}>{ratioSummary(r.confidence)}</td>
-                          <td>{r.status}</td>
+                          <td>{analysisStatusLabel('recommendation', r.status)}</td>
                           <td>
                             <Button
                               variant="ghost"

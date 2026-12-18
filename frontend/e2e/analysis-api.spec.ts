@@ -134,6 +134,98 @@ test('Overview actual link enters API mode with expected scope', async ({ page }
   await expect(page.getByText('DETAIL VIEW · DEMO')).toHaveCount(0);
 });
 for (const width of [375, 1440]) {
+  test(`distinguishes recommendation, approval, attempt and order states at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const recommendation = { ...analysisDetail.recommendation, status: 'LIVE_EXECUTED' };
+    const unknown = { ...recommendation, id: '42', status: 'LIVE_EXECUTION_UNKNOWN' };
+    const expired = { ...recommendation, id: '43', status: 'APPROVAL_EXPIRED' };
+    await page.route('**/recommendations?*', (route) =>
+      route.fulfill({ json: analysisPage([recommendation, unknown, expired]) }),
+    );
+    await page.route(`**/recommendations/${analysisBigId}`, (route) =>
+      route.fulfill({ json: { ...analysisDetail, recommendation } }),
+    );
+    await page.route('**/recommendations/42', (route) =>
+      route.fulfill({
+        json: {
+          ...analysisDetail,
+          recommendation: unknown,
+          executionAttempts: [],
+          order: {
+            ...analysisDetail.order,
+            recommendationId: unknown.id,
+            status: 'LIVE_UNKNOWN',
+            executedQuantity: null,
+            executedFundsKrw: null,
+            averageExecutionPrice: null,
+            paidFee: null,
+            remainingQuantity: null,
+            tradesCount: null,
+            executionSyncedAt: null,
+          },
+        },
+      }),
+    );
+    await page.route('**/recommendations/43', (route) =>
+      route.fulfill({
+        json: {
+          ...analysisDetail,
+          recommendation: expired,
+          approvals: [{ ...analysisDetail.approvals[0], status: 'EXPIRED', approvedAt: null }],
+          executionAttempts: [],
+          order: null,
+        },
+      }),
+    );
+
+    await page.goto('/ai-analysis');
+    const list = page.getByRole('table', { name: 'API AI 추천' });
+    for (const label of ['실거래 체결', '실거래 결과 미확정', '승인 만료']) {
+      await expect(list.getByRole('cell', { name: label, exact: true })).toBeVisible();
+    }
+
+    const dialog = page.getByRole('dialog');
+    const execution = dialog.locator('section').filter({
+      has: page.getByRole('heading', { name: '승인 · 주문 시도 · 체결 기록' }),
+    });
+    await list.getByRole('button', { name: `${analysisBigId} 추천 상세` }).click();
+    await expect(execution).toContainText('추천 상태: 실거래 체결');
+    await expect(execution).toContainText('승인 요청 9501 · 승인됨');
+    await expect(execution).toContainText('실행 성공');
+    const cancelledRemainder = execution.getByText('실거래 체결 확인 (미체결 잔량 취소)', {
+      exact: true,
+    });
+    await expect(cancelledRemainder).toBeVisible();
+    await expect(execution).not.toContainText('LIVE_EXECUTED_CANCELLED');
+    await cancelledRemainder.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`잔량-취소-${width}.png`) });
+    await page.keyboard.press('Escape');
+
+    await list.getByRole('button', { name: '42 추천 상세' }).click();
+    const unconfirmed = execution.getByText('실거래 결과 미확정', { exact: true });
+    await expect(unconfirmed).toBeVisible();
+    await expect(execution).toContainText('최종 체결 결과는 아직 확인되지 않았습니다.');
+    await expect(execution).not.toContainText('검증된 주문 기록 없음');
+    await unconfirmed.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`결과-미확정-${width}.png`) });
+    await page.keyboard.press('Escape');
+
+    await list.getByRole('button', { name: '43 추천 상세' }).click();
+    await expect(execution).toContainText('추천 상태: 승인 만료');
+    await expect(execution).toContainText('승인 요청 9501 · 승인 만료');
+    await expect(execution.getByText('검증된 실행 시도 없음')).toBeVisible();
+    const missing = execution.getByText('검증된 주문 기록 없음');
+    await expect(missing).toBeVisible();
+    await expect(execution).not.toContainText('실거래 결과 미확정');
+    await missing.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`기록-없음-${width}.png`) });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  });
+
   test(`shows evaluation timing, stored reasons and completed outcomes at ${width}px`, async ({
     page,
   }, info) => {

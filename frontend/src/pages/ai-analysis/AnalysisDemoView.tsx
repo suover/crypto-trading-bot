@@ -26,6 +26,7 @@ import { dateTime, krw, quantity, ratio, percent } from '@/lib/format';
 import { decimalText, moneyText } from '@/lib/overview-format';
 import type { AnalysisRun, ApprovalStatus, DashboardData, TradeAction } from '@/types/dashboard';
 import { selectAnalyses, type AnalysisFilters } from './analysis-selectors';
+import { analysisStatusLabel } from './status-labels';
 import './analysis.css';
 
 const PAGE_SIZE = 8;
@@ -195,15 +196,24 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
         <div className="execution-steps">
           <div>
             <span className="stat-label">01 추천 상태</span>
-            <StatusBadge status={recommendation.status} />
+            <StatusBadge
+              status={recommendation.status}
+              label={analysisStatusLabel('recommendation', recommendation.status)}
+            />
           </div>
           <div>
             <span className="stat-label">02 Telegram 승인</span>
-            <StatusBadge status={recommendation.approvalStatus} />
+            <StatusBadge
+              status={recommendation.approvalStatus}
+              label={analysisStatusLabel('approval', recommendation.approvalStatus)}
+            />
           </div>
           <div>
             <span className="stat-label">03 주문 처리</span>
-            <StatusBadge status={recommendation.executionStatus} />
+            <StatusBadge
+              status={recommendation.executionStatus}
+              label={analysisStatusLabel('order', recommendation.executionStatus)}
+            />
           </div>
         </div>
         {recommendation.action === 'HOLD' && (
@@ -451,10 +461,16 @@ export default function AnalysisDemoView() {
                       </td>
                       <td className="numeric">{ratio(recommendation.tradeRatio)}</td>
                       <td>
-                        <StatusBadge status={recommendation.approvalStatus} />
+                        <StatusBadge
+                          status={recommendation.approvalStatus}
+                          label={analysisStatusLabel('approval', recommendation.approvalStatus)}
+                        />
                       </td>
                       <td>
-                        <StatusBadge status={recommendation.executionStatus} />
+                        <StatusBadge
+                          status={recommendation.executionStatus}
+                          label={analysisStatusLabel('order', recommendation.executionStatus)}
+                        />
                       </td>
                       <td>
                         <Button

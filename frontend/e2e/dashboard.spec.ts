@@ -275,7 +275,14 @@ for (const width of [375, 1440]) {
     const recommendation = page.getByRole('dialog');
     const orderLink = recommendation.getByRole('link', { name: '주문 상세 보기' });
     await expect(recommendation).toContainText('HOLD');
+    await expect(recommendation.getByText('승인 불필요', { exact: true })).toBeVisible();
+    await expect(recommendation.getByText('주문 기록 없음', { exact: true })).toBeVisible();
     await expect(orderLink).toHaveCount(0);
+
+    await page.goto('/ai-analysis?analysis=RUN-1277');
+    await expect(
+      recommendation.getByText('실거래 체결 확인 (미체결 잔량 취소)', { exact: true }),
+    ).toBeVisible();
 
     const recommendationUrl = '/ai-analysis?analysis=RUN-1270';
     const orderUrl = '/portfolio?tab=orders&order=ORDER-270';

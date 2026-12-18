@@ -851,7 +851,8 @@ test('recommendation details show the same owned fills as the portfolio on expan
   expect(requests).toEqual(['/api/v1/portfolio/orders/9701/fills']);
   await toggle.click();
   await expect(panel.getByText('저장된 개별 체결 기록이 없습니다')).toBeVisible();
-  await expect(page.getByText(/실거래 결과 미확정입니다/)).toBeVisible();
+  await expect(page.getByText('실거래 결과 미확정', { exact: true })).toBeVisible();
+  await expect(page.getByText('최종 체결 결과는 아직 확인되지 않았습니다.')).toBeVisible();
   await panel.screenshot({ path: test.info().outputPath('recommendation-empty-fills.png') });
 
   await page.goto('/ai-analysis?recommendation=5003');

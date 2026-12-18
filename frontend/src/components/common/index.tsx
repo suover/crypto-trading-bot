@@ -166,12 +166,12 @@ const statuses: Record<string, { label: string; tone: string }> = {
   HELD: { label: 'HELD', tone: 'neutral' },
 };
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const entry = statuses[status] ?? { label: status, tone: 'neutral' };
   return (
-    <span className="status-badge" data-tone={entry.tone} title={status}>
+    <span className="status-badge" data-tone={entry.tone} title={label ?? status}>
       <span className="status-dot" aria-hidden="true" />
-      {entry.label}
+      {label ?? entry.label}
     </span>
   );
 }

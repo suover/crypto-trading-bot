@@ -21,6 +21,7 @@ import {
 import type { Detail, DetailReference, Candidate, Timeframe } from '@/types/analysis-api';
 import { metrics } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
+import { analysisStatusLabel } from './status-labels';
 const universeText = {
   NO_REFERENCE: '당시 Universe 참조가 기록되지 않았습니다. 후보가 0개였다는 뜻은 아닙니다.',
   INVALID_REFERENCE:
@@ -188,7 +189,7 @@ function Execution({ detail: d }: { detail: Detail }) {
   return (
     <section className="drawer-section">
       <h3>승인 · 주문 시도 · 체결 기록</h3>
-      <p>추천 상태: {d.recommendation.status}</p>
+      <p>추천 상태: {analysisStatusLabel('recommendation', d.recommendation.status)}</p>
       {d.recommendation.action === 'HOLD' && (
         <p>HOLD는 정상적인 관망 판단입니다. 승인 요청이 필요하지 않습니다.</p>
       )}
@@ -197,9 +198,9 @@ function Execution({ detail: d }: { detail: Detail }) {
         <ul>
           {d.approvals.map((a) => (
             <li key={a.id}>
-              승인 요청 {a.id} · {a.status} · 생성 <Time value={a.createdAt} /> · 만료{' '}
-              <Time value={a.expiresAt} /> · 승인 <Time value={a.approvedAt} /> · 거절{' '}
-              <Time value={a.rejectedAt} />
+              승인 요청 {a.id} · {analysisStatusLabel('approval', a.status)} · 생성{' '}
+              <Time value={a.createdAt} /> · 만료 <Time value={a.expiresAt} /> · 승인{' '}
+              <Time value={a.approvedAt} /> · 거절 <Time value={a.rejectedAt} />
             </li>
           ))}
         </ul>
@@ -212,8 +213,8 @@ function Execution({ detail: d }: { detail: Detail }) {
           {d.executionAttempts.map((a) => (
             <li key={a.id}>
               시도 {a.id} · 승인 요청 {a.approvalRequestId} · {a.tradingMode} · {a.attemptNumber}회
-              · {a.status} · {a.errorCode ?? '오류 코드 미기록'} · <Time value={a.attemptedAt} /> ·
-              다음 재시도 <Time value={a.nextRetryAt} />
+              · {analysisStatusLabel('attempt', a.status)} · {a.errorCode ?? '오류 코드 미기록'} ·{' '}
+              <Time value={a.attemptedAt} /> · 다음 재시도 <Time value={a.nextRetryAt} />
             </li>
           ))}
         </ul>
@@ -224,7 +225,8 @@ function Execution({ detail: d }: { detail: Detail }) {
       {o ? (
         <>
           <p>
-            주문 {o.id} · {o.tradingMode} · {o.side} · {o.orderType} · {o.status}{' '}
+            주문 {o.id} · {o.tradingMode} · {o.side} · {o.orderType} ·{' '}
+            <span>{analysisStatusLabel('order', o.status)}</span>{' '}
             {portfolioAvailable && (
               <Link
                 className="text-button"
@@ -235,10 +237,7 @@ function Execution({ detail: d }: { detail: Detail }) {
               </Link>
             )}
           </p>
-          {o.status === 'LIVE_EXECUTED_CANCELLED' && <p>실거래 체결 확인 (미체결 잔량 취소)</p>}
-          {o.status === 'LIVE_UNKNOWN' && (
-            <p>실거래 결과 미확정입니다. 체결 성공이나 0 체결로 해석하지 않습니다.</p>
-          )}
+          {o.status === 'LIVE_UNKNOWN' && <p>최종 체결 결과는 아직 확인되지 않았습니다.</p>}
           <dl className="detail-grid">
             {[
               ['주문 기록 금액', moneyText(o.amountKrw)],

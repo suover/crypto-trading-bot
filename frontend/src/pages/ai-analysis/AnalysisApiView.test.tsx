@@ -252,6 +252,10 @@ describe('AI Analysis local read view', () => {
                 selectedCandidateId: null,
               },
               selectedCandidate: null,
+              approvals: [{ ...analysisDetail.approvals[0], status: 'FUTURE_APPROVAL_STATUS' }],
+              executionAttempts: [
+                { ...analysisDetail.executionAttempts[0], status: 'RETRYABLE_FAILED' },
+              ],
               order: {
                 ...analysisDetail.order,
                 status: 'LIVE_UNKNOWN',
@@ -263,7 +267,10 @@ describe('AI Analysis local read view', () => {
     );
     setup(`/ai-analysis?recommendation=${analysisBigId}`);
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
-    expect(screen.getByText(/실거래 결과 미확정/)).toBeInTheDocument();
+    expect(screen.getByText('실거래 결과 미확정', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText(/실행 실패 · 재시도 가능/)).toBeInTheDocument();
+    expect(screen.getByText(/승인 요청 9501 · 알 수 없는 상태/)).toBeInTheDocument();
+    expect(screen.queryByText(/FUTURE_APPROVAL_STATUS/)).not.toBeInTheDocument();
     expect(screen.getByText(/당시 Universe 연결 검증에 실패/)).toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
   });
