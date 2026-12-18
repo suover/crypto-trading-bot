@@ -150,6 +150,35 @@ describe('AI Analysis local read view', () => {
       within(screen.getByRole('dialog')).queryByText('DETAIL VIEW · DEMO'),
     ).not.toBeInTheDocument();
   });
+  it.each([
+    ['a missing ID', 'AI_RECOMMENDATION', null],
+    ['a blank ID', 'AI_RECOMMENDATION', '  '],
+    ['a legacy run type with an ID', 'AI_TRADE_RECOMMENDATION', 'legacy-pipeline'],
+  ])('shows no connected analysis run for %s', async (_, runType, pipelineRunId) => {
+    vi.stubEnv('VITE_ENABLE_OVERVIEW_API', 'true');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://local');
+        if (url.pathname.endsWith('/' + analysisBigId))
+          return json({
+            ...analysisDetail,
+            analysis: { ...analysisDetail.analysis, runType, pipelineRunId },
+            universe: { status: 'NO_REFERENCE', analysisRunId: null, selectedCandidateId: null },
+            selectedCandidate: null,
+          });
+        return new Response(analysisFixtureResponse(url), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+    setup(`/ai-analysis?recommendation=${analysisBigId}`);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
+    expect(
+      within(dialog).queryByRole('link', { name: '분석 실행 상세 보기' }),
+    ).not.toBeInTheDocument();
+  });
   it('shows precise stored values, held candidates and separate execution without write buttons', async () => {
     const { user } = setup();
     await user.click(await screen.findByRole('button', { name: `${analysisBigId} 추천 상세` }));

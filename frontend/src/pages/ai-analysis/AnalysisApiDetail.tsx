@@ -293,18 +293,21 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
             {d.recommendation.aiModel ?? '미기록'}
           </p>
           <p className="break-all mono">
-            Pipeline: {d.analysis.pipelineRunId ?? '미기록'} · {d.analysis.runType} ·{' '}
+            Pipeline: {d.analysis.pipelineRunId?.trim() || '미기록'} · {d.analysis.runType} ·{' '}
             {d.analysis.tradingMode} · {d.analysis.status}
           </p>
-          {operationsAvailable && (
-            <Link
-              className="text-button"
-              to={`/operations?recommendation=${encodeURIComponent(d.recommendation.id)}`}
-              state={{ recommendationRunFromAnalysis: true, recommendationRunScope: d.scope }}
-            >
-              분석 실행 상세 보기
-            </Link>
-          )}
+          {operationsAvailable &&
+            (d.analysis.runType === 'AI_RECOMMENDATION' && d.analysis.pipelineRunId?.trim() ? (
+              <Link
+                className="text-button"
+                to={`/operations?recommendation=${encodeURIComponent(d.recommendation.id)}`}
+                state={{ recommendationRunFromAnalysis: true, recommendationRunScope: d.scope }}
+              >
+                분석 실행 상세 보기
+              </Link>
+            ) : (
+              <p className="small text-muted">연결된 분석 실행 기록이 없습니다</p>
+            ))}
           <p>
             거래 비율{' '}
             <span title={ratioText(d.recommendation.tradeRatio)}>

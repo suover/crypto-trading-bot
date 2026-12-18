@@ -267,9 +267,11 @@ async function verifyRecommendationSourceRun(page: Page) {
   const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
   const detail = page.getByRole('dialog', { name: '분석 실행 상세' });
   const recommendationUrl = '/ai-analysis?recommendation=4002';
-  await page.goto(recommendationUrl);
+  const missingUrl = '/ai-analysis?recommendation=9007199254741003';
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.goto(recommendationUrl);
+    await expect(recommendation.getByText('연결된 분석 실행 기록이 없습니다')).toHaveCount(0);
     for (const exit of ['back', 'close'] as const) {
       await recommendation.getByRole('link', { name: '분석 실행 상세 보기' }).click();
       await expect(page).toHaveURL(/\/operations\?recommendation=4002$/);
@@ -296,13 +298,23 @@ async function verifyRecommendationSourceRun(page: Page) {
       await expect(page).toHaveURL(/\/ai-analysis\?recommendation=4002$/);
       await expect(recommendation).toContainText('추천 4002 · 분석 실행 4002');
     }
+    await page.goto(missingUrl);
+    await expect(recommendation).toContainText('추천 9007199254741003');
+    const missingRun = recommendation.getByText('연결된 분석 실행 기록이 없습니다', {
+      exact: true,
+    });
+    await expect(missingRun).toBeInViewport({ ratio: 1 });
+    await expect(recommendation.getByRole('link', { name: '분석 실행 상세 보기' })).toHaveCount(0);
+    await expect(detail).toHaveCount(0);
+    await recommendation.screenshot({
+      path: test.info().outputPath(`missing-source-run-${width}.png`),
+    });
   }
-  await page.goto('/ai-analysis?recommendation=9007199254741003');
-  await recommendation.getByRole('link', { name: '분석 실행 상세 보기' }).click();
+  await page.goto('/operations?recommendation=9007199254741003');
   await expect(detail.getByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
   await expect(detail.getByRole('table')).toHaveCount(0);
   await detail.getByRole('button', { name: '닫기', exact: true }).click();
-  await expect(recommendation).toContainText('추천 9007199254741003');
+  await expect(page).toHaveURL(/\/operations$/);
   await page.goto('/operations?recommendation=4006');
   await expect(detail.getByText('추천을 찾을 수 없습니다')).toBeVisible();
   await detail.getByRole('button', { name: '닫기', exact: true }).click();
