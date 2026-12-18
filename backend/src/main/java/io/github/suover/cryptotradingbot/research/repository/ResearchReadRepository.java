@@ -114,6 +114,9 @@ public class ResearchReadRepository {
         return query.select(snapshotProjection()).from(S).where(snapshotScope(scope))
                 .orderBy(S.capturedAt.desc(), S.id.desc()).offset((long) page * size).limit(size).fetch();
     }
+    public Optional<ReplaySnapshot> snapshot(Scope scope, long id) {
+        return Optional.ofNullable(query.selectFrom(S).where(snapshotScope(scope), S.id.eq(id)).fetchOne());
+    }
     public List<AutomationState> automationStates(Scope scope) {
         return query.selectFrom(A).where(A.id.userId.eq(scope.tradingUserId()),
                         A.id.exchange.eq(scope.exchange()), A.id.quoteAsset.eq(scope.quoteAsset()))

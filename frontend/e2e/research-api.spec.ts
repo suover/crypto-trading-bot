@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { fixtureResponse, bigId, detailBody, at } from '../src/test/research-api-fixtures';
+import {
+  fixtureResponse,
+  bigId,
+  detailBody,
+  at,
+  referenceId,
+} from '../src/test/research-api-fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
@@ -15,12 +21,59 @@ test.beforeEach(async ({ page }) => {
     if (url.pathname.startsWith('/api/')) {
       expect(route.request().method()).toBe('GET');
       expect(url.pathname).toMatch(
-        /^\/api\/v1\/research\/(summary|candidates(?:\/\d+)?|snapshots|automation-status)$/,
+        /^\/api\/v1\/research\/(summary|candidates(?:\/\d+)?|snapshots(?:\/\d+)?|automation-status)$/,
       );
       await route.fulfill({ contentType: 'application/json', body: fixtureResponse(url) });
     } else await route.continue();
   });
 });
+
+for (const width of [375, 1440]) {
+  test(`opens stored replay weights and returns to the same candidate at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/research');
+    const rowButton = page.getByRole('button', { name: `스냅샷 ${referenceId} 순위 가중치 보기` });
+    await rowButton.click();
+    const replay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
+    await expect(replay.getByText('당시 순위 정책 · HeuristicMarketRankingPolicy')).toBeVisible();
+    await expect(replay.getByText('35.0000000000000000000000001%', { exact: true })).toBeVisible();
+    await expect(replay.getByText('5%', { exact: true })).toBeVisible();
+    await replay.getByRole('button', { name: '닫기' }).click();
+    await expect(rowButton).toBeFocused();
+
+    await page.getByRole('button', { name: '다음 Snapshot 페이지' }).click();
+    await expect(rowButton).toHaveCount(0);
+    const candidateOpener = page.getByRole('button', {
+      name: 'API Policy API 상세보기',
+      exact: true,
+    });
+    await candidateOpener.click();
+    const candidate = page.getByRole('dialog', { name: '연구 후보 상세' });
+    const reference = candidate.getByRole('button', { name: `기준 스냅샷 ${referenceId} 열기` });
+    await reference.click();
+    await expect(replay.getByText(referenceId, { exact: true })).toBeVisible();
+    await expect(replay.getByText('35.0000000000000000000000001%', { exact: true })).toBeVisible();
+    await expect(replay.getByText('5%', { exact: true })).toBeInViewport();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await replay.screenshot({ path: testInfo.outputPath(`replay-weights-${width}.png`) });
+    await replay.getByRole('button', { name: '닫기' }).click();
+    await expect(replay).toHaveCount(0);
+    await expect(candidate.getByRole('heading', { name: 'API Policy', exact: true })).toBeVisible();
+    await expect(reference).toBeFocused();
+
+    await reference.press('Enter');
+    await expect(replay.getByText(referenceId, { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(reference).toBeFocused();
+    await candidate.getByRole('button', { name: '닫기' }).click();
+    await expect(candidateOpener).toBeFocused();
+    await expect(rowButton).toHaveCount(0);
+  });
+}
 
 test('session-selected API, server filters and pages, exact detail and session restoration', async ({
   page,

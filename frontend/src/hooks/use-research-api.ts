@@ -39,3 +39,9 @@ export const useResearchAutomationStatus = () =>
     queryKey: [...researchApiKey, 'automation'],
     queryFn: ({ signal }) => researchApi.automation(signal),
   });
+export const useResearchSnapshotWeights = (id: string) =>
+  useQuery({
+    ...options,
+    queryKey: [...researchApiKey, 'snapshot-weights', id],
+    queryFn: ({ signal }) => researchApi.snapshotWeights(id, signal),
+  });

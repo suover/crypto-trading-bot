@@ -74,7 +74,7 @@ async function verifyCandidateGateEvidence(page: Page) {
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole('button', { name: 'Momentum B', exact: true }).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', { name: '연구 후보 상세' });
     await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
     const row = dialog.getByRole('row', { name: /등록 후 비용 반영 평균 수익률 차이/ });
     await expect(row.getByRole('cell')).toHaveText([
@@ -93,6 +93,16 @@ async function verifyCandidateGateEvidence(page: Page) {
     await expect(dialog.getByText('Shadow 검토 기준 충족')).toBeVisible();
     await expect(dialog.getByText('Shadow 등록 당시 평가', { exact: false })).toBeVisible();
     await expect(dialog.getByText('fixture-only raw diagnostic')).toHaveCount(0);
+    const snapshotLink = dialog.getByRole('button', { name: '기준 스냅샷 101 열기' });
+    await snapshotLink.click();
+    const replay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
+    await expect(replay.getByText('당시 순위 정책 · HeuristicMarketRankingPolicy')).toBeVisible();
+    await expect(
+      replay.getByText('35.0000000000000000000000000001%', { exact: true }),
+    ).toBeVisible();
+    await replay.getByRole('button', { name: '닫기' }).click();
+    await expect(snapshotLink).toBeFocused();
+    await expect(dialog.getByRole('heading', { name: 'Momentum A', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Value', exact: true }).click();
     await expect(dialog.getByText('저장된 검증 근거가 없습니다.')).toBeVisible();
@@ -100,6 +110,7 @@ async function verifyCandidateGateEvidence(page: Page) {
   }
   await page.setViewportSize(originalViewport);
   expect((await page.request.get('/api/v1/research/candidates/204')).status()).toBe(404);
+  expect((await page.request.get('/api/v1/research/snapshots/104')).status()).toBe(404);
 }
 
 async function verifyAttemptDurations(container: Locator) {

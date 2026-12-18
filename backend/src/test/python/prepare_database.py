@@ -50,6 +50,16 @@ def main():
     command.upgrade(config, "head")
     engine = create_engine(url)
     time = datetime(2026, 1, 1, tzinfo=UTC)
+    replay_weights = {
+        "liquidity": "0.350000000000000000000000000001",
+        "trend_alignment": "0.20",
+        "momentum": "0.15",
+        "volume_confirmation": "0.10",
+        "spread": 0.08,
+        "volatility": "0.07",
+        "drawdown": "0.05",
+        "spread_reference_rate": "0.01",
+    }
     with Session(engine) as session:
         session.add_all(
             User(id=i, name=f"fixture-{i}", is_active=i != 3) for i in range(1, 5)
@@ -79,7 +89,18 @@ def main():
                 quote_asset=quote,
                 dataset_schema_version="dataset-v1",
                 policy_signature="baseline",
-                policy_data={},
+                policy_data={
+                    "market_universe": {
+                        "mode": "STATIC" if offset == 1 else "DYNAMIC",
+                        "market_blocklist": ["fixture-private-blocklist"],
+                    },
+                    "ranking": {
+                        "policy_name": "HeuristicMarketRankingPolicy",
+                        "weights": {**replay_weights, "spread": "invalid"}
+                        if offset == 2
+                        else replay_weights,
+                    },
+                },
                 research_candidate_count=20,
                 prefilter_candidate_count=10,
                 ranked_candidate_count=7,

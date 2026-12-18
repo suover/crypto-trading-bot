@@ -60,6 +60,11 @@ public class ResearchReadService {
         var scope = tradingScope.resolve();
         return page(repository.snapshots(scope, page, size), page, size, repository.snapshotCount(scope));
     }
+    public SnapshotWeights snapshotWeights(long id) {
+        if (id <= 0) throw new IllegalArgumentException("Snapshot id must be positive");
+        return repository.snapshot(tradingScope.resolve(), id).map(StoredSnapshotWeights::read)
+                .orElseThrow(() -> new ResearchNotFoundException("Replay snapshot not found"));
+    }
     public AutomationStatus automationStatus() {
         var scope = tradingScope.resolve();
         var states = repository.automationStates(scope).stream().map(a ->

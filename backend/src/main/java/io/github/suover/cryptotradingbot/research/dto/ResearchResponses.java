@@ -40,6 +40,9 @@ public final class ResearchResponses {
     public record SnapshotItem(Long id, Instant capturedAt, Instant createdAt, String policySignature,
                                Integer researchCandidateCount, Integer prefilterCandidateCount,
                                Integer rankedCandidateCount, Integer finalCandidateCount) {}
+    public enum RankingWeightStatus { AVAILABLE, NOT_APPLIED, UNAVAILABLE }
+    public record SnapshotWeights(Long id, Instant capturedAt, RankingWeightStatus status,
+                                  String policyName, Map<String, String> componentWeights) {}
     public record AutomationItem(Scope scope, String datasetSchemaVersion, String baselinePolicySignature,
                                  Integer effectiveTopN, Long lastObservedSnapshotId, Long reviewedSnapshotId,
                                  String reviewStatus, String lastStatus, Instant lastAttemptAt,

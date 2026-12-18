@@ -2,6 +2,8 @@ package io.github.suover.cryptotradingbot.research.entity;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 
 @Entity
@@ -19,6 +21,9 @@ public class ReplaySnapshot {
     private String quoteAsset;
     @Column(name = "policy_signature")
     private String policySignature;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "policy_data", columnDefinition = "jsonb")
+    private String policyData;
     @Column(name = "research_candidate_count")
     private Integer researchCandidateCount;
     @Column(name = "prefilter_candidate_count")
@@ -39,6 +44,7 @@ public class ReplaySnapshot {
     public String getExchange() { return exchange; }
     public String getQuoteAsset() { return quoteAsset; }
     public String getPolicySignature() { return policySignature; }
+    public String getPolicyData() { return policyData; }
     public Integer getResearchCandidateCount() { return researchCandidateCount; }
     public Integer getPrefilterCandidateCount() { return prefilterCandidateCount; }
     public Integer getRankedCandidateCount() { return rankedCandidateCount; }

@@ -81,6 +81,24 @@ export interface Snapshot {
   rankedCandidateCount: number;
   finalCandidateCount: number;
 }
+export const snapshotWeightLabels = {
+  liquidity: '유동성',
+  trend_alignment: '추세 일치',
+  momentum: '모멘텀',
+  volume_confirmation: '거래량 확인',
+  spread: '스프레드',
+  volatility: '변동성',
+  drawdown: '낙폭',
+} as const;
+export type SnapshotWeights = Pick<Snapshot, 'id' | 'capturedAt'> &
+  (
+    | {
+        status: 'AVAILABLE';
+        policyName: string;
+        componentWeights: Record<keyof typeof snapshotWeightLabels, string>;
+      }
+    | { status: 'NOT_APPLIED' | 'UNAVAILABLE' }
+  );
 export interface AutomationState {
   scope: Scope;
   datasetSchemaVersion: string;

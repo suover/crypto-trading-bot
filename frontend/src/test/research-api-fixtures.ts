@@ -25,6 +25,11 @@ export function pageBody(items: string[], page = 0, size = 20, total = items.len
 export function snapshotBody(id = referenceId) {
   return `{"id":${id},"capturedAt":"${at}","createdAt":"${at}","policySignature":"stored-policy","researchCandidateCount":20,"prefilterCandidateCount":10,"rankedCandidateCount":7,"finalCandidateCount":8}`;
 }
+export function snapshotWeightsBody(id = referenceId) {
+  return `{"id":${id},"capturedAt":"${at}","status":"AVAILABLE","policyName":"HeuristicMarketRankingPolicy",
+    "componentWeights":{"liquidity":"0.350000000000000000000000001","trend_alignment":"0.20",
+    "momentum":"0.15","volume_confirmation":"0.10","spread":"0.08","volatility":"0.07","drawdown":"0.05"}}`;
+}
 function state(signature: string, top: number) {
   return `{"scope":${scope},"datasetSchemaVersion":"dataset-v1","baselinePolicySignature":"${signature}","effectiveTopN":${top},"lastObservedSnapshotId":${referenceId},"reviewedSnapshotId":${bigId},"reviewStatus":"OBSERVED","lastStatus":"INSUFFICIENT_RESEARCH_DATA","lastAttemptAt":null,"lastReferenceSnapshotId":null,"lastRegistrationStatus":null,"lastRegisteredSnapshotId":null,"lastRegisteredAt":null}`;
 }
@@ -45,6 +50,8 @@ export function fixtureResponse(url: URL): string {
       21,
     );
   }
+  const snapshotId = /\/snapshots\/(\d+)$/.exec(url.pathname)?.[1];
+  if (snapshotId) return snapshotWeightsBody(snapshotId);
   if (url.pathname.endsWith('/candidates')) {
     const keyword = url.searchParams.get('keyword');
     if (keyword)

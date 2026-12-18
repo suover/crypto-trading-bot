@@ -1,10 +1,12 @@
 import { isLosslessNumber, parse, compareNumber } from 'lossless-json';
+import { snapshotWeightLabels } from '@/types/research-api';
 import type {
   Summary,
   Candidate,
   CandidateDetail,
   GateEvidence,
   Snapshot,
+  SnapshotWeights,
   AutomationStatus,
   AutomationState,
   Scope,
@@ -243,6 +245,25 @@ export function parseSnapshots(input: string): Page<Snapshot> {
       };
     }),
   );
+}
+export function parseSnapshotWeights(input: string): SnapshotWeights {
+  return decode(input, (v) => {
+    const o = object(v);
+    const identity = { id: long(o.id), capturedAt: timestamp(o.capturedAt) };
+    const status = choice(o.status, ['AVAILABLE', 'NOT_APPLIED', 'UNAVAILABLE']);
+    if (status !== 'AVAILABLE') return { ...identity, status };
+    const policyName = text(o.policyName);
+    const weights = object(o.componentWeights);
+    const keys = Object.keys(snapshotWeightLabels) as (keyof typeof snapshotWeightLabels)[];
+    const componentWeights = Object.fromEntries(
+      keys.map((key) => {
+        const value = evidenceDecimal(weights[key]);
+        if (compareNumber(value, '0') < 0 || compareNumber(value, '1') > 0) return invalid();
+        return [key, value];
+      }),
+    ) as Record<keyof typeof snapshotWeightLabels, string>;
+    return { ...identity, status, policyName, componentWeights };
+  });
 }
 export function parseAutomation(input: string): AutomationStatus {
   return decode(input, (v) => {

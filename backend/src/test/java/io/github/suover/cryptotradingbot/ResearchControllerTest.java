@@ -62,7 +62,8 @@ class ResearchControllerTest {
         mvc.perform(get("/api/v1/research/automation-status").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.observed").value(false));
     }
-    @ParameterizedTest @ValueSource(strings = {"summary", "candidates", "candidates/1", "snapshots", "automation-status"})
+    @ParameterizedTest @ValueSource(strings = {"summary", "candidates", "candidates/1", "snapshots",
+            "snapshots/101", "automation-status"})
     void requiresAdmin(String path) throws Exception {
         mvc.perform(get("/api/v1/research/" + path)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));

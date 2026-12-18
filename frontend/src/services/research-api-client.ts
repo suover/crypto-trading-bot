@@ -5,6 +5,7 @@ import {
   parseCandidates,
   parseDetail,
   parseSnapshots,
+  parseSnapshotWeights,
   parseAutomation,
   validId,
 } from '@/lib/research-api-parser';
@@ -107,6 +108,18 @@ export const researchApi = {
         const result = parseSnapshots(raw);
         if (result.page !== page || result.size !== size) throw new InvalidApiData();
         return result;
+      },
+      signal,
+    );
+  },
+  snapshotWeights: (id: string, signal?: AbortSignal) => {
+    if (!validId(id)) return Promise.reject(new ResearchApiError('input'));
+    return get(
+      '/snapshots/' + encodeURIComponent(id),
+      (raw) => {
+        const detail = parseSnapshotWeights(raw);
+        if (detail.id !== id) throw new InvalidApiData();
+        return detail;
       },
       signal,
     );

@@ -7,7 +7,7 @@ import { resolveDashboardApis } from './dashboard-api-options.ts';
 
 const readPaths = {
   research:
-    /^\/api\/v1\/research\/(summary|candidates(?:\/[1-9]\d*)?|snapshots|automation-status)$/,
+    /^\/api\/v1\/research\/(summary|candidates(?:\/[1-9]\d*)?|snapshots(?:\/[1-9]\d{0,18})?|automation-status)$/,
   overview:
     /^\/api\/v1\/(?:overview\/(?:summary|positions|performance|recommendations)|portfolio\/(?:orders|activities(?:\/sync-status)?|realized-pnl(?:\/[1-9]\d{0,18}\/fifo-matches)?)|operations\/(?:alerts(?:\/[1-9]\d{0,18}\/analysis-run)?|analysis-runs|recommendations\/[1-9]\d{0,18}\/analysis-run))$/,
   analysis:

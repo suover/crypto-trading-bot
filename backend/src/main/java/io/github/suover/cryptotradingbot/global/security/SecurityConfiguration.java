@@ -31,7 +31,8 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/research/summary",
                                 "/api/v1/research/candidates", "/api/v1/research/candidates/{id}",
-                                "/api/v1/research/snapshots", "/api/v1/research/automation-status")
+                                "/api/v1/research/snapshots", "/api/v1/research/snapshots/{id}",
+                                "/api/v1/research/automation-status")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/overview/summary",
                                 "/api/v1/overview/positions", "/api/v1/overview/performance",

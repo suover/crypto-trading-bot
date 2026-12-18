@@ -61,6 +61,33 @@ class ResearchPostgresTest extends io.github.suover.cryptotradingbot.support.Pos
         mvc.perform(get("/api/v1/research/candidates/204").session(adminSession(mvc)))
                 .andExpect(status().isNotFound());
     }
+    @Test void projectsOnlyRecordedWeightsFromAnOwnedSnapshot() throws Exception {
+        var session = adminSession(mvc);
+        var body = mvc.perform(get("/api/v1/research/snapshots/101").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(101))
+                .andExpect(jsonPath("$.capturedAt").value("2026-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.policyName").value("HeuristicMarketRankingPolicy"))
+                .andExpect(jsonPath("$.componentWeights.length()").value(7))
+                .andExpect(jsonPath("$.componentWeights.liquidity").value("0.350000000000000000000000000001"))
+                .andExpect(jsonPath("$.componentWeights.spread").value("0.08"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("policyData", "fixture-private-blocklist", "spread_reference_rate");
+        mvc.perform(get("/api/v1/research/snapshots/102").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NOT_APPLIED"))
+                .andExpect(jsonPath("$.componentWeights").isEmpty());
+        mvc.perform(get("/api/v1/research/snapshots/103").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.componentWeights").isEmpty());
+        for (long id : List.of(104L, 105L, 106L, 999L)) {
+            mvc.perform(get("/api/v1/research/snapshots/{id}", id).session(session))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Replay snapshot not found"));
+        }
+        mvc.perform(get("/api/v1/research/snapshots/101").session(session).param("userId", "2"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/research/snapshots/101").session(session).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
     @Test void queryDslKeywordOnlyLiteralWildcardsAndNoResults() {
         assertThat(service().candidates(search("mOmEnTuM", null, 0, 20)).items())
                 .extracting("id").containsExactly(202L, 201L);

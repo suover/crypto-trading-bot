@@ -51,6 +51,12 @@ public class ResearchController {
         CandidateSearch.validatePage(page, size);
         return service.snapshots(page, size);
     }
+    @GetMapping("/snapshots/{id}")
+    public SnapshotWeights snapshotWeights(@PathVariable @Positive long id,
+                                           @RequestParam Map<String, String> parameters) {
+        allowed(parameters, Set.of());
+        return service.snapshotWeights(id);
+    }
     @GetMapping("/automation-status")
     public AutomationStatus automationStatus(@RequestParam Map<String, String> parameters) {
         allowed(parameters, Set.of());

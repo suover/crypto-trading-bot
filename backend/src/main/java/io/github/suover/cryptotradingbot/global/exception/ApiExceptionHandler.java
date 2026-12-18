@@ -22,8 +22,8 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(ApiError.of("INVALID_REQUEST", "Invalid request parameters"));
     }
     @ExceptionHandler(ResearchNotFoundException.class)
-    ResponseEntity<ApiError> notFound() {
-        return ResponseEntity.status(404).body(ApiError.of("NOT_FOUND", "Research candidate not found"));
+    ResponseEntity<ApiError> notFound(ResearchNotFoundException exception) {
+        return ResponseEntity.status(404).body(ApiError.of("NOT_FOUND", exception.getMessage()));
     }
     @ExceptionHandler(AnalysisNotFoundException.class)
     ResponseEntity<ApiError> analysisNotFound() {
