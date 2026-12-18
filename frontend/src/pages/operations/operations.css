@@ -36,6 +36,29 @@
 .analysis-run-id {
   overflow-wrap: anywhere;
 }
+.analysis-failure-reasons {
+  margin-block-start: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.analysis-failure-reasons h3 {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.analysis-failure-reasons ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.analysis-failure-reasons p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .analysis-stage-table .analysis-source-attempt {
   background: color-mix(in srgb, var(--primary) 9%, transparent);
 }

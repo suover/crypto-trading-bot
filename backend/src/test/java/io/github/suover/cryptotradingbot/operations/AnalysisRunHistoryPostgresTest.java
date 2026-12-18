@@ -31,7 +31,9 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath("$.items[0].records[1].finishedAt").value("2026-01-02T00:02:00Z"))
                 .andExpect(jsonPath("$.items[0].records[2].status").value("STARTED"))
                 .andExpect(jsonPath("$.items[0].records[2].finishedAt").value(nullValue()))
+                .andExpect(jsonPath("$.items[0].failureAlerts").isEmpty())
                 .andExpect(jsonPath("$.items[1].records.length()").value(4))
+                .andExpect(jsonPath("$.items[1].failureAlerts").isEmpty())
                 .andExpect(jsonPath("$.items[19].pipelineRunId").value("older-18"))
                 .andExpect(jsonPath("$.nextCursor.pipelineRunId").value("older-18-tie"))
                 .andExpect(jsonPath("$.nextCursor.firstStartedAt").value("2025-12-14T00:00:00Z"))
@@ -71,6 +73,8 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[*].pipelineRunId").value(org.hamcrest.Matchers.contains(
                         "older-18-tie", "older-19", "boundary-after", "older-linked", "boundary-before")))
+                .andExpect(jsonPath("$.items[1].failureAlerts.length()").value(1))
+                .andExpect(jsonPath("$.items[1].failureAlerts[0].message").value("Fixture analysis failure"))
                 .andExpect(jsonPath("$.nextCursor").value(nullValue()));
         mvc.perform(get(PATH).session(session).param("from", "2025-12-11").param("to", "2025-12-11"))
                 .andExpect(status().isOk())
@@ -89,11 +93,15 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                         .value(org.hamcrest.Matchers.contains("boundary-before")));
     }
 
-    @Test void linksOnlyReadableRecommendationsToTheirExactAttempts() throws Exception {
+    @Test void keepsRecommendationsOnTheirAttemptsAndFailureAlertsOnTheRun() throws Exception {
         String records = "$.items[2].records";
-        mvc.perform(get(PATH).session(adminSession(mvc)))
+        String alerts = "$.items[2].failureAlerts";
+        var response = mvc.perform(get(PATH).session(adminSession(mvc)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[2].pipelineRunId").value("older-1"))
+                .andExpect(jsonPath(alerts + "[*].id").value(org.hamcrest.Matchers.contains("9111", "9112")))
+                .andExpect(jsonPath(alerts + "[0].message").value("Fixture failure before retry"))
+                .andExpect(jsonPath(alerts + "[0].createdAt").value("2025-12-31T23:59:00Z"))
                 .andExpect(jsonPath(records + ".length()").value(4))
                 .andExpect(jsonPath(records + "[0].recommendations").isEmpty())
                 .andExpect(jsonPath(records + "[1].recommendations.length()").value(1))
@@ -103,7 +111,9 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath(records + "[3].recommendations.length()").value(1))
                 .andExpect(jsonPath(records + "[3].recommendations[0].id").value("4003"))
                 .andExpect(jsonPath(records + "[3].recommendations[0].market").value("KRW-XRP"))
-                .andExpect(jsonPath(records + "[3].recommendations[0].action").value("HOLD"));
+                .andExpect(jsonPath(records + "[3].recommendations[0].action").value("HOLD"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).doesNotContain("private-history-fixture", "private-alert-key", "deliveryStatus");
     }
 
     @Test void rejectsAnonymousReadsOtherRolesOverridesAndWrites() throws Exception {
@@ -145,8 +155,11 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath("$.items[0].records[0].stage").value("ACCOUNT_SNAPSHOT"))
                 .andExpect(jsonPath("$.items[0].records[0].status").value("FAILED"))
                 .andExpect(jsonPath("$.items[0].records[0].finishedAt").value("2025-12-13T00:00:00Z"))
+                .andExpect(jsonPath("$.items[0].failureAlerts.length()").value(1))
+                .andExpect(jsonPath("$.items[0].failureAlerts[0].id").value("9102"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(response).doesNotContain("errorMessage", "private-history-fixture", "MARKET_UNIVERSE");
+        assertThat(response).doesNotContain("errorMessage", "private-history-fixture", "MARKET_UNIVERSE",
+                "Fixture resolved order alert", "Fixture unassigned alert", "Fixture analysis with an order reference");
     }
 
     @Test void returnsEmptyForAnOwnedFailureWithMissingOrOutOfScopeRunRecords() throws Exception {

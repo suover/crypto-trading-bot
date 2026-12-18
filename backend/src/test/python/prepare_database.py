@@ -215,12 +215,14 @@ def main():
                 delivery_status="SENT" if sent else "FAILED",
                 sent_at=time + timedelta(minutes=1) if sent else None,
                 resolved_at=time + timedelta(minutes=2) if alert_id == 9101 else None,
-                created_at=time - timedelta(minutes=1)
+                created_at=time - timedelta(minutes=2)
+                if alert_id == 9112
+                else time - timedelta(minutes=1)
                 if alert_id in (9105, 9107, 9108, 9109, 9110, 9111)
                 else time,
             )
             for alert_id, user_id, sent, message, pipeline, order_id in (
-                (9101, 1, True, "Fixture resolved order alert", None, None),
+                (9101, 1, True, "Fixture resolved order alert", "older-19", None),
                 (9102, 1, False, "Fixture analysis failure", "older-19", None),
                 (9103, 20, True, "Fixture other account alert", None, 9702),
                 (9104, None, False, "Fixture unassigned alert", "older-19", None),
@@ -248,10 +250,11 @@ def main():
                     20,
                     False,
                     "Fixture analysis with an order reference",
-                    "other-only",
+                    "older-19",
                     9702,
                 ),
                 (9111, 1, False, "Fixture failure before retry", "older-1", None),
+                (9112, 1, False, "Fixture earlier failure in the same run", "older-1", None),
             )
         )
         session.commit()

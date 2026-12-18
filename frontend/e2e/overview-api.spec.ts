@@ -225,6 +225,100 @@ for (const width of [375, 1440]) {
     await expect(page.getByRole('heading', { name: '운영 알림', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test(`shows analysis failure reasons under the stages at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const stage = {
+      id: '1',
+      stage: 'ACCOUNT_SNAPSHOT',
+      status: 'FAILED',
+      startedAt: observedAt,
+      finishedAt: '2026-01-04T00:00:02Z',
+      recommendations: [],
+      errorMessage: 'private fixture exception',
+    };
+    const alert = {
+      id: '10',
+      message: '계좌 잔고 수집 실패\n원인: Upbit API 네트워크 요청에 실패했습니다.',
+      createdAt: stage.finishedAt,
+      deliveryStatus: 'FAILED',
+    };
+    await page.route(/\/api\/v1\/operations\/analysis-runs(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        json: {
+          scope: overviewScope,
+          generatedAt: observedAt,
+          nextCursor: null,
+          items: [
+            {
+              pipelineRunId: 'fixture-linked',
+              firstStartedAt: observedAt,
+              records: [stage, { ...stage, id: '2', status: 'SUCCESS' }],
+              failureAlerts: [
+                alert,
+                { ...alert, id: '11', message: '이전 실패 알림', createdAt: observedAt },
+              ],
+            },
+            {
+              pipelineRunId: 'fixture-no-alert',
+              firstStartedAt: '2026-01-03T00:00:00Z',
+              records: [{ ...stage, id: '3' }],
+              failureAlerts: [],
+            },
+            {
+              pipelineRunId: 'fixture-success',
+              firstStartedAt: '2026-01-02T00:00:00Z',
+              records: [{ ...stage, id: '4', status: 'SUCCESS' }],
+              failureAlerts: [],
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/v1/operations/alerts?*', (route) =>
+      route.fulfill({
+        json: {
+          scope: overviewScope,
+          generatedAt: observedAt,
+          items: [],
+          page: 0,
+          size: 20,
+          totalPages: 0,
+          totalElements: 0,
+        },
+      }),
+    );
+    await page.goto('/operations');
+    const linked = page.locator('.analysis-run').filter({
+      has: page.getByText('fixture-linked', { exact: true }),
+    });
+    const reasons = linked.getByRole('region', { name: '실패 사유' });
+    await expect(linked.locator('summary')).toBeVisible();
+    await expect(reasons).toBeHidden();
+    await linked.locator('summary').click();
+    await expect(linked.getByRole('rowheader', { name: '계좌 잔고 수집 1차 시도' })).toBeVisible();
+    await expect(linked.getByRole('rowheader', { name: '계좌 잔고 수집 2차 시도' })).toBeVisible();
+    await expect(reasons.getByRole('listitem').first()).toContainText('Upbit API 네트워크 요청');
+    await expect(reasons.getByRole('listitem').last()).toContainText('이전 실패 알림');
+    await expect(linked.getByText('private fixture exception')).toHaveCount(0);
+    await expect(reasons.getByText('전송 실패')).toHaveCount(0);
+    const missing = page.locator('.analysis-run').filter({
+      has: page.getByText('fixture-no-alert', { exact: true }),
+    });
+    await missing.locator('summary').click();
+    await expect(missing.getByText('연결된 실패 알림 기록 없음')).toBeVisible();
+    const success = page.locator('.analysis-run').filter({
+      has: page.getByText('fixture-success', { exact: true }),
+    });
+    await success.locator('summary').click();
+    await expect(success.getByRole('region', { name: '실패 사유' })).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await linked.screenshot({ path: testInfo.outputPath(`analysis-failure-reasons-${width}.png`) });
+  });
 }
 test('Vite permits only exact opt-in GET routes', async ({ request }) => {
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'])

@@ -261,6 +261,14 @@ function analysisRunHistory(o: Record<string, unknown>) {
       pipelineRunId: text(run.pipelineRunId),
       firstStartedAt: timestamp(run.firstStartedAt),
       records,
+      failureAlerts: list(run.failureAlerts ?? [], (entry) => {
+        const alert = object(entry);
+        return {
+          id: id(alert.id),
+          message: text(alert.message),
+          createdAt: timestamp(alert.createdAt),
+        };
+      }),
     };
   });
   if (new Set(items.map((run) => run.pipelineRunId)).size !== items.length) return invalid();

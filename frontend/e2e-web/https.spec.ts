@@ -442,6 +442,9 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(startedAttempt).toContainText('종료 미확인');
   await expect(startedAttempt.getByRole('cell').last()).toHaveText('종료 미기록');
   await expect(stages.getByRole('row', { name: /AI 추천 생성/ })).toContainText('기록 없음');
+  await expect(recent.getByRole('region', { name: '실패 사유' })).toHaveText(
+    /연결된 실패 알림 기록 없음/,
+  );
   await recent.screenshot({ path: test.info().outputPath('analysis-run-history.png') });
   await recent.locator('summary').press('Enter');
   await expect(stages).toBeHidden();
@@ -461,6 +464,10 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
     'href',
     '/ai-analysis?recommendation=4003',
   );
+  const reasons = retries.getByRole('region', { name: '실패 사유' }).getByRole('listitem');
+  await expect(reasons).toHaveCount(2);
+  await expect(reasons.first()).toContainText('Fixture failure before retry');
+  await expect(reasons.last()).toContainText('Fixture earlier failure in the same run');
   await retries.screenshot({ path: test.info().outputPath('analysis-recommendation-links.png') });
   await attempts.nth(2).getByRole('link').click();
   await expect(page).toHaveURL(/\/ai-analysis\?recommendation=4003$/);

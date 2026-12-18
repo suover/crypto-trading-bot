@@ -16,8 +16,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AnalysisRunHistoryService {
     private static final QAnalysisRecord RUN = QAnalysisRecord.analysisRecord;
     private static final QOperationalAlertRecord ALERT = QOperationalAlertRecord.operationalAlertRecord;
+    private static final String PIPELINE_FAILURE = "PIPELINE_FAILURE";
     private static final DateTimeExpression<Instant> FIRST_START = RUN.startedAt.min();
     private static final int PAGE_SIZE = 20;
     private static final List<String> STAGES = List.of(
@@ -36,7 +37,9 @@ public class AnalysisRunHistoryService {
     public record RecommendationLink(String id, String market, String action) {}
     public record StageRecord(String id, String stage, String status, Instant startedAt, Instant finishedAt,
                               List<RecommendationLink> recommendations) {}
-    public record Run(String pipelineRunId, Instant firstStartedAt, List<StageRecord> records) {}
+    public record FailureAlert(String id, String message, Instant createdAt) {}
+    public record Run(String pipelineRunId, Instant firstStartedAt, List<StageRecord> records,
+                      List<FailureAlert> failureAlerts) {}
     public record History(Scope scope, List<Run> items, Instant generatedAt) {}
     public record RunCursor(Instant firstStartedAt, String pipelineRunId) {}
     public record HistoryPage(Scope scope, List<Run> items, Instant generatedAt, RunCursor nextCursor) {}
@@ -78,7 +81,7 @@ public class AnalysisRunHistoryService {
         var scope = tradingScope.resolve();
         var alert = query.select(ALERT.id, ALERT.pipelineRunId).from(ALERT)
                 .where(ALERT.id.eq(alertId), ALERT.userId.eq(scope.tradingUserId()),
-                        ALERT.alertType.eq("PIPELINE_FAILURE")).fetchOne();
+                        ALERT.alertType.eq(PIPELINE_FAILURE)).fetchOne();
         if (alert == null) return Optional.empty();
         return Optional.of(pipelineHistory(scope, alert.get(ALERT.pipelineRunId)));
     }
@@ -110,29 +113,54 @@ public class AnalysisRunHistoryService {
     }
 
     private History history(CurrentTradingScope.Scope scope, List<Tuple> starts) {
-        var runs = new LinkedHashMap<String, Run>();
-        for (var row : starts) {
+        var pipelines = starts.stream().map(row -> row.get(RUN.pipelineRunId)).toList();
+        var stages = stageRecords(scope, pipelines);
+        var failedPipelines = stages.entrySet().stream()
+                .filter(entry -> entry.getValue().stream().anyMatch(record -> "FAILED".equals(record.status())))
+                .map(Map.Entry::getKey).toList();
+        var alerts = failureAlerts(scope, failedPipelines);
+        var runs = starts.stream().map(row -> {
             String pipeline = row.get(RUN.pipelineRunId);
-            runs.put(pipeline, new Run(pipeline, row.get(FIRST_START), new ArrayList<>()));
-        }
-        // Limit pipelines before fetching their records so a page cannot truncate a stage or retry.
-        if (!runs.isEmpty()) {
-            var records = query.selectFrom(RUN).where(ownedRuns(scope), RUN.pipelineRunId.in(runs.keySet()))
-                    .orderBy(RUN.startedAt.asc(), RUN.id.asc()).fetch();
-            var attemptIds = records.stream().filter(r -> "AI_RECOMMENDATION".equals(r.getRunType()))
-                    .map(AnalysisRecord::getId).toList();
-            var links = new HashMap<Long, List<RecommendationLink>>();
-            for (var rec : analysis.recommendationsForAttempts(scope, attemptIds)) {
-                links.computeIfAbsent(rec.analysisRunId(), key -> new ArrayList<>())
-                        .add(new RecommendationLink(rec.id().toString(), rec.market(), rec.action()));
-            }
-            for (var row : records) {
-                runs.get(row.getPipelineRunId()).records().add(new StageRecord(row.getId().toString(),
-                        row.getRunType(), row.getStatus(), row.getStartedAt(), row.getFinishedAt(),
-                        links.getOrDefault(row.getId(), List.of())));
-            }
-        }
+            return new Run(pipeline, row.get(FIRST_START), stages.getOrDefault(pipeline, List.of()),
+                    alerts.getOrDefault(pipeline, List.of()));
+        }).toList();
         return new History(new Scope(Long.toString(scope.tradingUserId()), scope.exchange(), scope.quoteAsset()),
-                List.copyOf(runs.values()), clock.instant());
+                runs, clock.instant());
+    }
+
+    private Map<String, List<StageRecord>> stageRecords(CurrentTradingScope.Scope scope, List<String> pipelines) {
+        if (pipelines.isEmpty()) return Map.of();
+        // Limit pipelines before fetching their records so a page cannot truncate a stage or retry.
+        var records = query.selectFrom(RUN).where(ownedRuns(scope), RUN.pipelineRunId.in(pipelines))
+                .orderBy(RUN.startedAt.asc(), RUN.id.asc()).fetch();
+        var attemptIds = records.stream().filter(r -> "AI_RECOMMENDATION".equals(r.getRunType()))
+                .map(AnalysisRecord::getId).toList();
+        var links = new HashMap<Long, List<RecommendationLink>>();
+        for (var rec : analysis.recommendationsForAttempts(scope, attemptIds)) {
+            links.computeIfAbsent(rec.analysisRunId(), key -> new ArrayList<>())
+                    .add(new RecommendationLink(rec.id().toString(), rec.market(), rec.action()));
+        }
+        var stages = new HashMap<String, List<StageRecord>>();
+        for (var row : records) {
+            stages.computeIfAbsent(row.getPipelineRunId(), key -> new ArrayList<>())
+                    .add(new StageRecord(row.getId().toString(), row.getRunType(), row.getStatus(),
+                            row.getStartedAt(), row.getFinishedAt(), links.getOrDefault(row.getId(), List.of())));
+        }
+        return stages;
+    }
+
+    private Map<String, List<FailureAlert>> failureAlerts(CurrentTradingScope.Scope scope, List<String> pipelines) {
+        if (pipelines.isEmpty()) return Map.of();
+        var rows = query.select(ALERT.pipelineRunId, ALERT.id, ALERT.safeMessage, ALERT.createdAt)
+                .from(ALERT).where(ALERT.userId.eq(scope.tradingUserId()), ALERT.alertType.eq(PIPELINE_FAILURE),
+                        ALERT.pipelineRunId.in(pipelines))
+                .orderBy(ALERT.createdAt.desc(), ALERT.id.desc()).fetch();
+        var alerts = new HashMap<String, List<FailureAlert>>();
+        for (var row : rows) {
+            alerts.computeIfAbsent(row.get(ALERT.pipelineRunId), key -> new ArrayList<>())
+                    .add(new FailureAlert(row.get(ALERT.id).toString(), row.get(ALERT.safeMessage),
+                            row.get(ALERT.createdAt)));
+        }
+        return alerts;
     }
 }

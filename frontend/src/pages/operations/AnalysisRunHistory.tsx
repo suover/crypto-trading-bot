@@ -190,6 +190,7 @@ export function AnalysisRunHistory({
               )}
               {data.items.map((run) => {
                 const isOpen = openIds.includes(run.pipelineRunId);
+                const hasFailure = run.records.some((record) => record.status === 'FAILED');
                 return (
                   <details className="analysis-run" key={run.pipelineRunId} open={isOpen}>
                     <summary
@@ -208,11 +209,28 @@ export function AnalysisRunHistory({
                       <span className="analysis-run-count">
                         단계 기록 {new Set(run.records.map((r) => r.stage)).size}/4
                       </span>
-                      {run.records.some((r) => r.status === 'FAILED') && (
-                        <span> · 실패 기록 있음</span>
-                      )}
+                      {hasFailure && <span> · 실패 기록 있음</span>}
                     </summary>
                     <AnalysisRunRecords run={run} scope={data.scope} />
+                    {hasFailure && (
+                      <section className="analysis-failure-reasons" aria-label="실패 사유">
+                        <h3>실패 사유</h3>
+                        {run.failureAlerts.length ? (
+                          <ul>
+                            {run.failureAlerts.map((alert) => (
+                              <li key={alert.id}>
+                                <span className="small text-muted">
+                                  알림 기록 · <Time value={alert.createdAt} />
+                                </span>
+                                <p>{alert.message}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="small text-muted">연결된 실패 알림 기록 없음</p>
+                        )}
+                      </section>
+                    )}
                   </details>
                 );
               })}
