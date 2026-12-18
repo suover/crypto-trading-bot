@@ -116,7 +116,7 @@ export const analysisApi = {
         const result = parseAnalysisOutcomes(raw);
         if (!sameScope(result.scope, d.scope) || result.recommendationId !== d.recommendation.id)
           throw new AnalysisApiError('consistency');
-        return result.items;
+        return result;
       },
       signal,
     );

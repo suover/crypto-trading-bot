@@ -68,7 +68,7 @@ public class AnalysisReadRepository {
         var o = QOutcomeRecord.outcomeRecord;
         return query.selectFrom(o).where(o.recommendationId.eq(recommendation.getId()),
                         o.userId.eq(scope.tradingUserId()), o.exchange.eq(scope.exchange()),
-                        o.market.eq(recommendation.getMarket()), o.horizonMinutes.in(60, 240, 1440))
+                        o.market.eq(recommendation.getMarket()), o.horizonMinutes.in(AnalysisQuery.OUTCOME_HORIZONS))
                 .orderBy(o.horizonMinutes.asc()).fetch();
     }
     public AnalysisRecord analysis(Scope scope, long id) {

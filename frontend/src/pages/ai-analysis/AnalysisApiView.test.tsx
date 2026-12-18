@@ -86,6 +86,7 @@ describe('AI Analysis local read view', () => {
           return json({
             scope: analysisDetail.scope,
             recommendationId: analysisBigId,
+            pendingHorizons: [],
             items: [
               {
                 horizonMinutes: 1440,
@@ -112,7 +113,7 @@ describe('AI Analysis local read view', () => {
     const row = within(table).getByRole('row', { name: /24시간/ });
     expect(within(row).getByText('-2%')).toBeInTheDocument();
     expect(within(row).getByText(label)).toBeInTheDocument();
-    expect(within(table).getAllByText('평가 기록 없음')).toHaveLength(2);
+    expect(within(table).getAllByText('평가 미기록')).toHaveLength(2);
   });
   it('reads AI analysis in the production build without a development flag', async () => {
     vi.stubEnv('DEV', false);

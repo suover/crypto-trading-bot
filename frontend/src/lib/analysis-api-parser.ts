@@ -14,7 +14,7 @@ import type {
   Scope,
   Timeframe,
 } from '@/types/analysis-api';
-import { metrics } from '@/types/analysis-api';
+import { metrics, outcomeHorizons, outcomeReasonCodes } from '@/types/analysis-api';
 export class InvalidAnalysisData extends Error {
   constructor() {
     super('Invalid AI Trade Analysis response');
@@ -96,12 +96,15 @@ function marketMatches(market: string, s: Scope) {
 export function parseAnalysisOutcomes(raw: string) {
   return decode(raw, (v) => {
     const o = object(v);
+    function readHorizon(v: unknown) {
+      const minutes = integer(v);
+      return outcomeHorizons.find((horizon) => horizon === minutes) ?? invalid();
+    }
     const items = array(
       o.items,
       (entry) => {
         const row = object(entry);
-        const horizonMinutes = integer(row.horizonMinutes);
-        if (![60, 240, 1440].includes(horizonMinutes)) return invalid();
+        const horizonMinutes = readHorizon(row.horizonMinutes);
         const evaluationStatus = choice(row.evaluationStatus, ['COMPLETE', 'PARTIAL'] as const);
         const readPrice =
           evaluationStatus === 'COMPLETE' ? decimal : (v: unknown) => nullable(v, decimal);
@@ -114,12 +117,33 @@ export function parseAnalysisOutcomes(raw: string) {
           directionalResult: nullable(row.directionalResult, (v) =>
             choice(v, ['WIN', 'LOSS', 'FLAT', 'NOT_APPLICABLE'] as const),
           ),
+          reasonCode:
+            evaluationStatus === 'PARTIAL'
+              ? (outcomeReasonCodes.find((code) => code === row.reasonCode) ?? null)
+              : null,
         };
       },
-      3,
+      outcomeHorizons.length,
     );
-    if (new Set(items.map((row) => row.horizonMinutes)).size !== items.length) return invalid();
-    return { scope: scope(o.scope), recommendationId: id(o.recommendationId), items };
+    const pendingHorizons = array(
+      o.pendingHorizons,
+      (entry) => {
+        const row = object(entry);
+        return {
+          horizonMinutes: readHorizon(row.horizonMinutes),
+          targetAt: timestamp(row.targetAt),
+        };
+      },
+      outcomeHorizons.length,
+    );
+    const horizons = [...items, ...pendingHorizons].map((row) => row.horizonMinutes);
+    if (new Set(horizons).size !== horizons.length) return invalid();
+    return {
+      scope: scope(o.scope),
+      recommendationId: id(o.recommendationId),
+      items,
+      pendingHorizons,
+    };
   });
 }
 function recommendation(v: unknown): Recommendation {

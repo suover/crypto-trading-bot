@@ -1,5 +1,16 @@
 import type { Scope, Page, Envelope, Action } from './overview-api';
 export type { Scope, Page, Action } from './overview-api';
+export const outcomeHorizons = [60, 240, 1440] as const;
+export const outcomeReasonCodes = [
+  'UNSUPPORTED_EXCHANGE',
+  'EXACT_CANDIDATE_UNAVAILABLE',
+  'SELECTED_CANDIDATE_MISMATCH',
+  'REFERENCE_PRICE_UNAVAILABLE',
+  'HISTORICAL_PRICE_UNAVAILABLE',
+  'UNSUPPORTED_ACTION',
+] as const;
+export type OutcomeReasonCode = (typeof outcomeReasonCodes)[number];
+
 export interface Recommendation {
   id: string;
   analysisRunId: string;

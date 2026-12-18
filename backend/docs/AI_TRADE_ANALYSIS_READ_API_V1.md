@@ -4,9 +4,9 @@
 
 ## 실행과 접근 경계
 
-Repository root에서 `cd backend` 후 [Backend README](../README.md)의 로컬 PostgreSQL 및 관리자 설정으로 실행합니다. 모든 endpoint는 Spring Security ADMIN 세션을 요구하고, 계정에 연결된 활성 거래 사용자와 서버의 거래소·기준 통화로 조회 범위를 정합니다. Frontend는 개발 환경의 명시적 opt-in으로 이 GET 3개만 로컬 Vite proxy를 통해 조회합니다. 실행 절차는 [Frontend README](../../frontend/README.md#ai-analysis-local-api-v1)를 참고하세요. 운영 DB·권한·secret 설정은 자동 변경하지 않습니다.
+Repository root에서 `cd backend` 후 [Backend README](../README.md)의 로컬 PostgreSQL 및 관리자 설정으로 실행합니다. 모든 endpoint는 Spring Security ADMIN 세션을 요구하고, 계정에 연결된 활성 거래 사용자와 서버의 거래소·기준 통화로 조회 범위를 정합니다. Frontend는 개발 환경의 명시적 opt-in으로 아래 GET endpoint를 로컬 Vite proxy를 통해 조회합니다. 실행 절차는 [Frontend README](../../frontend/README.md#ai-analysis-local-api-v1)를 참고하세요. 운영 DB·권한·secret 설정은 자동 변경하지 않습니다.
 
-`@Transactional(readOnly=true, isolation=REPEATABLE_READ)`, SELECT-only Repository, `@Immutable`, `ddl-auto=validate`를 유지합니다. 한 HTTP 요청 안의 count/items/관련 기록은 같은 DB snapshot을 사용합니다. 별도 HTTP 요청 사이의 동일 snapshot은 보장하지 않으며 각 응답에 `generatedAt`을 제공합니다.
+`@Transactional(readOnly=true, isolation=REPEATABLE_READ)`, SELECT-only Repository, `@Immutable`, `ddl-auto=validate`를 유지합니다. 한 HTTP 요청 안의 count/items/관련 기록은 같은 DB snapshot을 사용합니다. 별도 HTTP 요청 사이의 동일 snapshot은 보장하지 않습니다. 목록, 상세, 후보 조회는 `generatedAt`을 제공합니다.
 
 ## Endpoint
 
@@ -17,6 +17,7 @@ Repository root에서 `cd backend` 후 [Backend README](../README.md)의 로컬 
 | prefix 자체 | from, to, market, action, page, size | 추천 Page |
 | `/{id}` | query parameter 없음 | Detail |
 | `/{id}/candidates` | page, size | 검증된 Universe의 Candidate Page |
+| `/{id}/outcomes` | query parameter 없음 | 해당 추천의 1·4·24시간 평가와 기준 시각 전 구간 |
 
 - page 기본 0, size 기본 20, size 1–100, page × size 최대 1,000,000.
 - from/to는 offset을 포함한 ISO-8601 instant이며 `created_at >= from AND created_at <= to`. 역전 기간은 400.
@@ -96,7 +97,15 @@ feature_data 전체를 반환하지 않습니다. timeframes 중 15m/1h/4h/1d만
 - 모든 자식의 user/recommendation 관계를 검증합니다. Order는 exchange/market도 확인하며, nullable approval FK가 있으면 동일 추천·사용자의 승인이어야 합니다. Attempt의 approval과 연결 order의 소유권·market·mode·approval도 일치해야 합니다.
 - 잘못된 자식 연결은 반환하지 않습니다. 빈 결과는 검증된 관련 기록을 찾지 못했다는 뜻이며 실제 주문이 없었다는 증명이 아닙니다.
 
-callback_token, Telegram chat/message ID, raw AI/exchange payload, exchange_order_id, 자유형 error_message는 DTO에 없습니다. 개별 fill, FIFO 매칭, Outcome 성과, worker 상태는 v1 범위 밖입니다.
+callback_token, Telegram chat/message ID, raw AI/exchange payload, exchange_order_id, 자유형 error_message는 DTO에 없습니다.
+
+## 추천 이후 시장 변화
+
+`items`에는 해당 추천에 대해 저장된 평가만 반환합니다. 완료한 행의 가격, 시장 변화율과 추천 방향은 저장값입니다. `PARTIAL`의 `reasonCode`에는 허용 목록에 있는 사유 코드만 반환합니다. 알 수 없거나 누락된 값은 null입니다.
+
+`pendingHorizons`에는 저장된 평가가 없고 조회 서버 시각이 추천 생성 시각에 1·4·24시간을 더한 기준 시각보다 앞선 구간만 포함됩니다. 각 구간은 `horizonMinutes`와 `targetAt`을 제공합니다. 기준 시각에 도달했어도 평가가 저장되지 않은 구간은 화면에서 평가 미기록으로 표시합니다.
+
+기존 배포 환경에는 `public.trade_recommendation_outcomes.safe_reason`의 SELECT 권한을 추가합니다. 신규 환경은 [추천 평가 조회 권한 SQL](../scripts/recommendation_outcome_permissions.sql)을 적용합니다.
 
 ## 오류·DB 권한·검증
 

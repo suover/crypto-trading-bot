@@ -134,6 +134,71 @@ test('Overview actual link enters API mode with expected scope', async ({ page }
   await expect(page.getByText('DETAIL VIEW · DEMO')).toHaveCount(0);
 });
 for (const width of [375, 1440]) {
+  test(`shows evaluation timing, stored reasons and completed outcomes at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    let beforeTarget = true;
+    await page.route(`**/recommendations/${analysisBigId}/outcomes`, (route) => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({
+        json: {
+          scope: analysisDetail.scope,
+          recommendationId: analysisBigId,
+          items: [
+            {
+              horizonMinutes: 60,
+              evaluationStatus: 'COMPLETE',
+              referencePrice: '100',
+              endPrice: '102',
+              marketReturnPercentage: '2.000000000000',
+              directionalResult: 'WIN',
+              reasonCode: null,
+            },
+            {
+              horizonMinutes: 240,
+              evaluationStatus: 'PARTIAL',
+              referencePrice: null,
+              endPrice: null,
+              marketReturnPercentage: null,
+              directionalResult: null,
+              reasonCode: beforeTarget ? 'EXACT_CANDIDATE_UNAVAILABLE' : 'private diagnostic',
+            },
+          ],
+          pendingHorizons: beforeTarget
+            ? [{ horizonMinutes: 1440, targetAt: '2026-01-02T00:00:00Z' }]
+            : [],
+        },
+      });
+    });
+    await page.goto(`/ai-analysis?recommendation=${analysisBigId}`);
+    const table = page.getByRole('table', { name: '추천 이후 시장 변화' });
+    const complete = table.getByRole('row', { name: /^1시간 / });
+    const partial = table.getByRole('row', { name: /^4시간 / });
+    const last = table.getByRole('row', { name: /^24시간 / });
+    await expect(complete).toContainText('평가 완료');
+    await expect(complete.getByText('2%', { exact: true })).toBeVisible();
+    await expect(complete).toContainText('추천 방향 일치');
+    await expect(partial).toContainText('평가 불가');
+    await expect(partial.getByText('추천 당시 후보 기록을 확인할 수 없습니다')).toBeVisible();
+    await expect(last).toContainText('평가 기준 시각 전');
+    await expect(last.locator('time')).toHaveText(/2026\.01\.02 09:00\s+KST/);
+    await expect(last.getByText('평가 미기록')).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    const region = page.getByRole('region', { name: '시장 변화 표' });
+    await region.screenshot({ path: info.outputPath(`outcome-statuses-${width}.png`) });
+
+    beforeTarget = false;
+    await page.getByRole('button', { name: '상세 새로고침' }).click();
+    await expect(last).toContainText('평가 미기록');
+    await expect(last.getByText('평가 기준 시각 전')).toHaveCount(0);
+    await expect(partial).toContainText('사유 미기록');
+    await expect(partial.getByText('private diagnostic')).toHaveCount(0);
+    await region.screenshot({ path: info.outputPath(`outcome-unrecorded-${width}.png`) });
+  });
+
   test(`API ${width}px dark/light, keyboard and no page overflow`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

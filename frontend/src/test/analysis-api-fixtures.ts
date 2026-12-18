@@ -161,6 +161,7 @@ export function analysisFixtureResponse(url: URL): string {
       scope: analysisScope,
       recommendationId: url.pathname.split('/').at(-2),
       items: [],
+      pendingHorizons: [],
     });
   if (url.pathname.endsWith('/candidates'))
     return JSON.stringify({

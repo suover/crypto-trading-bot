@@ -416,8 +416,10 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   const outcomes = page.getByRole('table', { name: '추천 이후 시장 변화' });
   await expect(outcomes.getByRole('row', { name: /^1시간 / })).toContainText('추천 방향 일치');
   await expect(outcomes.getByRole('row', { name: /^1시간 / })).toContainText('2%');
-  await expect(outcomes.getByRole('row', { name: /^4시간 / })).toContainText('데이터 부족');
-  await expect(outcomes.getByRole('row', { name: /^24시간 / })).toContainText('평가 기록 없음');
+  const partialOutcome = outcomes.getByRole('row', { name: /^4시간 / });
+  await expect(partialOutcome).toContainText('평가 불가');
+  await expect(partialOutcome).toContainText('평가 시점 가격을 확인할 수 없습니다');
+  await expect(outcomes.getByRole('row', { name: /^24시간 / })).toContainText('평가 미기록');
   await outcomes.screenshot({ path: test.info().outputPath('recommendation-market-outcomes.png') });
   await page.goto('/ai-analysis?recommendation=4003');
   for (const [hours, price, change] of [

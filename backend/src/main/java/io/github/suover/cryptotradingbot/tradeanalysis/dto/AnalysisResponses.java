@@ -10,12 +10,23 @@ public final class AnalysisResponses {
     private AnalysisResponses() {}
     private static String id(Long value) { return value == null ? null : value.toString(); }
     private static String decimal(BigDecimal value) { return value == null ? null : value.toPlainString(); }
-    public record Outcomes(Scope scope, String recommendationId, List<Outcome> items) {}
+    public record Outcomes(Scope scope, String recommendationId, List<Outcome> items,
+                           List<PendingHorizon> pendingHorizons) {}
+    public record PendingHorizon(int horizonMinutes, Instant targetAt) {}
     public record Outcome(int horizonMinutes, String evaluationStatus, String referencePrice, String endPrice,
-                          String marketReturnPercentage, String directionalResult) {
+                          String marketReturnPercentage, String directionalResult, String reasonCode) {
+        private static String reasonCode(String stored) {
+            return switch (stored) {
+                case "UNSUPPORTED_EXCHANGE", "EXACT_CANDIDATE_UNAVAILABLE", "SELECTED_CANDIDATE_MISMATCH",
+                     "REFERENCE_PRICE_UNAVAILABLE", "HISTORICAL_PRICE_UNAVAILABLE", "UNSUPPORTED_ACTION" -> stored;
+                case null, default -> null;
+            };
+        }
+
         public static Outcome from(OutcomeRecord r) {
             return new Outcome(r.getHorizonMinutes(), r.getEvaluationStatus(), decimal(r.getReferencePrice()),
-                    decimal(r.getEndPrice()), decimal(r.getMarketReturnPercentage()), r.getDirectionalResult());
+                    decimal(r.getEndPrice()), decimal(r.getMarketReturnPercentage()), r.getDirectionalResult(),
+                    "PARTIAL".equals(r.getEvaluationStatus()) ? reasonCode(r.getSafeReason()) : null);
         }
     }
     public record Scope(String userId, String exchange, String quoteAsset) {}

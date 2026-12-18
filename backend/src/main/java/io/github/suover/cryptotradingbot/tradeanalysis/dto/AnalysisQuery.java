@@ -1,9 +1,12 @@
 package io.github.suover.cryptotradingbot.tradeanalysis.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 public final class AnalysisQuery {
+    public static final List<Integer> OUTCOME_HORIZONS = List.of(60, 240, 1440);
+
     private AnalysisQuery() {}
     public static void validatePage(int page, int size) {
         if (page < 0 || size < 1 || size > 100 || (long) page * size > 1_000_000)

@@ -177,8 +177,11 @@ class AnalysisPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(ROOT + "/4001/outcomes").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.recommendationId").value("4001"))
                 .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.pendingHorizons").isEmpty())
                 .andExpect(jsonPath("$.items[0].marketReturnPercentage").value("2.000000000000"))
+                .andExpect(jsonPath("$.items[0].reasonCode").isEmpty())
                 .andExpect(jsonPath("$.items[1].evaluationStatus").value("PARTIAL"))
+                .andExpect(jsonPath("$.items[1].reasonCode").value("HISTORICAL_PRICE_UNAVAILABLE"))
                 .andExpect(jsonPath("$.items[1].endPrice").isEmpty());
         mvc.perform(get(ROOT + "/4002/outcomes").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
@@ -203,7 +206,8 @@ class AnalysisPostgresTest extends PostgresFixtureTest {
         try (Connection c = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "backend_reader", "reader-fixture-only")) {
             c.setReadOnly(false);
             for (String table : List.of("analysis_runs", "market_universe_candidates", "approval_requests",
-                    "order_execution_attempts", "order_logs", "order_fills", "account_activities")) {
+                    "order_execution_attempts", "order_logs", "order_fills", "account_activities",
+                    "trade_recommendation_outcomes")) {
                 c.createStatement().execute("SELECT id FROM " + table + " LIMIT 1");
                 for (String sql : List.of("INSERT INTO " + table + " DEFAULT VALUES",
                         "UPDATE " + table + " SET id=id WHERE false", "DELETE FROM " + table + " WHERE false",
@@ -219,6 +223,7 @@ class AnalysisPostgresTest extends PostgresFixtureTest {
                     "SELECT error_message FROM order_execution_attempts", "SELECT * FROM order_fills",
                     "SELECT raw_data FROM order_fills", "SELECT exchange_trade_id FROM order_fills",
                     "SELECT side FROM order_fills",
+                    "SELECT action_aligned_return_percentage FROM trade_recommendation_outcomes",
                     "SELECT * FROM account_snapshots", "CREATE TABLE forbidden(id integer)",
                     "CREATE TEMP TABLE forbidden(id integer)")) denied(c, sql);
         }

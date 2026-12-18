@@ -19,6 +19,7 @@ public class OutcomeRecord {
     @Column(name = "market_return_percentage") private BigDecimal marketReturnPercentage;
     @Column(name = "directional_result") private String directionalResult;
     @Column(name = "evaluation_status") private String evaluationStatus;
+    @Column(name = "safe_reason") private String safeReason;
 
     public Integer getHorizonMinutes() { return horizonMinutes; }
     public BigDecimal getReferencePrice() { return referencePrice; }
@@ -26,4 +27,5 @@ public class OutcomeRecord {
     public BigDecimal getMarketReturnPercentage() { return marketReturnPercentage; }
     public String getDirectionalResult() { return directionalResult; }
     public String getEvaluationStatus() { return evaluationStatus; }
+    public String getSafeReason() { return safeReason; }
 }

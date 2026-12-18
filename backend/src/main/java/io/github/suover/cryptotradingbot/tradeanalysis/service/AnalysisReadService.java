@@ -6,6 +6,7 @@ import io.github.suover.cryptotradingbot.tradeanalysis.dto.AnalysisResponses.*;
 import io.github.suover.cryptotradingbot.tradeanalysis.entity.*;
 import io.github.suover.cryptotradingbot.tradeanalysis.repository.AnalysisReadRepository;
 import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -31,8 +32,14 @@ public class AnalysisReadService {
     public Outcomes outcomes(long id) {
         var scope = tradingScope.resolve();
         var recommendation = recommendation(scope, id);
-        return new Outcomes(responseScope(scope), Long.toString(id),
-                repository.outcomes(scope, recommendation).stream().map(Outcome::from).toList());
+        var items = repository.outcomes(scope, recommendation).stream().map(Outcome::from).toList();
+        var observedAt = clock.instant();
+        var pending = AnalysisQuery.OUTCOME_HORIZONS.stream()
+                .filter(minutes -> items.stream().noneMatch(outcome -> outcome.horizonMinutes() == minutes))
+                .map(minutes -> new PendingHorizon(minutes, recommendation.getCreatedAt().plus(minutes, ChronoUnit.MINUTES)))
+                .filter(horizon -> horizon.targetAt().isAfter(observedAt))
+                .toList();
+        return new Outcomes(responseScope(scope), Long.toString(id), items, pending);
     }
     public Detail detail(long id) {
         var scope = tradingScope.resolve();

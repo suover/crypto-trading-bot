@@ -725,6 +725,7 @@ def prepare_overview(session, time):
                 market_return_percentage=Decimal("2") if status == "COMPLETE" else None,
                 directional_result="WIN" if status == "COMPLETE" else None,
                 evaluation_status=status,
+                safe_reason="HISTORICAL_PRICE_UNAVAILABLE" if status == "PARTIAL" else None,
             )
         )
 
