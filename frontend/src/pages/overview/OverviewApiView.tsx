@@ -1,6 +1,6 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -476,13 +476,23 @@ function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
 }
 function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
   const analysis = useAnalysisSource();
-  const { pathname, search, hash, state } = useLocation();
+  const { key, pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
-  const filter = (state as { overviewRecommendations?: RecommendationFilter } | null)
-    ?.overviewRecommendations ?? { action: '', page: 0, size: 10 };
+  const navigationType = useNavigationType();
+  const savedFilter = (state as { overviewRecommendations?: RecommendationFilter } | null)
+    ?.overviewRecommendations;
+  const filter = savedFilter ?? { action: '', page: 0, size: 10 };
+  const pendingFilter = useRef<RecommendationFilter>(undefined);
   const query = useOverviewRecommendations(filter);
 
-  function setFilter(next: RecommendationFilter) {
+  useLayoutEffect(() => {
+    if (navigationType !== 'REPLACE' || !savedFilter) pendingFilter.current = undefined;
+  }, [key, navigationType, savedFilter]);
+
+  function updateFilter(patch: Partial<RecommendationFilter>) {
+    // A second change can arrive before React Router renders the first replace.
+    const next = { ...(pendingFilter.current ?? filter), ...patch };
+    pendingFilter.current = next;
     void navigate(
       { pathname, search, hash },
       {
@@ -503,8 +513,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
             aria-label="추천 action"
             value={filter.action}
             onChange={(e) =>
-              setFilter({
-                ...filter,
+              updateFilter({
                 page: 0,
                 action: e.target.value as RecommendationFilter['action'],
               })
@@ -522,7 +531,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
             className="field"
             aria-label="추천 페이지 크기"
             value={filter.size}
-            onChange={(e) => setFilter({ ...filter, page: 0, size: Number(e.target.value) })}
+            onChange={(e) => updateFilter({ page: 0, size: Number(e.target.value) })}
           >
             {[10, 20, 50].map((n) => (
               <option key={n}>{n}</option>
@@ -594,7 +603,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
             ) : (
               <EmptyState title="조건에 맞는 추천이 없습니다" />
             )}
-            <Pages data={data} label="추천" change={(page) => setFilter({ ...filter, page })} />
+            <Pages data={data} label="추천" change={(page) => updateFilter({ page })} />
           </>
         )}
       </QueryContent>

@@ -185,8 +185,20 @@ for (const width of [375, 1440]) {
     const targetRow = table.getByRole('row').filter({ has: recommendationLink });
     const dialog = page.getByRole('dialog');
 
-    await action.selectOption('BUY');
-    await size.selectOption('20');
+    await expect(table).toBeVisible();
+    // Dispatch both changes before React Router can render the first history update.
+    await action.evaluate((actionSelect) => {
+      const sizeSelect = document.querySelector<HTMLSelectElement>(
+        'select[aria-label="추천 페이지 크기"]',
+      )!;
+      (actionSelect as HTMLSelectElement).value = 'BUY';
+      actionSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      sizeSelect.value = '20';
+      sizeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(action).toHaveValue('BUY');
+    await expect(size).toHaveValue('20');
+    await expect(pager.getByText('총 21건 · 1 / 2 페이지')).toBeVisible();
     await expect(table.getByText('알 수 없는 상태', { exact: true })).toBeVisible();
     await expect(table.getByText('UNRECOGNIZED', { exact: true })).toHaveCount(0);
     await pager.getByRole('button', { name: '다음 추천 페이지' }).click();
