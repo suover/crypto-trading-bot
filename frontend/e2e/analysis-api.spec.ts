@@ -181,7 +181,8 @@ for (const width of [375, 1440]) {
     const size = page.getByLabel('추천 페이지 크기');
     const table = page.getByRole('table', { name: 'API 최근 추천' });
     const pager = page.getByRole('navigation', { name: '추천 페이지 이동' });
-    const opener = table.getByRole('link', { name: `${last.id} 실제 추천 상세` });
+    const recommendationLink = page.getByRole('link', { name: `${last.id} 실제 추천 상세` });
+    const targetRow = table.getByRole('row').filter({ has: recommendationLink });
     const dialog = page.getByRole('dialog');
 
     await action.selectOption('BUY');
@@ -194,15 +195,15 @@ for (const width of [375, 1440]) {
       () => page.goBack(),
       () => dialog.getByRole('button', { name: '닫기' }).click(),
     ]) {
-      await expect(table.getByText('승인 만료', { exact: true })).toBeVisible();
-      await opener.click();
+      await expect(targetRow.getByText('승인 만료', { exact: true })).toBeVisible();
+      await recommendationLink.click();
       await expect(dialog.getByText('추천 상태: 승인 만료', { exact: true })).toBeVisible();
       await close();
       await expect(page).toHaveURL(/\/overview$/);
       await expect(action).toHaveValue('BUY');
       await expect(size).toHaveValue('20');
       await expect(pager.getByText('총 21건 · 2 / 2 페이지')).toBeVisible();
-      await expect(opener).toBeVisible();
+      await expect(recommendationLink).toBeVisible();
     }
   });
 
