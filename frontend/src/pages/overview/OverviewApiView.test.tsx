@@ -111,7 +111,10 @@ describe('Overview API view', () => {
       '/operations',
     );
     expect(document.querySelector('a[href*="analysis="]')).toBeNull();
-    expect(screen.getByRole('table', { name: 'API 최근 추천' })).toHaveTextContent('APPROVED');
+    const recommendations = screen.getByRole('table', { name: 'API 최근 추천' });
+    expect(recommendations).toHaveTextContent('승인됨');
+    expect(recommendations).toHaveTextContent('추천 생성');
+    expect(recommendations).not.toHaveTextContent('APPROVED');
   });
   it.each(['error', 'loading'] as const)('does not depend on global DEMO %s', async (scenario) => {
     setup(scenario);

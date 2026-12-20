@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ import {
   kstInstant,
 } from '@/lib/overview-format';
 import { performanceQuery } from '@/services/overview-api-client';
+import { analysisStatusLabel } from '@/pages/ai-analysis/status-labels';
 import type {
   Summary,
   Scope,
@@ -475,8 +476,23 @@ function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
 }
 function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
   const analysis = useAnalysisSource();
-  const [filter, setFilter] = useState<RecommendationFilter>({ action: '', page: 0, size: 10 });
+  const { pathname, search, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const filter = (state as { overviewRecommendations?: RecommendationFilter } | null)
+    ?.overviewRecommendations ?? { action: '', page: 0, size: 10 };
   const query = useOverviewRecommendations(filter);
+
+  function setFilter(next: RecommendationFilter) {
+    void navigate(
+      { pathname, search, hash },
+      {
+        replace: true,
+        preventScrollReset: true,
+        state: { ...state, overviewRecommendations: next },
+      },
+    );
+  }
+
   return (
     <Panel title="최근 AI 추천" description="저장된 추천 상태 · 승인 요청·체결 이력과 구분">
       <div className="overview-controls">
@@ -530,7 +546,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
                       <th className="numeric">모델 신뢰도</th>
                       <th className="numeric">Trade ratio</th>
                       <th>모델</th>
-                      <th>저장된 추천 status</th>
+                      <th>추천 상태</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -555,7 +571,7 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
                         </td>
                         <td>{r.aiModel ?? '미기록'}</td>
                         <td>
-                          <code>{r.status}</code>
+                          <span>{analysisStatusLabel('recommendation', r.status)}</span>
                           {analysis.available && (
                             <Link
                               className="text-button"

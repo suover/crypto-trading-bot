@@ -4,10 +4,11 @@ import {
   analysisBigId,
   analysisDetail,
   analysisCandidate,
+  analysisRecommendation,
   analysisUniverse,
   analysisPage,
 } from '../src/test/analysis-api-fixtures';
-import { overviewFixtureResponse } from '../src/test/overview-api-fixtures';
+import { overviewFixtureResponse, overviewScope } from '../src/test/overview-api-fixtures';
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -134,6 +135,77 @@ test('Overview actual link enters API mode with expected scope', async ({ page }
   await expect(page.getByText('DETAIL VIEW · DEMO')).toHaveCount(0);
 });
 for (const width of [375, 1440]) {
+  test(`restores the Overview recommendation list from detail at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const recommendations = Array.from({ length: 22 }, (_, index) => ({
+      ...analysisRecommendation,
+      id: String(100 + index),
+      action: index === 0 ? 'SELL' : 'BUY',
+      status: index === 20 ? 'UNRECOGNIZED' : 'APPROVAL_EXPIRED',
+    }));
+    const last = recommendations[21];
+
+    await page.route('**/api/v1/overview/recommendations?*', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const action = params.get('action');
+      const rows = recommendations.filter((row) => !action || row.action === action);
+      return route.fulfill({
+        json: {
+          ...analysisPage(rows, Number(params.get('page')), Number(params.get('size'))),
+          scope: overviewScope,
+        },
+      });
+    });
+    await page.route(`**/api/v1/ai-trade-analysis/recommendations/${last.id}`, (route) =>
+      route.fulfill({
+        json: {
+          ...analysisDetail,
+          scope: overviewScope,
+          recommendation: last,
+          universe: { status: 'NO_REFERENCE', analysisRunId: null, selectedCandidateId: null },
+          selectedCandidate: null,
+          approvals: [],
+          executionAttempts: [],
+          order: null,
+        },
+      }),
+    );
+    await page.route(`**/api/v1/ai-trade-analysis/recommendations/${last.id}/outcomes`, (route) =>
+      route.fulfill({
+        json: { scope: overviewScope, recommendationId: last.id, items: [], pendingHorizons: [] },
+      }),
+    );
+
+    await page.goto('/overview');
+    const action = page.getByLabel('추천 action');
+    const size = page.getByLabel('추천 페이지 크기');
+    const table = page.getByRole('table', { name: 'API 최근 추천' });
+    const pager = page.getByRole('navigation', { name: '추천 페이지 이동' });
+    const opener = table.getByRole('link', { name: `${last.id} 실제 추천 상세` });
+    const dialog = page.getByRole('dialog');
+
+    await action.selectOption('BUY');
+    await size.selectOption('20');
+    await expect(table.getByText('알 수 없는 상태', { exact: true })).toBeVisible();
+    await expect(table.getByText('UNRECOGNIZED', { exact: true })).toHaveCount(0);
+    await pager.getByRole('button', { name: '다음 추천 페이지' }).click();
+
+    for (const close of [
+      () => page.goBack(),
+      () => dialog.getByRole('button', { name: '닫기' }).click(),
+    ]) {
+      await expect(table.getByText('승인 만료', { exact: true })).toBeVisible();
+      await opener.click();
+      await expect(dialog.getByText('추천 상태: 승인 만료', { exact: true })).toBeVisible();
+      await close();
+      await expect(page).toHaveURL(/\/overview$/);
+      await expect(action).toHaveValue('BUY');
+      await expect(size).toHaveValue('20');
+      await expect(pager.getByText('총 21건 · 2 / 2 페이지')).toBeVisible();
+      await expect(opener).toBeVisible();
+    }
+  });
+
   test(`distinguishes recommendation, approval, attempt and order states at ${width}px`, async ({
     page,
   }, info) => {
