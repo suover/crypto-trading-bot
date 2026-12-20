@@ -462,6 +462,125 @@ for (const width of [375, 1440]) {
       .toBe(true);
     await linked.screenshot({ path: testInfo.outputPath(`analysis-failure-reasons-${width}.png`) });
   });
+
+  test(`summarizes failure alerts and preserves the selected full message at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const reason = 'Upbit API 네트워크 요청에 실패했습니다.';
+    const diagnosis = '실행 모듈: scripts.collect_account_snapshots';
+    const message = [
+      '[AI 매매 분석 실패]',
+      'Pipeline ID: fixture-linked',
+      '실패 단계: 계좌 잔고 스냅샷 수집',
+      diagnosis,
+      '오류 분류: UPBIT_NETWORK',
+      `원인: ${reason}`,
+      'HTTP 상태: 503',
+    ].join('\r\n');
+    const legacy = '예전 형식의 알림\n원인: 상세에서만 표시할 기록';
+    const missingRunMessage = '실패 단계: 시장 후보 선정\n원인: 시장 데이터 요청 실패';
+    const alert = {
+      alertType: 'PIPELINE_FAILURE',
+      severity: 'CRITICAL',
+      deliveryStatus: 'FAILED',
+      sentAt: null,
+      resolvedAt: null,
+      createdAt: observedAt,
+      linkedOrderId: null,
+    };
+    const history = { scope: overviewScope, generatedAt: observedAt, items: [] };
+    await page.route(/\/api\/v1\/operations\/analysis-runs(?:\?.*)?$/, (route) =>
+      route.fulfill({ json: { ...history, nextCursor: null } }),
+    );
+    await page.route('**/api/v1/operations/alerts?*', (route) =>
+      route.fulfill({
+        json: {
+          ...history,
+          page: 0,
+          size: 20,
+          totalPages: 1,
+          totalElements: 3,
+          items: [
+            { ...alert, id: '10', message },
+            { ...alert, id: '11', message: legacy },
+            { ...alert, id: '12', message: missingRunMessage },
+          ],
+        },
+      }),
+    );
+    await page.route(/\/operations\/alerts\/(10|11|12)\/analysis-run$/, (route) =>
+      route.fulfill({
+        json: route.request().url().endsWith('/12/analysis-run')
+          ? history
+          : {
+              ...history,
+              items: [
+                {
+                  pipelineRunId: 'fixture-linked',
+                  firstStartedAt: observedAt,
+                  records: [
+                    {
+                      id: '1',
+                      stage: 'ACCOUNT_SNAPSHOT',
+                      status: 'FAILED',
+                      startedAt: observedAt,
+                      finishedAt: observedAt,
+                      recommendations: [],
+                    },
+                  ],
+                  failureAlerts: [{ id: '10', message, createdAt: observedAt }],
+                },
+              ],
+            },
+      }),
+    );
+    await page.goto('/operations');
+    const list = page.getByRole('table', { name: '내 운영 알림' });
+    const formatted = list.getByRole('row', {
+      name: new RegExp(`계좌 잔고 스냅샷 수집 실패 · ${reason}`),
+    });
+    const old = list.getByRole('row', { name: /실패 요약 미기록/ });
+    const missing = list.getByRole('row', { name: /시장 후보 선정 실패 · 시장 데이터 요청 실패/ });
+    await expect(formatted).toContainText('전송 실패');
+    await expect(old).toBeVisible();
+    await expect(list).not.toContainText(/실행 모듈|Pipeline ID|HTTP 상태|예전 형식/);
+    const open = formatted.getByRole('button', { name: '실행 상세 보기' });
+    await open.scrollIntoViewIfNeeded();
+    await page.getByRole('region', { name: '운영 알림 목록' }).screenshot({
+      path: testInfo.outputPath(`alert-summary-${width}.png`),
+    });
+    const dialog = page.getByRole('dialog', { name: '분석 실행 상세' });
+    const showMessage = dialog.getByText('알림 메시지 전체 보기', { exact: true });
+    await open.click();
+    await expect(dialog.getByRole('table', { name: '분석 단계별 실행 기록' })).toBeVisible();
+    await expect(dialog.getByText(reason, { exact: true })).toBeVisible();
+    await expect(dialog.getByText(diagnosis, { exact: false })).toBeHidden();
+    await showMessage.click();
+    await expect(dialog.getByText(diagnosis, { exact: false })).toBeVisible();
+    await expect(dialog.getByText('HTTP 상태: 503', { exact: false })).toBeVisible();
+    await dialog.screenshot({ path: testInfo.outputPath(`alert-message-${width}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+
+    await old.getByRole('button', { name: '실행 상세 보기' }).click();
+    await expect(dialog.getByRole('table')).toBeVisible();
+    await expect(dialog.getByText('실패 요약 미기록', { exact: true })).toBeVisible();
+    await showMessage.click();
+    await expect(dialog.getByText(legacy)).toBeVisible();
+    await expect(dialog.getByText(diagnosis, { exact: false })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await missing.getByRole('button', { name: '실행 상세 보기' }).click();
+    await expect(dialog.getByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
+    await expect(dialog.getByText('시장 데이터 요청 실패', { exact: true })).toBeVisible();
+    await showMessage.click();
+    await expect(dialog.getByText(missingRunMessage)).toBeVisible();
+    await expect(dialog.getByText('실패 요약 미기록')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  });
 }
 test('Vite permits only exact opt-in GET routes', async ({ request }) => {
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'])

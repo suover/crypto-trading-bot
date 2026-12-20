@@ -76,6 +76,17 @@
   overflow-wrap: anywhere;
 }
 
+.operations-alert-original {
+  margin-block-start: 8px;
+}
+.operations-alert-original summary {
+  cursor: pointer;
+}
+.analysis-failure-reasons .operations-alert-original p {
+  margin-block-start: 8px;
+  white-space: pre-wrap;
+}
+
 @media (max-width: 480px) {
   .analysis-stage-table {
     table-layout: fixed;

@@ -141,7 +141,8 @@ async function verifyOperationsRecommendationReturn(page: Page) {
     has: page.getByText('older-1', { exact: true }),
   });
   const openAlert = page
-    .getByRole('row', { name: /Fixture failure before retry/ })
+    .getByRole('row', { name: /2026\.01\.01 08:59 KST AI 매매 분석 실패/ })
+    .first()
     .getByRole('button', { name: '실행 상세 보기' });
   const alertDetail = page.getByRole('dialog', { name: '분석 실행 상세' });
   const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
@@ -542,15 +543,19 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   );
   await page.goto('/operations');
   const alerts = page.getByRole('table', { name: '내 운영 알림' });
-  await expect(alerts).toContainText('Fixture analysis failure');
+  await expect(alerts).toContainText('실패 요약 미기록');
+  await expect(alerts).not.toContainText('Fixture analysis failure');
   await expect(alerts).toContainText('전송 실패');
   await expect(alerts).toContainText('Fixture resolved order alert');
   await expect(alerts).toContainText('전송 완료');
   await expect(alerts.getByText('Fixture other account alert')).toHaveCount(0);
   await expect(alerts.getByText('Fixture unassigned alert')).toHaveCount(0);
   await expect(runs.filter({ has: page.getByText('older-19', { exact: true }) })).toHaveCount(0);
-  const failedAlert = alerts.getByRole('row', { name: /Fixture analysis failure/ });
-  const missingAlert = alerts.getByRole('row', { name: /Fixture failure without a linked run/ });
+  const failedAlert = alerts.getByRole('row', { name: /2026\.01\.01 09:00 KST AI 매매 분석 실패/ });
+  // The two 08:59 alerts are sorted by descending ID. The older row has no linked run.
+  const missingAlert = alerts
+    .getByRole('row', { name: /2026\.01\.01 08:59 KST AI 매매 분석 실패/ })
+    .last();
   const openRun = failedAlert.getByRole('button', { name: '실행 상세 보기' });
   await expect(
     alerts.getByRole('row', { name: /Fixture resolved order alert/ }).getByRole('button'),
@@ -575,6 +580,8 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
     await missingAlert.getByRole('button', { name: '실행 상세 보기' }).click();
     await expect(detail.getByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
     await expect(detail.getByRole('table')).toHaveCount(0);
+    await detail.getByText('알림 메시지 전체 보기', { exact: true }).click();
+    await expect(detail.getByText('Fixture failure without a linked run')).toBeVisible();
     await page.keyboard.press('Escape');
   }
   await test.step('return from recommendations to the same run or failed alert', () =>
@@ -620,7 +627,7 @@ async function verifyStaleOrderAlert(page: Page) {
       await expect(row.getByRole('link')).toHaveCount(0);
     }
     await expect(alerts.getByText('Fixture resolved order alert')).toHaveCount(0);
-    const analysis = alerts.getByRole('row', { name: /Fixture analysis with an order reference/ });
+    const analysis = alerts.getByRole('row', { name: /AI 매매 분석 실패/ });
     await expect(analysis.getByRole('button', { name: '실행 상세 보기' })).toBeVisible();
     await expect(analysis.getByRole('link')).toHaveCount(0);
 

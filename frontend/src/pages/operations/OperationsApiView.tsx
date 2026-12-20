@@ -32,6 +32,24 @@ const alertTypes = {
 const deliveryStatuses = { SENT: '전송 완료', PENDING: '전송 대기', FAILED: '전송 실패' } as const;
 const pageSize = 20;
 
+function failureSummary(message: string) {
+  const lines = message.split(/\r?\n/);
+  function readField(prefix: string) {
+    const matches = lines.filter((line) => line.startsWith(prefix));
+    return matches.length === 1 ? matches[0]?.slice(prefix.length).trim() : undefined;
+  }
+  const stage = readField('실패 단계:');
+  const reason = readField('원인:');
+  return stage && reason ? { stage, reason } : null;
+}
+
+function failureSummaryText(message: string) {
+  const summary = failureSummary(message);
+  if (!summary) return '실패 요약 미기록';
+  const text = `${summary.stage} 실패 · ${summary.reason}`;
+  return text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text;
+}
+
 type OperationsHistoryState = {
   alertPage?: number;
   alert?: { id: string; scope: Scope } | null;
@@ -92,6 +110,12 @@ export default function OperationsApiView() {
     sameScope(view.alert.scope, alerts.data.scope)
       ? view.alert
       : null;
+  const selectedAlert = selected
+    ? alerts.data?.items.find(
+        (item) => item.id === selected.id && item.alertType === 'PIPELINE_FAILURE',
+      )
+    : undefined;
+  const selectedSummary = selectedAlert ? failureSummary(selectedAlert.message) : null;
   return (
     <div className="page-stack">
       <SectionHeading
@@ -140,7 +164,9 @@ export default function OperationsApiView() {
                             <StatusBadge status={alert.severity} />
                           </td>
                           <td className="operations-alert-message">
-                            {alert.message}
+                            {alert.alertType === 'PIPELINE_FAILURE'
+                              ? failureSummaryText(alert.message)
+                              : alert.message}
                             {alert.alertType === 'PIPELINE_FAILURE' && (
                               <div className="table-subtext">
                                 <button
@@ -231,10 +257,20 @@ export default function OperationsApiView() {
         >
           <DialogHeader>
             <DialogTitle>분석 실행 상세</DialogTitle>
-            <DialogDescription>실패 알림에 연결된 단계별 실행 기록입니다.</DialogDescription>
+            <DialogDescription>실패 알림과 연결된 단계별 실행 기록을 확인합니다.</DialogDescription>
           </DialogHeader>
           <div className="drawer-body">
             {selected !== null && <AlertAnalysisRun id={selected.id} scope={selected.scope} />}
+            {selectedAlert && (
+              <section className="analysis-failure-reasons" aria-label="실패 사유">
+                <h3>실패 사유</h3>
+                <p>{selectedSummary?.reason ?? '실패 요약 미기록'}</p>
+                <details className="operations-alert-original">
+                  <summary>알림 메시지 전체 보기</summary>
+                  <p>{selectedAlert.message}</p>
+                </details>
+              </section>
+            )}
           </div>
         </DialogContent>
       </Dialog>
