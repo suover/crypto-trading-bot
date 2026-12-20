@@ -513,7 +513,15 @@ function Automation() {
                         ['최근 관측 스냅샷 ID', s.lastObservedSnapshotId],
                         ['최근 검토한 스냅샷 ID', s.reviewedSnapshotId],
                         ['최근 검토 결과', automationStatusLabel(s.reviewStatus)],
-                        ['최근 결과의 기준 스냅샷 ID', s.lastReferenceSnapshotId],
+                        [
+                          '최근 결과의 기준 스냅샷 ID',
+                          s.lastReferenceSnapshotId === null ? null : (
+                            <>
+                              {s.lastReferenceSnapshotId}{' '}
+                              <ReplayWeightsButton id={s.lastReferenceSnapshotId} />
+                            </>
+                          ),
+                        ],
                         ['최근 등록의 기준 스냅샷 ID', s.lastRegisteredSnapshotId],
                         ['최근 등록 시각 · KST', <Time value={s.lastRegisteredAt} />],
                         ['응답 생성 시각 · KST', <Time value={data.generatedAt} />],

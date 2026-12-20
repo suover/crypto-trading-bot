@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [375, 1440]) {
-  test(`shows saved automation results and keeps identifiers in details at ${width}px`, async ({
+  test(`shows saved automation results and opens the result's replay weights at ${width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -40,7 +40,7 @@ for (const width of [375, 1440]) {
       baselinePolicySignature: 'baseline-a',
       effectiveTopN: 7,
       lastObservedSnapshotId: 212,
-      reviewedSnapshotId: 195,
+      reviewedSnapshotId: 194,
       reviewStatus: 'NO_PASS_CANDIDATES',
       lastStatus: 'NO_PASS_CANDIDATES',
       lastAttemptAt: '2026-01-04T15:37:00Z',
@@ -64,6 +64,7 @@ for (const width of [375, 1440]) {
               reviewStatus: 'REGISTERED',
               lastStatus: 'constructor',
               lastAttemptAt: null,
+              lastReferenceSnapshotId: null,
               lastRegistrationStatus: 'REGISTERED',
               lastRegisteredSnapshotId: 184,
               lastRegisteredAt: at,
@@ -72,6 +73,11 @@ for (const width of [375, 1440]) {
           generatedAt: '2026-01-05T10:00:00Z',
         },
       });
+    });
+    const replayRequests = new Set<string>();
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (/\/research\/snapshots\/\d+$/.test(path)) replayRequests.add(path);
     });
     await page.goto('/research');
     const panel = page.locator('section').filter({
@@ -97,7 +103,9 @@ for (const width of [375, 1440]) {
     await panel.screenshot({ path: testInfo.outputPath(`automation-summary-${width}.png`) });
 
     const details = checkpoint.getByText('상세 보기', { exact: true });
+    const replayOpener = checkpoint.getByRole('button', { name: '스냅샷 195 순위 가중치 보기' });
     await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeHidden();
+    await expect(replayOpener).toBeHidden();
     await details.press('Enter');
     await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeVisible();
     await expect(checkpoint.getByText('212', { exact: true })).toBeVisible();
@@ -107,8 +115,31 @@ for (const width of [375, 1440]) {
       true,
     );
     await checkpoint.screenshot({ path: testInfo.outputPath(`automation-details-${width}.png`) });
+
+    await expect(replayOpener.locator('..')).toHaveText(/^195\s*가중치 보기$/);
+    expect(replayRequests.size).toBe(0);
+    await replayOpener.click();
+    const replay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
+    await expect(replay.getByText('195', { exact: true })).toBeVisible();
+    await expect(replay.getByText('당시 순위 정책 · HeuristicMarketRankingPolicy')).toBeVisible();
+    await expect(replay.getByText('5%', { exact: true })).toBeVisible();
+    expect([...replayRequests]).toEqual(['/api/v1/research/snapshots/195']);
+    await replay.screenshot({
+      path: testInfo.outputPath(`automation-replay-weights-${width}.png`),
+    });
+    await replay.getByRole('button', { name: '닫기' }).click();
+    await expect(replay).toHaveCount(0);
+    await expect(replayOpener).toBeFocused();
+    await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeVisible();
+    await expect(other.getByText('baseline-b', { exact: true })).toBeHidden();
     await details.press('Enter');
     await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeHidden();
+
+    await other.getByText('상세 보기', { exact: true }).press('Enter');
+    const unrecordedReference = other.getByText('최근 결과의 기준 스냅샷 ID', { exact: true });
+    await expect(unrecordedReference.locator('..').locator('dd')).toHaveText('미기록');
+    await expect(other.getByRole('button', { name: /순위 가중치 보기/ })).toHaveCount(0);
+    expect([...replayRequests]).toEqual(['/api/v1/research/snapshots/195']);
   });
 
   test(`opens stored replay weights and returns to the same candidate at ${width}px`, async ({
