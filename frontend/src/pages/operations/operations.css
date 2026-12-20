@@ -69,11 +69,91 @@
   white-space: nowrap;
 }
 
+.operations-alert-list {
+  container: operations-alert-list / inline-size;
+}
+
 .operations-alert-message {
   min-width: 16rem;
   max-width: 28rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.operations-alert-field-label {
+  display: none;
+}
+
+@container operations-alert-list (inline-size < 56rem) {
+  .operations-alert-table,
+  .operations-alert-table tbody {
+    display: block;
+  }
+
+  .operations-alert-table thead {
+    /* Keep column labels available to assistive technology in the stacked layout. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .operations-alert-table tbody tr {
+    display: grid;
+    grid-template-areas:
+      'time time'
+      'type severity'
+      'message message'
+      'delivery resolved';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    align-items: start;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table.operations-alert-table tbody tr > td {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .operations-alert-time {
+    grid-area: time;
+    color: var(--text-muted);
+  }
+
+  .operations-alert-type {
+    grid-area: type;
+  }
+
+  .operations-alert-severity {
+    grid-area: severity;
+    justify-self: end;
+  }
+
+  .operations-alert-message {
+    grid-area: message;
+    margin-block: 4px;
+  }
+
+  .operations-alert-delivery {
+    grid-area: delivery;
+  }
+
+  .operations-alert-resolved {
+    grid-area: resolved;
+  }
+
+  .operations-alert-field-label {
+    display: block;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
 }
 
 .operations-alert-original {

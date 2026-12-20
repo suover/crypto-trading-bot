@@ -136,15 +136,15 @@ export default function OperationsApiView() {
             <>
               {data.items.length > 0 ? (
                 <div
-                  className="table-scroll"
+                  className="table-scroll operations-alert-list"
                   role="region"
                   aria-label="운영 알림 목록"
                   tabIndex={0}
                 >
-                  <table className="data-table">
+                  <table className="data-table operations-alert-table" role="table">
                     <caption className="sr-only">내 운영 알림</caption>
-                    <thead>
-                      <tr>
+                    <thead role="rowgroup">
+                      <tr role="row">
                         <th scope="col">발생 시각 · KST</th>
                         <th scope="col">유형</th>
                         <th scope="col">심각도</th>
@@ -153,20 +153,24 @@ export default function OperationsApiView() {
                         <th scope="col">해소 시각 · KST</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {data.items.map((alert) => (
-                        <tr key={alert.id}>
-                          <td>
+                        <tr key={alert.id} role="row">
+                          <td className="operations-alert-time" role="cell">
                             <Time value={alert.createdAt} />
                           </td>
-                          <td>{alertTypes[alert.alertType]}</td>
-                          <td>
+                          <td className="operations-alert-type" role="cell">
+                            {alertTypes[alert.alertType]}
+                          </td>
+                          <td className="operations-alert-severity" role="cell">
                             <StatusBadge status={alert.severity} />
                           </td>
-                          <td className="operations-alert-message">
-                            {alert.alertType === 'PIPELINE_FAILURE'
-                              ? failureSummaryText(alert.message)
-                              : alert.message}
+                          <td className="operations-alert-message" role="cell">
+                            <span>
+                              {alert.alertType === 'PIPELINE_FAILURE'
+                                ? failureSummaryText(alert.message)
+                                : alert.message}
+                            </span>
                             {alert.alertType === 'PIPELINE_FAILURE' && (
                               <div className="table-subtext">
                                 <button
@@ -201,7 +205,10 @@ export default function OperationsApiView() {
                               </div>
                             )}
                           </td>
-                          <td>
+                          <td className="operations-alert-delivery" role="cell">
+                            <span className="operations-alert-field-label" aria-hidden="true">
+                              Telegram 전송
+                            </span>
                             {deliveryStatuses[alert.deliveryStatus]}
                             {alert.sentAt && (
                               <div className="table-subtext">
@@ -209,7 +216,10 @@ export default function OperationsApiView() {
                               </div>
                             )}
                           </td>
-                          <td>
+                          <td className="operations-alert-resolved" role="cell">
+                            <span className="operations-alert-field-label" aria-hidden="true">
+                              해소 시각 · KST
+                            </span>
                             <Time value={alert.resolvedAt} />
                           </td>
                         </tr>

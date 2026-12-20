@@ -542,12 +542,37 @@ for (const width of [375, 1440]) {
     });
     const old = list.getByRole('row', { name: /실패 요약 미기록/ });
     const missing = list.getByRole('row', { name: /시장 후보 선정 실패 · 시장 데이터 요청 실패/ });
+    const region = page.getByRole('region', { name: '운영 알림 목록' });
+    const summary = formatted.getByText(`계좌 잔고 스냅샷 수집 실패 · ${reason}`, { exact: true });
     await expect(formatted).toContainText('전송 실패');
     await expect(old).toBeVisible();
     await expect(list).not.toContainText(/실행 모듈|Pipeline ID|HTTP 상태|예전 형식/);
+    if (width === 1440) {
+      await expect(formatted).toHaveCSS('display', 'table-row');
+      await expect(list.getByRole('columnheader', { name: '알림 내용' })).toBeVisible();
+      await region.screenshot({ path: testInfo.outputPath('alert-list-wide.png') });
+      // Constrain the list itself while keeping the desktop viewport unchanged.
+      await page.addStyleTag({ content: '.operations-alert-list { max-inline-size: 46rem; }' });
+      expect(await page.evaluate(() => innerWidth)).toBe(1440);
+    }
+    await expect(formatted).toHaveCSS('display', 'grid');
+    await expect(formatted.getByText('Telegram 전송', { exact: true })).toBeVisible();
+    await expect(formatted.getByText('해소 시각 · KST', { exact: true })).toBeVisible();
+    expect(await region.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const bounds = (await region.boundingBox())!;
+    // Check each wrapped line against the scrollport, including the end of the summary.
+    const lineRects = await summary.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Array.from(range.getClientRects(), ({ left, right }) => ({ left, right }));
+    });
+    expect(lineRects.length).toBeGreaterThan(0);
+    expect(
+      lineRects.every(({ left, right }) => left >= bounds.x && right <= bounds.x + bounds.width),
+    ).toBe(true);
     const open = formatted.getByRole('button', { name: '실행 상세 보기' });
     await open.scrollIntoViewIfNeeded();
-    await page.getByRole('region', { name: '운영 알림 목록' }).screenshot({
+    await region.screenshot({
       path: testInfo.outputPath(`alert-summary-${width}.png`),
     });
     const dialog = page.getByRole('dialog', { name: '분석 실행 상세' });
