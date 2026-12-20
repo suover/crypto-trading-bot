@@ -80,8 +80,14 @@ describe('Research API view', () => {
     const { user } = setup();
     expect(await screen.findByRole('table', { name: 'API 연구 후보 목록' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'API Snapshot 목록' })).toBeInTheDocument();
-    expect(screen.getByText('baseline-a')).toBeInTheDocument();
-    expect(screen.getByText('baseline-b')).toBeInTheDocument();
+    const automation = await screen.findByRole('heading', { name: '상위 7개 후보 기준' });
+    const checkpoint = within(automation.closest('article')!);
+    expect(checkpoint.getByText('검증 데이터 부족')).toBeVisible();
+    expect(checkpoint.getByText('baseline-a')).not.toBeVisible();
+    await user.click(checkpoint.getByText('상세 보기'));
+    expect(checkpoint.getByText('baseline-a')).toBeVisible();
+    expect(checkpoint.getByText('스냅샷 관측')).toBeVisible();
+    expect(screen.getByText('baseline-b')).not.toBeVisible();
     expect(screen.getByText(/후보 상세에서 저장된 검증 근거/)).toBeInTheDocument();
     expect(
       screen.queryByRole('region', { name: '현재 Runtime Ranking 정책' }),
@@ -166,7 +172,7 @@ describe('Research API view', () => {
     );
     setup();
     expect(await screen.findByText('조회된 후보가 없습니다')).toBeInTheDocument();
-    expect(screen.getByText('미관찰 · 저장된 체크포인트가 없습니다')).toBeInTheDocument();
+    expect(screen.getByText('저장된 자동화 상태가 없습니다')).toBeInTheDocument();
   });
   it('does not relabel stale success as current success after failed refresh', async () => {
     const { user } = setup();

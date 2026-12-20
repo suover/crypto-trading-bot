@@ -445,25 +445,44 @@ function Snapshots() {
     </Panel>
   );
 }
+const automationStatusLabels = new Map([
+  ['OBSERVED', '스냅샷 관측'],
+  ['BOOTSTRAPPED', '연구 기준점 설정'],
+  ['INSUFFICIENT_RESEARCH_DATA', '검증 데이터 부족'],
+  ['NO_NOVEL_CANDIDATES', '새 후보 없음'],
+  ['NO_PASS_CANDIDATES', '통과한 후보 없음'],
+  ['PREVIEW_READY', '등록 검토 준비 완료'],
+  ['REGISTERED', '후보 등록 완료'],
+  ['REGISTRATION_CAP_EXCEEDED', '등록 한도 초과로 보류'],
+  ['RUNTIME_CONTEXT_MISMATCH', '실행 기준 불일치'],
+  ['INVALID_RESEARCH_DATA', '연구 데이터 검증 실패'],
+  ['EXECUTION_ERROR', '자동화 실행 오류'],
+  ['STALE_REFERENCE', '기준 스냅샷 변경'],
+  ['STALE_REGISTRATION_PLAN', '등록 계획 갱신 필요'],
+  ['STALE_REGISTRATION_STATE', '등록 상태 변경'],
+  ['REGISTRATION_CONFLICT', '후보 등록 충돌'],
+]);
+
+function automationStatusLabel(status: string | null) {
+  return status === null ? '미기록' : (automationStatusLabels.get(status) ?? '상태 미확인');
+}
+
 function Automation() {
   const query = useResearchAutomationStatus();
   return (
     <Panel
-      title="Research Automation Checkpoints"
-      description="저장된 Context별 상태입니다. Worker 실행 상태나 신규 적격 Snapshot 수를 추정하지 않습니다."
+      title="연구 자동화 상태"
+      description="연구 기준별로 저장된 결과입니다. 워커의 현재 실행 여부는 운영 로그에서 확인합니다."
     >
       <QueryContent query={query}>
         {(data) => (
           <div className="panel-body page-stack">
             {!data.observed ? (
-              <EmptyState
-                title="미관찰 · 저장된 체크포인트가 없습니다"
-                description="레코드 없음은 Worker 장애 판정이 아닙니다."
-              />
+              <EmptyState title="저장된 자동화 상태가 없습니다" />
             ) : (
               data.states.map((s) => (
                 <article
-                  className="api-state"
+                  className="research-automation-checkpoint"
                   key={JSON.stringify([
                     s.scope.userId,
                     s.scope.exchange,
@@ -473,33 +492,37 @@ function Automation() {
                     s.effectiveTopN,
                   ])}
                 >
-                  <h3>
-                    {s.datasetSchemaVersion} · Top N {s.effectiveTopN}
-                  </h3>
+                  <h3>상위 {s.effectiveTopN}개 후보 기준</h3>
                   <Provenance
                     entries={[
-                      [
-                        '사용자 / 거래소 / 기준통화',
-                        s.scope.userId + ' / ' + s.scope.exchange + ' / ' + s.scope.quoteAsset,
-                      ],
-                      ['Baseline Signature', <code>{s.baselinePolicySignature}</code>],
-                      ['Last Observed Snapshot', s.lastObservedSnapshotId],
-                      ['Reviewed Snapshot', s.reviewedSnapshotId],
-                      ['Review Status', s.reviewStatus],
-                      ['Last Status', s.lastStatus],
-                      ['Last Attempt', <Time value={s.lastAttemptAt} />],
-                      ['Last Reference Snapshot', s.lastReferenceSnapshotId],
-                      ['Last Registration Status', s.lastRegistrationStatus],
-                      ['Last Registered Snapshot', s.lastRegisteredSnapshotId],
-                      ['Last Registered At', <Time value={s.lastRegisteredAt} />],
+                      ['최근 저장된 결과', automationStatusLabel(s.lastStatus)],
+                      ['결과 기록 시각 · KST', <Time value={s.lastAttemptAt} />],
+                      ['최근 자동 등록 결과', automationStatusLabel(s.lastRegistrationStatus)],
                     ]}
                   />
+                  <details>
+                    <summary>상세 보기</summary>
+                    <Provenance
+                      entries={[
+                        [
+                          '사용자 / 거래소 / 기준통화',
+                          `${s.scope.userId} / ${s.scope.exchange} / ${s.scope.quoteAsset}`,
+                        ],
+                        ['데이터셋 버전', s.datasetSchemaVersion],
+                        ['기준 정책 식별자', <code>{s.baselinePolicySignature}</code>],
+                        ['최근 관측 스냅샷 ID', s.lastObservedSnapshotId],
+                        ['최근 검토한 스냅샷 ID', s.reviewedSnapshotId],
+                        ['최근 검토 결과', automationStatusLabel(s.reviewStatus)],
+                        ['최근 결과의 기준 스냅샷 ID', s.lastReferenceSnapshotId],
+                        ['최근 등록의 기준 스냅샷 ID', s.lastRegisteredSnapshotId],
+                        ['최근 등록 시각 · KST', <Time value={s.lastRegisteredAt} />],
+                        ['응답 생성 시각 · KST', <Time value={data.generatedAt} />],
+                      ]}
+                    />
+                  </details>
                 </article>
               ))
             )}
-            <p className="text-muted small">
-              응답 생성 시각 <Time value={data.generatedAt} />
-            </p>
           </div>
         )}
       </QueryContent>
@@ -565,9 +588,9 @@ export default function ResearchApiView() {
           </>
         )}
       </QueryContent>
+      <Automation />
       <Candidates />
       <Snapshots />
-      <Automation />
     </div>
   );
 }

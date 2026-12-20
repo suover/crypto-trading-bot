@@ -29,6 +29,88 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [375, 1440]) {
+  test(`shows saved automation results and keeps identifiers in details at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const scope = { userId: 1, exchange: 'UPBIT', quoteAsset: 'KRW' };
+    const state = {
+      scope,
+      datasetSchemaVersion: 'dataset-v1',
+      baselinePolicySignature: 'baseline-a',
+      effectiveTopN: 7,
+      lastObservedSnapshotId: 212,
+      reviewedSnapshotId: 195,
+      reviewStatus: 'NO_PASS_CANDIDATES',
+      lastStatus: 'NO_PASS_CANDIDATES',
+      lastAttemptAt: '2026-01-04T15:37:00Z',
+      lastReferenceSnapshotId: 195,
+      lastRegistrationStatus: null,
+      lastRegisteredSnapshotId: null,
+      lastRegisteredAt: null,
+    };
+    await page.route('**/api/v1/research/automation-status', (route) => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({
+        json: {
+          scope,
+          observed: true,
+          states: [
+            state,
+            {
+              ...state,
+              effectiveTopN: 5,
+              baselinePolicySignature: 'baseline-b',
+              reviewStatus: 'REGISTERED',
+              lastStatus: 'constructor',
+              lastAttemptAt: null,
+              lastRegistrationStatus: 'REGISTERED',
+              lastRegisteredSnapshotId: 184,
+              lastRegisteredAt: at,
+            },
+          ],
+          generatedAt: '2026-01-05T10:00:00Z',
+        },
+      });
+    });
+    await page.goto('/research');
+    const panel = page.locator('section').filter({
+      has: page.getByRole('heading', { name: '연구 자동화 상태', exact: true }),
+    });
+    const checkpoint = panel.getByRole('article').filter({
+      has: page.getByRole('heading', { name: '상위 7개 후보 기준', exact: true }),
+    });
+    const other = panel.getByRole('article').filter({
+      has: page.getByRole('heading', { name: '상위 5개 후보 기준', exact: true }),
+    });
+    await expect(checkpoint.getByText('통과한 후보 없음', { exact: true }).first()).toBeVisible();
+    await expect(checkpoint.getByText('2026.01.05 00:37 KST', { exact: true })).toBeVisible();
+    await expect(checkpoint.getByText('미기록', { exact: true }).first()).toBeVisible();
+    await expect(other.getByText('상태 미확인', { exact: true })).toBeVisible();
+    await expect(other.getByText('후보 등록 완료', { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText('constructor', { exact: true })).toHaveCount(0);
+    await expect(
+      panel.getByText('2026.01.05 19:00 KST', { exact: true }).filter({ visible: true }),
+    ).toHaveCount(0);
+    const candidateHeading = page.getByRole('heading', { name: 'Research Candidate Registry' });
+    expect((await panel.boundingBox())!.y).toBeLessThan((await candidateHeading.boundingBox())!.y);
+    await panel.screenshot({ path: testInfo.outputPath(`automation-summary-${width}.png`) });
+
+    const details = checkpoint.getByText('상세 보기', { exact: true });
+    await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeHidden();
+    await details.press('Enter');
+    await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeVisible();
+    await expect(checkpoint.getByText('212', { exact: true })).toBeVisible();
+    await expect(checkpoint.getByText('2026.01.05 19:00 KST', { exact: true })).toBeVisible();
+    await expect(other.getByText('baseline-b', { exact: true })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await checkpoint.screenshot({ path: testInfo.outputPath(`automation-details-${width}.png`) });
+    await details.press('Enter');
+    await expect(checkpoint.getByText('baseline-a', { exact: true })).toBeHidden();
+  });
+
   test(`opens stored replay weights and returns to the same candidate at ${width}px`, async ({
     page,
   }, testInfo) => {
@@ -85,8 +167,9 @@ test('session-selected API, server filters and pages, exact detail and session r
   });
   await page.goto('/research');
   await expect(page.getByRole('table', { name: 'API 연구 후보 목록' })).toBeVisible();
-  await expect(page.getByText('baseline-a', { exact: true })).toBeVisible();
-  await expect(page.getByText('baseline-b', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '연구 자동화 상태' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '상위 7개 후보 기준' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '상위 5개 후보 기준' })).toBeVisible();
   await expect(page.getByText(/후보 상세에서 저장된 검증 근거/)).toBeVisible();
   await page.getByRole('button', { name: '다음 후보 페이지' }).click();
   await expect(page.getByText('API Policy 20', { exact: true })).toBeVisible();

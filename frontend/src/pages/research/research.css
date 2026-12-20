@@ -42,10 +42,40 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.api-state {
+.research-automation-checkpoint {
+  display: grid;
+  gap: 12px;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
+}
+
+.research-automation-checkpoint > h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.research-automation-checkpoint > .research-provenance dd {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.research-automation-checkpoint summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.research-automation-checkpoint details[open] > .research-provenance {
+  margin-block-start: 8px;
+}
+
+@media (min-width: 701px) {
+  .research-automation-checkpoint > .research-provenance {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (max-width: 600px) {
   .api-filters label {
