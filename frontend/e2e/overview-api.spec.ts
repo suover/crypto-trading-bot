@@ -639,6 +639,134 @@ for (const width of [375, 1440]) {
       true,
     );
   });
+
+  test(`filters older alerts by date and type on the server at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const history = { scope: overviewScope, generatedAt: observedAt, items: [] };
+    const common = {
+      severity: 'CRITICAL',
+      deliveryStatus: 'FAILED',
+      sentAt: null,
+      linkedOrderId: null,
+    };
+    const older = {
+      ...common,
+      id: '10',
+      alertType: 'PIPELINE_FAILURE',
+      createdAt: '2025-12-08T00:00:03Z',
+      resolvedAt: null,
+      message: '실패 단계: 계좌 잔고 스냅샷 수집\n원인: Upbit API 네트워크 요청에 실패했습니다.',
+    };
+    const saved = [
+      ...Array.from({ length: 21 }, (_, index) => ({
+        ...common,
+        id: String(100 - index),
+        alertType: 'STALE_LIVE_ORDER',
+        createdAt: observedAt,
+        resolvedAt: index === 0 ? '2026-01-04T00:10:00Z' : null,
+        message: `저장된 주문 알림 ${index + 1}`,
+      })),
+      older,
+    ];
+    await page.route('**/api/v1/operations/analysis-runs', (route) =>
+      route.fulfill({ json: { ...history, nextCursor: null } }),
+    );
+    await page.route('**/api/v1/operations/alerts/10/analysis-run', (route) =>
+      route.fulfill({ json: history }),
+    );
+    const requests: URLSearchParams[] = [];
+    await page.route('**/api/v1/operations/alerts?*', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      requests.push(params);
+      const from = params.get('from');
+      const to = params.get('to');
+      const type = params.get('type');
+      const page = Number(params.get('page'));
+      const size = Number(params.get('size'));
+      const filtered = saved.filter((alert) => {
+        const day = alert.createdAt.slice(0, 10);
+        return (!from || day >= from) && (!to || day <= to) && (!type || type === alert.alertType);
+      });
+      return route.fulfill({
+        json: {
+          ...history,
+          items: filtered.slice(page * size, (page + 1) * size),
+          page,
+          size,
+          totalPages: Math.ceil(filtered.length / size),
+          totalElements: filtered.length,
+        },
+      });
+    });
+
+    await page.goto('/operations');
+    const form = page.getByRole('search', { name: '운영 알림 검색' });
+    const from = form.getByLabel('발생일 시작 · KST');
+    const to = form.getByLabel('발생일 종료 · KST');
+    const type = form.getByLabel('알림 유형');
+    const apply = form.getByRole('button', { name: '조건 적용' });
+    const list = page.getByRole('table', { name: '내 운영 알림' });
+    const pages = page.getByRole('navigation', { name: '운영 알림 페이지 이동' });
+    const failure = list.getByRole('row', { name: /계좌 잔고 스냅샷 수집 실패/ });
+    await expect(failure).toHaveCount(0);
+    await expect(list.getByText('2026.01.04 09:10 KST', { exact: true })).toBeVisible();
+    await expect(list.getByRole('cell', { name: '미기록', exact: true }).first()).toBeVisible();
+    await expect(pages).toContainText('총 22건 · 1 / 2');
+    await pages.getByRole('button', { name: '다음 운영 알림 페이지' }).click();
+    await expect(pages).toContainText('총 22건 · 2 / 2');
+
+    await from.fill('2025-12-09');
+    await to.fill('2025-12-08');
+    await type.selectOption('PIPELINE_FAILURE');
+    const requestCount = requests.length;
+    await apply.click();
+    await expect(form.getByRole('alert')).toContainText('시작일은 종료일보다 늦을 수 없습니다.');
+    expect(requests).toHaveLength(requestCount);
+
+    await from.fill('2025-12-08');
+    await apply.click();
+    await expect(pages).toContainText('총 1건 · 1 / 1');
+    expect(Object.fromEntries(requests.at(-1)!)).toEqual({
+      page: '0',
+      size: '20',
+      from: '2025-12-08',
+      to: '2025-12-08',
+      type: 'PIPELINE_FAILURE',
+    });
+    await expect(
+      failure.getByRole('cell', { name: '해소 추적 대상 아님', exact: true }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await form.screenshot({ path: testInfo.outputPath(`alert-filter-${width}.png`) });
+    await list.screenshot({ path: testInfo.outputPath(`filtered-alert-${width}.png`) });
+
+    const detail = failure.getByRole('button', { name: '실행 상세 보기' });
+    await detail.click();
+    const dialog = page.getByRole('dialog', { name: '분석 실행 상세' });
+    await expect(dialog.getByText('연결된 분석 실행 기록이 없습니다')).toBeVisible();
+    await expect(
+      dialog.getByText('Upbit API 네트워크 요청에 실패했습니다.', { exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(detail).toBeFocused();
+    await expect(from).toHaveValue('2025-12-08');
+    await expect(to).toHaveValue('2025-12-08');
+    await expect(type).toHaveValue('PIPELINE_FAILURE');
+    await expect(pages).toContainText('총 1건 · 1 / 1');
+
+    await type.selectOption('STALE_LIVE_ORDER');
+    await apply.click();
+    await expect(page.getByText('조건에 맞는 운영 알림이 없습니다')).toBeVisible();
+    await form.getByRole('button', { name: '초기화', exact: true }).click();
+    await expect(from).toHaveValue('');
+    await expect(to).toHaveValue('');
+    await expect(type).toHaveValue('');
+    await expect(pages).toContainText('총 22건 · 1 / 2');
+  });
 }
 test('Vite permits only exact opt-in GET routes', async ({ request }) => {
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'])

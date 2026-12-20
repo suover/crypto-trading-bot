@@ -280,6 +280,25 @@ def main():
                 (9112, 1, False, "Fixture earlier failure in the same run", "older-1", None),
             )
         )
+        session.add_all(
+            OperationalAlert(
+                id=alert_id,
+                user_id=22,
+                alert_type=alert_type,
+                severity="WARNING",
+                safe_message=f"Fixture date boundary {alert_id}",
+                dedup_key=f"fixture-date-boundary-{alert_id}",
+                delivery_status="PENDING",
+                created_at=created_at,
+            )
+            for alert_id, alert_type, created_at in (
+                (9113, "PIPELINE_FAILURE", time - timedelta(hours=9, seconds=1)),
+                (9114, "PIPELINE_FAILURE", time - timedelta(hours=9)),
+                (9115, "PIPELINE_FAILURE", time + timedelta(hours=15, seconds=-1)),
+                (9116, "PIPELINE_FAILURE", time + timedelta(hours=15)),
+                (9117, "STALE_LIVE_ORDER", time),
+            )
+        )
         session.commit()
     with engine.begin() as connection:
         connection.execute(

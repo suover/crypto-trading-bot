@@ -1,11 +1,10 @@
 package io.github.suover.cryptotradingbot.operations.controller;
 
 import io.github.suover.cryptotradingbot.global.exception.ApiError;
+import io.github.suover.cryptotradingbot.operations.OperationsDateRange;
 import io.github.suover.cryptotradingbot.operations.service.AnalysisRunHistoryService;
 import io.github.suover.cryptotradingbot.operations.service.AnalysisRunHistoryService.RunCursor;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Set;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class AnalysisRunHistoryController {
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private final AnalysisRunHistoryService history;
 
     public AnalysisRunHistoryController(AnalysisRunHistoryService history) {
@@ -30,23 +28,9 @@ public class AnalysisRunHistoryController {
                 || params.values().stream().anyMatch(values -> values.size() != 1)) {
             throw new IllegalArgumentException("Unsupported or repeated parameter");
         }
-        var from = date(params.getFirst("from"));
-        var to = date(params.getFirst("to"));
-        if (from != null && to != null && from.isAfter(to)) {
-            throw new IllegalArgumentException("Invalid date range");
-        }
-        return history.page(from == null ? null : from.atStartOfDay(SEOUL).toInstant(),
-                to == null ? null : to.plusDays(1).atStartOfDay(SEOUL).toInstant(),
+        var dates = OperationsDateRange.parse(params.getFirst("from"), params.getFirst("to"));
+        return history.page(dates.fromInclusive(), dates.toExclusive(),
                 cursor(params.getFirst("startAt"), params.getFirst("startRunId")));
-    }
-
-    private static LocalDate date(String value) {
-        if (value == null) return null;
-        if (value.matches("\\d{4}-\\d{2}-\\d{2}") && !value.startsWith("0000-")) {
-            try { return LocalDate.parse(value); }
-            catch (DateTimeParseException invalid) { throw new IllegalArgumentException("Invalid date"); }
-        }
-        throw new IllegalArgumentException("Invalid date");
     }
 
     private static RunCursor cursor(String startedAt, String pipelineRunId) {

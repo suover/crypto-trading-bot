@@ -264,7 +264,10 @@ async function verifyOlderAnalysisRuns(page: Page) {
   await expect(
     page.getByText('해당 기간에 기록된 AI 분석 실행이 없습니다', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: '초기화', exact: true }).click();
+  await page
+    .locator('form', { has: from })
+    .getByRole('button', { name: '초기화', exact: true })
+    .click();
   await expect(from).toHaveValue('');
   await expect(to).toHaveValue('');
   await expect(runs).toHaveCount(20);
@@ -634,6 +637,19 @@ async function verifyStaleOrderAlert(page: Page) {
     await expect(analysis.getByRole('button', { name: '실행 상세 보기' })).toBeVisible();
     await expect(analysis.getByRole('link')).toHaveCount(0);
 
+    const filters = page.getByRole('search', { name: '운영 알림 검색' });
+    const from = filters.getByLabel('발생일 시작 · KST');
+    const to = filters.getByLabel('발생일 종료 · KST');
+    const type = filters.getByLabel('알림 유형');
+    await from.fill('2026-01-01');
+    await to.fill('2026-01-01');
+    await type.selectOption('STALE_LIVE_ORDER');
+    await filters.getByRole('button', { name: '조건 적용' }).click();
+    await expect(analysis).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: '운영 알림 페이지 이동' })).toContainText(
+      '총 4건',
+    );
+
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(openOrder).toHaveAttribute('href', '/portfolio?tab=orders&order=9702');
@@ -654,6 +670,9 @@ async function verifyStaleOrderAlert(page: Page) {
       }
       await expect(page).toHaveURL(/\/operations$/);
       await expect(openOrder).toBeVisible();
+      await expect(type).toHaveValue('STALE_LIVE_ORDER');
+      await expect(from).toHaveValue('2026-01-01');
+      await expect(to).toHaveValue('2026-01-01');
     }
   } finally {
     orderPageFixture(orderId, firstId, lastId, 'remove');

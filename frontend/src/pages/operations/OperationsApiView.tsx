@@ -1,7 +1,8 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DetailDrawer, EmptyState, Panel, SectionHeading, StatusBadge } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,9 @@ const alertTypes = {
 const deliveryStatuses = { SENT: '전송 완료', PENDING: '전송 대기', FAILED: '전송 실패' } as const;
 const pageSize = 20;
 
+type AlertFilters = { from: string; to: string; type: keyof typeof alertTypes | '' };
+const allAlerts: AlertFilters = { from: '', to: '', type: '' };
+
 function failureSummary(message: string) {
   const lines = message.split(/\r?\n/);
   function readField(prefix: string) {
@@ -52,6 +56,7 @@ function failureSummaryText(message: string) {
 
 type OperationsHistoryState = {
   alertPage?: number;
+  alertFilters?: AlertFilters;
   alert?: { id: string; scope: Scope } | null;
   expandedRuns?: ExpandedAnalysisRuns;
   runNavigation?: AnalysisRunNavigation;
@@ -66,6 +71,17 @@ export default function OperationsApiView() {
   const params = new URLSearchParams(search);
   const recommendationId = params.get('recommendation');
   const page = view.alertPage ?? 0;
+  const filters = view.alertFilters ?? allAlerts;
+  const { from, to, type } = filters;
+  const [draft, setDraft] = useState(filters);
+  const [filterError, setFilterError] = useState('');
+  const hasFilters = Boolean(from || to || type);
+  const alertParams = new URLSearchParams({ page: String(page), size: String(pageSize) });
+  if (from) alertParams.set('from', from);
+  if (to) alertParams.set('to', to);
+  if (type) alertParams.set('type', type);
+  const alertQuery = alertParams.toString();
+
   function closeRecommendationRun() {
     if (view.recommendationRunFromAnalysis) {
       void navigate(-1);
@@ -91,10 +107,10 @@ export default function OperationsApiView() {
   const opener = useRef<HTMLButtonElement | null>(null);
   const alerts = useQuery({
     ...accountReadOptions,
-    queryKey: ['operations-alerts-api', page],
+    queryKey: ['operations-alerts-api', alertQuery],
     queryFn: ({ signal }) =>
       readAccountApi(
-        `/api/v1/operations/alerts?page=${page}&size=${pageSize}`,
+        `/api/v1/operations/alerts?${alertQuery}`,
         (raw) => {
           const data = parseOperationalAlerts(raw);
           if (data.page !== page || data.size !== pageSize) throw new OverviewApiError('data');
@@ -131,6 +147,83 @@ export default function OperationsApiView() {
         onNavigate={(runNavigation) => updateView({ runNavigation })}
       />
       <Panel title="운영 알림" description="알림 전송 상태와 문제 해소 시각은 별도로 표시합니다.">
+        <form
+          role="search"
+          aria-label="운영 알림 검색"
+          className="panel-body operations-filters"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (draft.from && draft.to && draft.from > draft.to) {
+              setFilterError('시작일은 종료일보다 늦을 수 없습니다.');
+              return;
+            }
+            setFilterError('');
+            updateView({ alertFilters: draft, alertPage: 0, alert: null });
+          }}
+        >
+          <label>
+            발생일 시작 · KST
+            <input
+              className="field"
+              type="date"
+              min="0001-01-01"
+              max="9999-12-31"
+              value={draft.from}
+              onChange={(event) => setDraft({ ...draft, from: event.target.value })}
+            />
+          </label>
+          <label>
+            발생일 종료 · KST
+            <input
+              className="field"
+              type="date"
+              min="0001-01-01"
+              max="9999-12-31"
+              value={draft.to}
+              onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+            />
+          </label>
+          <label>
+            알림 유형
+            <select
+              className="field"
+              value={draft.type}
+              onChange={(event) =>
+                setDraft({ ...draft, type: event.target.value as AlertFilters['type'] })
+              }
+            >
+              <option value="">전체 유형</option>
+              {Object.entries(alertTypes).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pagination-actions">
+            <Button type="submit" variant="outline">
+              조건 적용
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setDraft(allAlerts);
+                setFilterError('');
+                updateView({ alertFilters: allAlerts, alertPage: 0, alert: null });
+              }}
+            >
+              초기화
+            </Button>
+          </div>
+          {filterError && <p role="alert">{filterError}</p>}
+          {hasFilters && (
+            <p className="operations-filter-summary small text-muted">
+              적용한 조건 · {type ? alertTypes[type] : '전체 유형'}
+              {(from || to) && ` · ${from || '시작일 제한 없음'} ~ ${to || '종료일 제한 없음'}`}
+            </p>
+          )}
+        </form>
         <QueryContent query={alerts}>
           {(data) => (
             <>
@@ -220,7 +313,11 @@ export default function OperationsApiView() {
                             <span className="operations-alert-field-label" aria-hidden="true">
                               해소 시각 · KST
                             </span>
-                            <Time value={alert.resolvedAt} />
+                            {alert.alertType === 'PIPELINE_FAILURE' ? (
+                              '해소 추적 대상 아님'
+                            ) : (
+                              <Time value={alert.resolvedAt} />
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -230,9 +327,11 @@ export default function OperationsApiView() {
               ) : (
                 <EmptyState
                   title={
-                    data.page === 0
-                      ? '내 계정에 기록된 운영 알림이 없습니다'
-                      : '이 페이지에 운영 알림이 없습니다'
+                    data.page > 0
+                      ? '이 페이지에 운영 알림이 없습니다'
+                      : hasFilters
+                        ? '조건에 맞는 운영 알림이 없습니다'
+                        : '내 계정에 기록된 운영 알림이 없습니다'
                   }
                 />
               )}

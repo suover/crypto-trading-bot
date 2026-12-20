@@ -79,6 +79,36 @@ class OperationsAlertPostgresTest extends PostgresFixtureTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test void appliesTheOwnedKoreanDateRangeAndTypeBeforeCountingAndPaging() throws Exception {
+        var session = adminSession(mvc, "fixture-pnl");
+        for (var expected : new String[][] {{"0", "9115"}, {"1", "9106"}, {"2", "9114"}}) {
+            mvc.perform(get(ALERTS).session(session).param("from", "2026-01-01").param("to", "2026-01-01")
+                            .param("type", "PIPELINE_FAILURE").param("size", "1").param("page", expected[0]))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scope.userId").value("22"))
+                    .andExpect(jsonPath("$.totalElements").value(3))
+                    .andExpect(jsonPath("$.totalPages").value(3))
+                    .andExpect(jsonPath("$.items[0].id").value(expected[1]));
+        }
+        mvc.perform(get(ALERTS).session(session).param("from", "2026-01-01").param("to", "2026-01-01")
+                        .param("type", "STALE_LIVE_ORDER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("9117"));
+        mvc.perform(get(ALERTS).session(session).param("to", "2025-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("9113"));
+        mvc.perform(get(ALERTS).session(session).param("from", "2026-01-02"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("9116"));
+        mvc.perform(get(ALERTS).session(session).param("from", "2026-01-03").param("type", "PIPELINE_FAILURE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
     @Test void requiresSessionAndRejectsWritesAndScopeOrPaginationOverrides() throws Exception {
         var session = adminSession(mvc);
         mvc.perform(get(ALERTS)).andExpect(status().isUnauthorized());
@@ -86,6 +116,13 @@ class OperationsAlertPostgresTest extends PostgresFixtureTest {
         mvc.perform(get(ALERTS).session(session).param("userId", "20")).andExpect(status().isBadRequest());
         mvc.perform(get(ALERTS).session(session).param("page", "0", "1")).andExpect(status().isBadRequest());
         mvc.perform(get(ALERTS).session(session).param("size", "101")).andExpect(status().isBadRequest());
+        mvc.perform(get(ALERTS).session(session).param("from", "2026-02-30")).andExpect(status().isBadRequest());
+        mvc.perform(get(ALERTS).session(session).param("to", "2026-1-01")).andExpect(status().isBadRequest());
+        mvc.perform(get(ALERTS).session(session).param("from", "2026-01-03").param("to", "2026-01-01"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(ALERTS).session(session).param("type", "UNKNOWN")).andExpect(status().isBadRequest());
+        mvc.perform(get(ALERTS).session(session).param("type", "PIPELINE_FAILURE", "STALE_LIVE_ORDER"))
+                .andExpect(status().isBadRequest());
         mvc.perform(post(ALERTS).session(session).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(delete(ALERTS).session(session).with(csrf())).andExpect(status().isForbidden());
     }

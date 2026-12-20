@@ -79,7 +79,7 @@ export function AnalysisRunHistory({
   return (
     <Panel title="AI 분석 실행 이력" description="첫 단계 시작일 기준 · 한 번에 20회 · 한국 시간">
       <form
-        className="panel-body analysis-run-filters"
+        className="panel-body operations-filters"
         onSubmit={(event) => {
           event.preventDefault();
           if (draft.from && draft.to && draft.from > draft.to) {
@@ -130,7 +130,7 @@ export function AnalysisRunHistory({
         </div>
         {error && <p role="alert">{error}</p>}
         {(from || to) && (
-          <p className="analysis-run-period small text-muted">
+          <p className="operations-filter-summary small text-muted">
             조회 기간 {from || '시작일 제한 없음'} ~ {to || '종료일 제한 없음'}
           </p>
         )}
