@@ -130,10 +130,10 @@ async function verifyAttemptDurations(container: Locator) {
     [3, '1분 12초'],
   ] as const) {
     const stage = table.getByRole('row', { name: new RegExp(`AI 추천 생성.*${attempt}차 시도`) });
-    await expect(stage.getByRole('cell').last()).toHaveText(expected);
+    await expect(stage.getByRole('cell').last().getByText(expected, { exact: true })).toBeVisible();
   }
   const missing = table.getByRole('row', { name: /시장 후보 선정.*기록 없음/ });
-  await expect(missing.getByRole('cell').last()).toHaveText('미기록');
+  await expect(missing.getByRole('cell').last().getByText('미기록', { exact: true })).toBeVisible();
 }
 
 async function verifyOperationsRecommendationReturn(page: Page) {
@@ -302,7 +302,10 @@ async function verifyRecommendationSourceRun(page: Page) {
       await expect(attempts.nth(1)).toContainText('2차 시도');
       await expect(attempts.nth(1)).toContainText('이 추천을 만든 시도');
       await expect(attempts.nth(1)).toContainText('추천 4002');
-      await expect(attempts.nth(1).getByRole('cell').last()).toHaveText('29초');
+      await expect(attempts.nth(1).getByText('29초', { exact: true })).toBeVisible();
+      await expect(attempts.nth(1)).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
+      const records = detail.getByRole('region', { name: '분석 단계 기록' });
+      expect(await records.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(detail.getByRole('row', { name: /포트폴리오 평가/ })).toContainText('미기록');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -489,12 +492,12 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await expect(recent.locator('summary')).toContainText('단계 기록 2/4');
   const failedAttempt = stages.getByRole('row', { name: /시장 후보 선정.*1차 시도.*실패/ });
   await expect(failedAttempt).toContainText('2026.01.02 09:02 KST');
-  await expect(failedAttempt.getByRole('cell').last()).toHaveText('1분');
+  await expect(failedAttempt.getByText('1분', { exact: true })).toBeVisible();
   await expect(failedAttempt).toContainText('선택한 순위 정책 · 기본 정책');
   await expect(failedAttempt.getByRole('button', { name: /가중치 보기/ })).toHaveCount(0);
   const startedAttempt = stages.getByRole('row', { name: /시장 후보 선정.*2차 시도.*시작 기록/ });
   await expect(startedAttempt).toContainText('종료 미확인');
-  await expect(startedAttempt.getByRole('cell').last()).toHaveText('종료 미기록');
+  await expect(startedAttempt.getByText('종료 미기록', { exact: true })).toBeVisible();
   await expect(startedAttempt).toContainText('선택한 순위 정책 · 기본 정책');
   await expect(startedAttempt.getByRole('button', { name: /가중치 보기/ })).toHaveCount(0);
   await expect(stages.getByRole('row', { name: /AI 추천 생성/ })).toContainText('기록 없음');
@@ -566,13 +569,13 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
     const detail = page.getByRole('dialog', { name: '분석 실행 상세' });
     await expect(detail.getByText('older-19', { exact: true })).toBeVisible();
     const failedStage = detail.getByRole('row', { name: /계좌 잔고 수집 실패/ });
-    await expect(failedStage.getByRole('cell')).toHaveText([
-      '실패',
-      '2025.12.13 09:00 KST',
-      '2025.12.13 09:00 KST',
-      '0초',
-    ]);
-    await expect(failedStage.getByRole('cell').last()).toBeInViewport({ ratio: 1 });
+    const cells = failedStage.getByRole('cell');
+    const values = ['실패', '2025.12.13 09:00 KST', '2025.12.13 09:00 KST', '0초'];
+    await expect(cells).toHaveCount(values.length);
+    for (const [index, value] of values.entries()) {
+      await expect(cells.nth(index)).toHaveAccessibleName(value);
+    }
+    await expect(cells.last()).toBeInViewport({ ratio: 1 });
     await expect(detail.getByRole('row', { name: /시장 후보 선정/ })).toContainText('기록 없음');
     await page.screenshot({ path: test.info().outputPath(`alert-analysis-run-${width}.png`) });
     await page.keyboard.press('Escape');

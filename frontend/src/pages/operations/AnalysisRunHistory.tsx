@@ -335,6 +335,37 @@ function MarketRankingPolicy({ record }: { record: AnalysisRun['records'][number
   );
 }
 
+function AnalysisStageTiming({
+  startedAt = null,
+  finishedAt = null,
+}: {
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}) {
+  return (
+    <>
+      <td role="cell">
+        <span className="analysis-stage-field-label" aria-hidden="true">
+          시작 · KST
+        </span>
+        {startedAt === null ? '—' : <Time value={startedAt} />}
+      </td>
+      <td role="cell">
+        <span className="analysis-stage-field-label" aria-hidden="true">
+          종료 · KST
+        </span>
+        {startedAt === null ? '—' : <Time value={finishedAt} />}
+      </td>
+      <td className="numeric analysis-stage-duration" role="cell">
+        <span className="analysis-stage-field-label" aria-hidden="true">
+          소요 시간
+        </span>
+        <span>{startedAt === null ? '미기록' : elapsedTime(startedAt, finishedAt)}</span>
+      </td>
+    </>
+  );
+}
+
 function AnalysisRunRecords({
   run,
   scope,
@@ -352,11 +383,16 @@ function AnalysisRunRecords({
       <p className="small text-muted analysis-run-id">
         실행 ID <code>{run.pipelineRunId}</code>
       </p>
-      <div className="table-scroll" role="region" aria-label="분석 단계 기록" tabIndex={0}>
-        <table className="data-table compact-table analysis-stage-table">
+      <div
+        className="table-scroll analysis-stage-records"
+        role="region"
+        aria-label="분석 단계 기록"
+        tabIndex={0}
+      >
+        <table className="data-table compact-table analysis-stage-table" role="table">
           <caption className="sr-only">분석 단계별 실행 기록</caption>
-          <thead>
-            <tr>
+          <thead role="rowgroup">
+            <tr role="row">
               <th scope="col">분석 단계</th>
               <th scope="col">기록 상태</th>
               <th scope="col">시작 · KST</th>
@@ -366,25 +402,28 @@ function AnalysisRunRecords({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {analysisStages.map((stage) => {
               const records = run.records.filter((r) => r.stage === stage);
               if (!records.length)
                 return (
-                  <tr key={stage}>
-                    <th scope="row">{stageNames[stage]}</th>
-                    <td>기록 없음</td>
-                    <td>—</td>
-                    <td>—</td>
-                    <td className="numeric">미기록</td>
+                  <tr key={stage} role="row">
+                    <th scope="row" role="rowheader">
+                      {stageNames[stage]}
+                    </th>
+                    <td className="analysis-stage-status" role="cell">
+                      기록 없음
+                    </td>
+                    <AnalysisStageTiming />
                   </tr>
                 );
               return records.map((record, index) => (
                 <tr
                   key={record.id}
+                  role="row"
                   className={record.id === attemptId ? 'analysis-source-attempt' : undefined}
                 >
-                  <th scope="row">
+                  <th scope="row" role="rowheader">
                     {stageNames[stage]}
                     {records.length > 1 && (
                       <span className="table-subtext">{index + 1}차 시도</span>
@@ -393,7 +432,7 @@ function AnalysisRunRecords({
                       <span className="table-subtext">이 추천을 만든 시도</span>
                     )}
                   </th>
-                  <td>
+                  <td className="analysis-stage-status" role="cell">
                     {stageStatus(record.status)}
                     {stage === 'MARKET_UNIVERSE' && <MarketRankingPolicy record={record} />}
                     {stage === 'AI_RECOMMENDATION' &&
@@ -422,13 +461,10 @@ function AnalysisRunRecords({
                         <div className="small text-muted">연결된 추천 없음</div>
                       ))}
                   </td>
-                  <td>
-                    <Time value={record.startedAt} />
-                  </td>
-                  <td>
-                    <Time value={record.finishedAt} />
-                  </td>
-                  <td className="numeric">{elapsedTime(record.startedAt, record.finishedAt)}</td>
+                  <AnalysisStageTiming
+                    startedAt={record.startedAt}
+                    finishedAt={record.finishedAt}
+                  />
                 </tr>
               ));
             })}

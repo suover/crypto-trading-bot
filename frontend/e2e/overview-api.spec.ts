@@ -351,6 +351,7 @@ for (const width of [375, 1440]) {
     await expect(rows.nth(3)).toContainText('정적 후보 선정 · 순위 가중치 미적용');
     await expect(rows.nth(4)).toContainText('순위 정책 미기록');
     await expect(run.getByRole('button', { name: /가중치 보기/ })).toHaveCount(1);
+    await expect(rows.nth(2)).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
@@ -525,7 +526,7 @@ for (const width of [375, 1440]) {
                       stage: 'ACCOUNT_SNAPSHOT',
                       status: 'FAILED',
                       startedAt: observedAt,
-                      finishedAt: observedAt,
+                      finishedAt: '2026-01-04T00:00:00.25Z',
                       recommendations: [],
                     },
                   ],
@@ -578,7 +579,39 @@ for (const width of [375, 1440]) {
     const dialog = page.getByRole('dialog', { name: '분석 실행 상세' });
     const showMessage = dialog.getByText('알림 메시지 전체 보기', { exact: true });
     await open.click();
-    await expect(dialog.getByRole('table', { name: '분석 단계별 실행 기록' })).toBeVisible();
+    const stages = dialog.getByRole('table', { name: '분석 단계별 실행 기록' });
+    const stageRegion = dialog.getByRole('region', { name: '분석 단계 기록' });
+    const failedStage = stages.getByRole('row', { name: /계좌 잔고 수집 실패/ });
+    if (width === 1440) {
+      await expect(failedStage).toHaveCSS('display', 'table-row');
+      await expect(failedStage.getByText('소요 시간', { exact: true })).toBeHidden();
+      await stageRegion.screenshot({ path: testInfo.outputPath('analysis-stages-wide.png') });
+      await page.addStyleTag({
+        content: '.detail-drawer.alert-analysis-run-drawer { width: 450px; }',
+      });
+      expect(await page.evaluate(() => innerWidth)).toBe(1440);
+    }
+    await expect(failedStage).toHaveCSS('display', 'grid');
+    await expect(failedStage.getByText('시작 · KST', { exact: true })).toBeVisible();
+    await expect(failedStage.getByText('종료 · KST', { exact: true })).toBeVisible();
+    await expect(failedStage.getByText('소요 시간', { exact: true })).toBeVisible();
+    await expect(failedStage.locator('time')).toHaveCount(2);
+    await expect(failedStage.getByText('1초 미만', { exact: true })).toBeVisible();
+    const missingStage = stages.getByRole('row', { name: /포트폴리오 평가 기록 없음/ });
+    await expect(missingStage.getByRole('cell', { name: '—', exact: true })).toHaveCount(2);
+    const duration = missingStage.getByText('미기록', { exact: true });
+    await expect(duration).toBeVisible();
+    expect(
+      await duration.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }),
+    ).toBe(1);
+    expect(await stageRegion.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await stageRegion.screenshot({
+      path: testInfo.outputPath(`analysis-stages-narrow-${width}.png`),
+    });
     await expect(dialog.getByText(reason, { exact: true })).toBeVisible();
     await expect(dialog.getByText(diagnosis, { exact: false })).toBeHidden();
     await showMessage.click();
