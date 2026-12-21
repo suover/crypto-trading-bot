@@ -77,79 +77,135 @@ test('session-selected API, exact values, server filters/pages and reload', asyn
 });
 
 for (const width of [375, 1440]) {
-  test(`labels stored position price sources on both screens at ${width}px`, async ({
-    page,
-  }, testInfo) => {
-    const [priced, unpriced, excluded] = overviewPositions.items;
-    const cases = [
-      { position: priced, label: '저장된 시장 가격' },
-      { position: unpriced, label: '가격 확인 불가' },
-      {
-        position: { ...excluded, markPrice: '0.0325', marketValueKrw: '0.0000000001' },
-        label: '정책상 평가 제외',
-      },
-      {
-        position: {
-          ...priced,
-          id: '3004',
-          currency: 'ETH',
-          market: 'KRW-ETH',
-          priceSource: 'COINGECKO',
+  test.describe(`stored holdings at ${width}px`, () => {
+    test.use({ hasTouch: width === 375, viewport: { width, height: 900 } });
+    test('shows price sources and exact values on both screens', async ({ page }, testInfo) => {
+      const [priced, unpriced, excluded] = overviewPositions.items;
+      const cases = [
+        {
+          position: { ...priced, avgBuyPrice: '100.1234567891' },
+          label: '저장된 시장 가격',
         },
-        label: 'CoinGecko 가격',
-      },
-      {
-        position: { ...priced, id: '3005', currency: 'XRP', market: 'KRW-XRP', priceSource: null },
-        label: '출처 미기록',
-      },
-      {
-        position: {
-          ...priced,
-          id: '3006',
-          currency: 'TRX',
-          market: 'KRW-TRX',
-          priceSource: 'NEW_SOURCE',
+        { position: unpriced, label: '가격 확인 불가' },
+        {
+          position: { ...excluded, markPrice: '0.0325123456', marketValueKrw: '0.0000000001' },
+          label: '정책상 평가 제외',
         },
-        label: '알 수 없는 가격 출처',
-      },
-    ];
-    await page.route('**/api/v1/overview/positions*', (route) => {
-      expect(route.request().method()).toBe('GET');
-      return route.fulfill({
-        json: { ...overviewPositions, items: cases.map(({ position }) => position) },
-      });
-    });
-    await page.setViewportSize({ width, height: 900 });
-    for (const path of ['/overview', '/portfolio']) {
-      await page.goto(path);
-      const holdings = page.getByRole('table', { name: 'API 보유 자산' });
-      const assetRow = (currency: string) =>
-        holdings.getByRole('row').filter({
-          has: page.getByRole('cell', { name: new RegExp(`^${currency}\\b`) }),
+        {
+          position: {
+            ...priced,
+            id: '3004',
+            currency: 'ETH',
+            market: 'KRW-ETH',
+            priceSource: 'COINGECKO',
+          },
+          label: 'CoinGecko 가격',
+        },
+        {
+          position: {
+            ...priced,
+            id: '3005',
+            currency: 'XRP',
+            market: 'KRW-XRP',
+            priceSource: null,
+          },
+          label: '출처 미기록',
+        },
+        {
+          position: {
+            ...priced,
+            id: '3006',
+            currency: 'TRX',
+            market: 'KRW-TRX',
+            priceSource: 'NEW_SOURCE',
+          },
+          label: '알 수 없는 가격 출처',
+        },
+      ];
+      await page.route('**/api/v1/overview/positions*', (route) => {
+        expect(route.request().method()).toBe('GET');
+        return route.fulfill({
+          json: { ...overviewPositions, items: cases.map(({ position }) => position) },
         });
-      for (const { position, label } of cases) {
-        const source = assetRow(position.currency).getByText(label, { exact: true });
-        await source.scrollIntoViewIfNeeded();
-        await expect(source).toBeInViewport({ ratio: 0.95 });
-      }
-      await expect(assetRow('APENFT')).toContainText('평가 불가');
-      await expect(assetRow('QI')).toContainText('계산 대상 제외');
-      await expect(assetRow('QI').getByTitle('0.0325원')).toHaveText('0.0325원');
-      await expect(assetRow('QI').getByTitle('0.0000000001원')).toHaveText('1원 미만');
-      await expect(assetRow('XRP').getByTitle('1,000원')).toHaveText('1,000원');
-      await expect(holdings).not.toContainText(
-        /MARKET_SNAPSHOT|COINGECKO|UNAVAILABLE|POLICY_EXCLUDED|NEW_SOURCE/,
-      );
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
-      await holdings
-        .getByRole('columnheader', { name: '평가 상태 / 출처' })
-        .scrollIntoViewIfNeeded();
-      await page.screenshot({
-        path: testInfo.outputPath(`holdings-sources-${path.slice(1)}-${width}.png`),
       });
-    }
+      for (const path of ['/overview', '/portfolio']) {
+        await page.goto(path);
+        const holdings = page.getByRole('table', { name: 'API 보유 자산' });
+        const savedAt = page.getByText('마지막 저장 평가 ·', { exact: false });
+        await expect(savedAt).toHaveText('마지막 저장 평가 · 2026.01.04 09:00 KST');
+        await expect(savedAt.locator('time')).toHaveAttribute('datetime', observedAt);
+        const assetRow = (currency: string) =>
+          holdings.getByRole('row').filter({
+            has: page.getByRole('cell', { name: new RegExp(`^${currency}\\b`) }),
+          });
+        for (const { position, label } of cases) {
+          const source = assetRow(position.currency).getByText(label, { exact: true });
+          await source.scrollIntoViewIfNeeded();
+          await expect(source).toBeInViewport({ ratio: 0.95 });
+        }
+        await expect(assetRow('APENFT')).toContainText('평가 불가');
+        await expect(assetRow('QI')).toContainText('계산 대상 제외');
+        const qi = assetRow('QI');
+        const markPrice = qi.getByTitle('0.0325123456원');
+        const marketValue = qi.getByTitle('0.0000000001원');
+        await expect(markPrice).toHaveText('0.0325원');
+        await expect(marketValue).toHaveText('1원 미만');
+        const outside = await holdings.evaluate((table) => {
+          const scroll = table.parentElement!;
+          return scroll.scrollWidth > scroll.clientWidth;
+        });
+        expect(outside).toBe(false);
+        if (width === 375) {
+          await markPrice.scrollIntoViewIfNeeded();
+          await expect(markPrice).toBeInViewport({ ratio: 0.99 });
+          await expect(marketValue).toBeInViewport({ ratio: 0.99 });
+          await expect(qi.getByText('평가 기준 가격')).toBeVisible();
+          await expect(qi.getByText('평가금액')).toBeVisible();
+        } else {
+          await expect(holdings.getByRole('columnheader', { name: '추정 원가' })).toBeVisible();
+        }
+        await expect(assetRow('XRP').getByTitle('1,000원')).toHaveText('1,000원');
+        await expect(holdings).not.toContainText(
+          /MARKET_SNAPSHOT|COINGECKO|UNAVAILABLE|POLICY_EXCLUDED|NEW_SOURCE/,
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        const qiToggle = qi.getByRole('button', { name: 'QI 자산 상세 보기' });
+        const qiDetails = holdings.locator(
+          `[id="${await qiToggle.getAttribute('aria-controls')}"]`,
+        );
+        await expect(qiDetails).toBeHidden();
+        if (width === 375) await qiToggle.tap();
+        else {
+          await qiToggle.focus();
+          await qiToggle.press('Enter');
+        }
+        await expect(qiDetails.getByText('0.0325123456원', { exact: true })).toBeVisible();
+        await expect(qiDetails.getByText('0.0000000001원', { exact: true })).toBeVisible();
+        await expect(qiDetails.getByText('평균 매수가').locator('..')).toHaveText(
+          '평균 매수가미기록',
+        );
+        await qi.getByRole('button', { name: 'QI 자산 상세 닫기' }).click();
+        await expect(qiDetails).toBeHidden();
+
+        const btcToggle = assetRow('BTC').getByRole('button', { name: 'BTC 자산 상세 보기' });
+        const btcDetails = holdings.locator(
+          `[id="${await btcToggle.getAttribute('aria-controls')}"]`,
+        );
+        await btcToggle.click();
+        await expect(btcDetails.getByText('평균 매수가').locator('..')).toHaveText(
+          '평균 매수가100.1234567891원',
+        );
+        await expect(btcDetails.getByText('추정 원가').locator('..')).toHaveText(
+          '추정 원가10,000원',
+        );
+        await btcDetails.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`holdings-details-${path.slice(1)}-${width}.png`),
+        });
+      }
+    });
   });
 }
 
@@ -232,6 +288,7 @@ test('no portfolio is distinct from a zero valued portfolio', async ({ page }) =
   await expect(page.getByRole('heading', { name: '계좌 snapshot이 없습니다' })).toBeVisible();
   await expect(page.getByText('0원', { exact: true })).toHaveCount(0);
   await expect(page.getByText('평가 기준 시각', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('마지막 저장 평가', { exact: false })).toHaveCount(0);
 });
 for (const width of [375, 1440]) {
   test(`shows Korean performance reasons and baseline zero at ${width}px`, async ({

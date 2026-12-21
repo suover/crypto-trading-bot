@@ -641,7 +641,7 @@ export default function OverviewApiView() {
           <p role="status">계좌 요약 조회가 성공하면 동일 snapshot의 보유 자산을 확인합니다.</p>
         ) : (
           <QueryContent query={positions} expectedScope={summary.data.scope} retry={refresh}>
-            {(data) => <StoredPositions data={data} showObservation={false} />}
+            {(data) => <StoredPositions data={data} showSource={false} />}
           </QueryContent>
         )}
       </Panel>
