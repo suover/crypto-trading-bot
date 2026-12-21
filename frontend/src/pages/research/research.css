@@ -72,11 +72,23 @@
   margin-block-start: 8px;
 }
 
-.candidate-gate-passed > summary {
+.candidate-gate-passed > summary,
+.gate-observed-value > summary {
   cursor: pointer;
   width: fit-content;
   padding-block: 8px;
   color: var(--primary);
+}
+
+.gate-observed-value > summary {
+  padding-block: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gate-observed-value > div,
+.gate-check-table td {
+  overflow-wrap: anywhere;
 }
 
 .candidate-gate-passed[open] > .table-scroll {

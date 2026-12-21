@@ -85,17 +85,24 @@ async function verifyCandidateGateEvidence(page: Page) {
     const dialog = page.getByRole('dialog', { name: '연구 후보 상세' });
     await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
     const row = dialog.getByRole('row', { name: /등록 후 비용 반영 평균 수익률 차이/ });
-    await expect(row.getByRole('cell')).toHaveText([
-      '4시간',
-      '-0.00001234%p',
-      '> 0%p',
-      '기준 미충족',
-    ]);
+    const cells = row.getByRole('cell');
+    await expect(cells).toHaveCount(4);
+    await expect(cells.nth(0)).toHaveText('4시간');
+    await expect(row.getByRole('cell', { name: '-(0.01%p 미만)', exact: true })).toBeVisible();
+    await expect(cells.nth(2)).toHaveText('> 0%p');
+    await expect(cells.nth(3)).toHaveText('기준 미충족');
     await expect(dialog.getByText('Shadow 미등록')).toBeVisible();
     await expect(row.getByText('기준 미충족')).toBeInViewport();
     await page.screenshot({
       path: test.info().outputPath(`research-candidate-evidence-${width}.png`),
     });
+    const original = row.getByText('-0.00001234%p', { exact: true });
+    const toggle = row.getByText('원본 보기', { exact: true });
+    await expect(original).toBeHidden();
+    await toggle.click();
+    await expect(original).toBeVisible();
+    await toggle.click();
+    await expect(original).toBeHidden();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Momentum A', exact: true }).click();
     await expect(dialog.getByText('Shadow 검토 기준 충족')).toBeVisible();

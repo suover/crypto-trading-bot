@@ -299,7 +299,15 @@ for (const width of [375, 1440]) {
             checkId: 'FORWARD_COST_WIN_RATE',
             status: 'FAIL',
             horizonMinutes: 1440,
-            observedValue: '0.31',
+            observedValue: '0.3411764705882352941176470588',
+            comparator: '>=',
+            thresholdValue: '0.55',
+          },
+          {
+            checkId: 'FORWARD_COST_WIN_RATE',
+            status: 'FAIL',
+            horizonMinutes: 60,
+            observedValue: '0.54999999999',
             comparator: '>=',
             thresholdValue: '0.55',
           },
@@ -343,16 +351,27 @@ for (const width of [375, 1440]) {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
       await expect(dialog.getByText('마지막 저장 평가', { exact: false })).toBeVisible();
-      await expect(dialog.getByText('기준 미충족 2개 · 충족 1개', { exact: true })).toBeVisible();
+      await expect(dialog.getByText('기준 미충족 3개 · 충족 1개', { exact: true })).toBeVisible();
       const rows = dialog.getByRole('table', { name: '확인이 필요한 검증 항목' }).getByRole('row');
-      await expect(rows).toHaveCount(3);
-      await expect(rows.nth(1)).toContainText('4시간');
-      await expect(rows.nth(1)).toContainText('-0.00001234%p');
-      await expect(rows.nth(1)).toContainText('> 0.002%p');
-      await expect(rows.nth(1)).toContainText('기준 미충족');
-      await expect(rows.nth(2)).toContainText('기준 미충족');
-      await expect(rows.nth(2)).toContainText('24시간');
-      await expect(rows.nth(2)).toContainText('31%');
+      await expect(rows).toHaveCount(4);
+      const tiny = rows.nth(1);
+      await expect(tiny).toContainText('4시간');
+      await expect(tiny.getByRole('cell', { name: '-(0.01%p 미만)', exact: true })).toBeVisible();
+      await expect(tiny.getByText('-0.00001234%p', { exact: true })).toBeHidden();
+      await expect(tiny).toContainText('> 0.002%p');
+      await expect(tiny).toContainText('기준 미충족');
+      const rounded = rows.nth(2);
+      await expect(rounded).toContainText('기준 미충족');
+      await expect(rounded).toContainText('24시간');
+      await expect(rounded.getByRole('cell', { name: '약 34.12%', exact: true })).toBeVisible();
+      await expect(
+        rounded.getByText('34.11764705882352941176470588%', { exact: true }),
+      ).toBeHidden();
+      const nearThreshold = rows.nth(3);
+      await expect(nearThreshold.getByText('54.999999999%', { exact: true })).toBeVisible();
+      await expect(nearThreshold.getByText('≥ 55%', { exact: true })).toBeVisible();
+      await expect(nearThreshold).toContainText('기준 미충족');
+      await expect(nearThreshold.getByText('원본 보기', { exact: true })).toHaveCount(0);
       await expect(dialog.getByText('Shadow 미등록')).toBeVisible();
       const passedTable = dialog.getByRole('table', { name: '충족 검증 항목' });
       const passedToggle = dialog.getByText('충족 항목 1개 보기', { exact: true });
@@ -361,9 +380,27 @@ for (const width of [375, 1440]) {
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBe(true);
       await page.screenshot({ path: testInfo.outputPath('candidate-evidence.png') });
+      const tinyToggle = tiny.getByText('원본 보기', { exact: true });
+      const roundedToggle = rounded.getByText('원본 보기', { exact: true });
+      await tinyToggle.press('Enter');
+      await expect(tiny.getByText('-0.00001234%p', { exact: true })).toBeVisible();
+      await roundedToggle.click();
+      await expect(
+        rounded.getByText('34.11764705882352941176470588%', { exact: true }),
+      ).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('candidate-evidence-original.png') });
+      await tinyToggle.press('Enter');
+      await roundedToggle.click();
+      await expect(tiny.getByText('-0.00001234%p', { exact: true })).toBeHidden();
+      await expect(
+        rounded.getByText('34.11764705882352941176470588%', { exact: true }),
+      ).toBeHidden();
       await passedToggle.press('Enter');
       await expect(passedTable.getByRole('cell')).toHaveText(['4시간', '92%', '≥ 80%', '충족']);
-      await expect(rows).toHaveCount(3);
+      await expect(rows).toHaveCount(4);
       await passedTable.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('candidate-evidence-expanded.png') });
       await passedToggle.click();

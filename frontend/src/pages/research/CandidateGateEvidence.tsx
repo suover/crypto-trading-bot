@@ -1,5 +1,5 @@
 import { dateTime } from '@/lib/format';
-import { decimalText, ratioText } from '@/lib/overview-format';
+import { decimalText, percentSummary, ratioSummary, ratioText } from '@/lib/overview-format';
 import type { GateCheck, GateEvidence } from '@/types/research-api';
 
 const outcomes: Record<GateEvidence['status'], string> = {
@@ -48,6 +48,37 @@ const signs: Record<string, string> = { '>=': '≥', '<=': '≤', '==': '=' };
 const formatValue = (value: string | null, unit = '') =>
   value === null ? '—' : unit === '%' ? ratioText(value) : decimalText(value) + unit;
 
+function summarizeValue(value: string, unit: string) {
+  return unit === '%' ? ratioSummary(value) : percentSummary(value).replace('%', '%p');
+}
+
+function GateObservedValue({ check, unit = '' }: { check: GateCheck; unit?: string }) {
+  const { observedValue, comparator, thresholdValue } = check;
+  const exact = formatValue(observedValue, unit);
+  if (observedValue === null || (unit !== '%' && unit !== '%p')) return exact;
+
+  const summary = summarizeValue(observedValue, unit);
+  // Keep full precision when rounding would put both values in the same displayed range.
+  if (
+    summary === exact ||
+    (comparator !== null &&
+      thresholdValue !== null &&
+      summarizeValue(thresholdValue, unit) === summary)
+  ) {
+    return exact;
+  }
+
+  return (
+    <>
+      {/미만\)?$/.test(summary) ? summary : '약 ' + summary}
+      <details className="gate-observed-value">
+        <summary>원본 보기</summary>
+        <div>{exact}</div>
+      </details>
+    </>
+  );
+}
+
 export function GateOutcome({ status }: { status: GateEvidence['status'] }) {
   return <strong>{outcomes[status]}</strong>;
 }
@@ -81,7 +112,9 @@ function GateCheckTable({ items, label }: { items: GateCheck[]; label: string })
                       ? horizon / 60 + '시간'
                       : horizon + '분'}
                 </td>
-                <td>{formatValue(check.observedValue, unit)}</td>
+                <td>
+                  <GateObservedValue check={check} unit={unit} />
+                </td>
                 <td>
                   {check.comparator && check.thresholdValue !== null
                     ? (signs[check.comparator] ?? check.comparator) +
