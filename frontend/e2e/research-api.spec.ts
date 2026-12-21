@@ -5,6 +5,8 @@ import {
   detailBody,
   at,
   referenceId,
+  snapshotSignature,
+  snapshotStoredAt,
 } from '../src/test/research-api-fixtures';
 
 test.beforeEach(async ({ page }) => {
@@ -147,16 +149,50 @@ for (const width of [375, 1440]) {
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/research');
-    const rowButton = page.getByRole('button', { name: `스냅샷 ${referenceId} 순위 가중치 보기` });
+    const table = page.getByRole('table', { name: 'Replay 스냅샷 목록' });
+    const openerName = `스냅샷 ${referenceId} 상세 보기`;
+    const rowButton = table.getByRole('button', { name: openerName, exact: true });
+    await expect(table.getByRole('columnheader')).toHaveText([
+      '스냅샷 ID',
+      '관측 시각 · KST',
+      '전체 후보',
+      '유동성 선별',
+      '순위 산정',
+      '최종 선정',
+    ]);
+    const row = table
+      .getByRole('row')
+      .filter({ has: page.getByRole('button', { name: openerName }) });
+    await expect(row.getByRole('cell')).toHaveText(['2026.01.01 09:00 KST', '20', '10', '7', '8']);
+    await expect(table).not.toContainText(snapshotSignature);
+    await expect(row.locator('time')).toHaveAttribute('datetime', at);
+    const finalCount = row.getByRole('cell', { name: '8', exact: true });
+    await finalCount.scrollIntoViewIfNeeded();
+    await expect(finalCount).toBeInViewport({ ratio: 0.95 });
+    await rowButton.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`replay-snapshot-list-${width}.png`) });
     await rowButton.click();
     const replay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
     await expect(replay.getByText('당시 순위 정책 · HeuristicMarketRankingPolicy')).toBeVisible();
     await expect(replay.getByText('35.0000000000000000000000001%', { exact: true })).toBeVisible();
     await expect(replay.getByText('5%', { exact: true })).toBeVisible();
+    const storedTime = replay
+      .getByText('저장 시각 · KST', { exact: true })
+      .locator('..')
+      .locator('time');
+    await expect(storedTime).toHaveText('2026.01.01 09:02 KST');
+    await expect(storedTime).toHaveAttribute('datetime', snapshotStoredAt);
+    const signature = replay.getByText(snapshotSignature, { exact: true });
+    await signature.scrollIntoViewIfNeeded();
+    await expect(signature).toBeInViewport({ ratio: 0.99 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await replay.screenshot({ path: testInfo.outputPath(`replay-snapshot-detail-${width}.png`) });
     await replay.getByRole('button', { name: '닫기' }).click();
     await expect(rowButton).toBeFocused();
 
-    await page.getByRole('button', { name: '다음 Snapshot 페이지' }).click();
+    await page.getByRole('button', { name: '다음 스냅샷 페이지' }).click();
     await expect(rowButton).toHaveCount(0);
     const candidateOpener = page.getByRole('button', {
       name: 'API Policy API 상세보기',
@@ -168,6 +204,7 @@ for (const width of [375, 1440]) {
     await reference.click();
     await expect(replay.getByText(referenceId, { exact: true })).toBeVisible();
     await expect(replay.getByText('35.0000000000000000000000001%', { exact: true })).toBeVisible();
+    await expect(replay.getByText('정책 서명 원문', { exact: true })).toHaveCount(0);
     await expect(replay.getByText('5%', { exact: true })).toBeInViewport();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -223,7 +260,7 @@ test('session-selected API, server filters and pages, exact detail and session r
   expect(urls.some((url) => url.endsWith('/candidates/' + bigId))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
-  await page.getByRole('button', { name: '다음 Snapshot 페이지' }).click();
+  await page.getByRole('button', { name: '다음 스냅샷 페이지' }).click();
   await expect.poll(() => urls.at(-1)).toContain('snapshots?page=1');
   await page.reload();
   await expect(page.getByRole('table', { name: 'API 연구 후보 목록' })).toBeVisible();

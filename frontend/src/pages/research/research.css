@@ -37,11 +37,6 @@
 .research-api-view .research-context-note {
   display: block;
 }
-.api-signature {
-  max-width: 220px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .research-automation-checkpoint {
   display: grid;
   gap: 12px;

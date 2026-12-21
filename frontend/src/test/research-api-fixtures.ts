@@ -4,6 +4,8 @@ import type { GateEvidence } from '../types/research-api';
 export const bigId = '9007199254740993';
 export const referenceId = '9007199254740995';
 export const at = '2026-01-01T00:00:00.123456Z';
+export const snapshotStoredAt = '2026-01-01T00:02:00Z';
+export const snapshotSignature = 'fixture-policy-v1:' + '0123456789abcdef'.repeat(4);
 const scope = '{"userId":1,"exchange":"UPBIT","quoteAsset":"KRW"}';
 export const summaryBody = `{"scope":${scope},"candidateCount":21,"shadowEnrollmentCount":1,"snapshotCount":21,"latestSnapshotId":${referenceId},"latestSnapshotCapturedAt":"${at}","generatedAt":"2026-01-01T01:00:00Z"}`;
 export function candidateBody(
@@ -23,7 +25,7 @@ export function pageBody(items: string[], page = 0, size = 20, total = items.len
   return `{"items":[${items.join(',')}],"page":${page},"size":${size},"totalElements":${total},"totalPages":${Math.ceil(total / size)},"generatedAt":"${at}"}`;
 }
 export function snapshotBody(id = referenceId) {
-  return `{"id":${id},"capturedAt":"${at}","createdAt":"${at}","policySignature":"stored-policy","researchCandidateCount":20,"prefilterCandidateCount":10,"rankedCandidateCount":7,"finalCandidateCount":8}`;
+  return `{"id":${id},"capturedAt":"${at}","createdAt":"${snapshotStoredAt}","policySignature":"${snapshotSignature}","researchCandidateCount":20,"prefilterCandidateCount":10,"rankedCandidateCount":7,"finalCandidateCount":8}`;
 }
 export function snapshotWeightsBody(id = referenceId) {
   return `{"id":${id},"capturedAt":"${at}","status":"AVAILABLE","policyName":"HeuristicMarketRankingPolicy",

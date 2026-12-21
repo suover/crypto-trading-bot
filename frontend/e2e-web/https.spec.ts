@@ -79,6 +79,18 @@ async function verifyPerformanceCashFlows(page: Page) {
 async function verifyCandidateGateEvidence(page: Page) {
   const originalViewport = page.viewportSize()!;
   await page.goto('/research');
+  const snapshotList = page.getByRole('table', { name: 'Replay 스냅샷 목록' });
+  const snapshotButton = snapshotList.getByRole('button', { name: '스냅샷 102 상세 보기' });
+  await expect(snapshotList.getByRole('columnheader', { name: '유동성 선별' })).toBeVisible();
+  await expect(snapshotList.getByRole('columnheader', { name: '저장 시각 · KST' })).toHaveCount(0);
+  await expect(snapshotList.getByText('baseline', { exact: true })).toHaveCount(0);
+  await snapshotButton.click();
+  const snapshot = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
+  await expect(snapshot.getByText('정적 후보 선정 · 순위 가중치 미적용')).toBeVisible();
+  await expect(snapshot.getByText('저장 시각 · KST', { exact: true })).toBeVisible();
+  await expect(snapshot.getByText('baseline', { exact: true })).toBeVisible();
+  await snapshot.getByRole('button', { name: '닫기' }).click();
+  await expect(snapshotButton).toBeFocused();
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole('button', { name: 'Momentum B', exact: true }).click();

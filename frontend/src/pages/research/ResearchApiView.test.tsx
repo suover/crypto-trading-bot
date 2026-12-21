@@ -141,7 +141,7 @@ describe('Research API view', () => {
   it('renders all API sections without fictitious evidence and marks unconnected pages after navigation', async () => {
     const { user } = setup();
     expect(await screen.findByRole('table', { name: 'API 연구 후보 목록' })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: 'API Snapshot 목록' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Replay 스냅샷 목록' })).toBeInTheDocument();
     const automation = await screen.findByRole('heading', { name: '상위 7개 후보 기준' });
     const checkpoint = within(automation.closest('article')!);
     expect(checkpoint.getByText('검증 데이터 부족')).toBeVisible();
@@ -179,7 +179,7 @@ describe('Research API view', () => {
     await waitFor(() => expect(requests.at(-1)).toContain('sort=id%2Casc'));
     await user.selectOptions(screen.getByLabelText('후보 페이지 크기'), '10');
     await waitFor(() => expect(requests.at(-1)).toContain('size=10'));
-    await user.click(screen.getByRole('button', { name: '다음 Snapshot 페이지' }));
+    await user.click(screen.getByRole('button', { name: '다음 스냅샷 페이지' }));
     await waitFor(() => expect(requests.at(-1)).toContain('snapshots?page=1'));
   });
   it('loads exact detail ID, preserves weights, explains historical Gate and restores focus', async () => {

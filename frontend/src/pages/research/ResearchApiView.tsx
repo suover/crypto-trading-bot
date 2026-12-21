@@ -360,11 +360,11 @@ function Snapshots() {
   const query = useResearchSnapshots(page, size);
   return (
     <Panel
-      title="Replay Snapshot History"
+      title="Replay 스냅샷 이력"
       description="관측 시각 내림차순 · 동일 시각은 ID 내림차순"
       action={
         <label>
-          Snapshot 페이지 크기
+          스냅샷 페이지 크기
           <select
             className="field"
             value={size}
@@ -384,22 +384,20 @@ function Snapshots() {
         {(data) => (
           <>
             {data.items.length === 0 ? (
-              <EmptyState title="저장된 Snapshot이 없습니다" />
+              <EmptyState title="저장된 스냅샷이 없습니다" />
             ) : (
               <div className="table-scroll">
                 <table className="data-table">
-                  <caption className="sr-only">API Snapshot 목록</caption>
+                  <caption className="sr-only">Replay 스냅샷 목록</caption>
                   <thead>
                     <tr>
                       {[
-                        'ID',
+                        '스냅샷 ID',
                         '관측 시각 · KST',
-                        '저장 시각 · KST',
-                        'Policy Signature',
                         '전체 후보',
-                        'Prefilter',
-                        'Ranked',
-                        'Final',
+                        '유동성 선별',
+                        '순위 산정',
+                        '최종 선정',
                       ].map((h) => (
                         <th key={h} scope="col">
                           {h}
@@ -413,17 +411,11 @@ function Snapshots() {
                         <th scope="row">
                           {s.id}
                           <div>
-                            <ReplayWeightsButton id={s.id} />
+                            <ReplayWeightsButton snapshot={s} />
                           </div>
                         </th>
                         <td>
                           <Time value={s.capturedAt} />
-                        </td>
-                        <td>
-                          <Time value={s.createdAt} />
-                        </td>
-                        <td className="api-signature">
-                          <code>{s.policySignature}</code>
                         </td>
                         <td>{s.researchCandidateCount}</td>
                         <td>{s.prefilterCandidateCount}</td>
@@ -435,7 +427,7 @@ function Snapshots() {
                 </table>
               </div>
             )}
-            <Pages data={data} label="Snapshot" change={setPage} />
+            <Pages data={data} label="스냅샷" change={setPage} />
             <p className="panel-body text-muted small">
               응답 생성 시각 <Time value={data.generatedAt} />
             </p>
