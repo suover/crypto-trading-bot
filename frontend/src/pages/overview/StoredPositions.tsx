@@ -11,6 +11,14 @@ import {
 import type { Positions } from '@/types/overview-api';
 import { Source, Time } from './api-components';
 
+const priceSourceLabels = new Map<string | null, string>([
+  ['MARKET_SNAPSHOT', '저장된 시장 가격'],
+  ['COINGECKO', 'CoinGecko 가격'],
+  ['UNAVAILABLE', '가격 확인 불가'],
+  ['POLICY_EXCLUDED', '정책상 평가 제외'],
+  [null, '출처 미기록'],
+]);
+
 export function StoredPositions({
   data,
   showObservation = true,
@@ -54,7 +62,9 @@ export function StoredPositions({
                       </td>
                       <td>
                         <StatusBadge status={p.valuationStatus} />
-                        <span className="table-subtext">{p.priceSource ?? '출처 미기록'}</span>
+                        <span className="table-subtext">
+                          {priceSourceLabels.get(p.priceSource) ?? '알 수 없는 가격 출처'}
+                        </span>
                       </td>
                       <td className="numeric">
                         {decimalText(p.totalQuantity)}

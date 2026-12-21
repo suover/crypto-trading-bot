@@ -75,6 +75,84 @@ test('session-selected API, exact values, server filters/pages and reload', asyn
   await page.reload();
   await expect(page.getByRole('table', { name: 'API 보유 자산' })).toBeVisible();
 });
+
+for (const width of [375, 1440]) {
+  test(`labels stored position price sources on both screens at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    const [priced, unpriced, excluded] = overviewPositions.items;
+    const cases = [
+      { position: priced, label: '저장된 시장 가격' },
+      { position: unpriced, label: '가격 확인 불가' },
+      {
+        position: { ...excluded, markPrice: '0.0325', marketValueKrw: '0.0000000001' },
+        label: '정책상 평가 제외',
+      },
+      {
+        position: {
+          ...priced,
+          id: '3004',
+          currency: 'ETH',
+          market: 'KRW-ETH',
+          priceSource: 'COINGECKO',
+        },
+        label: 'CoinGecko 가격',
+      },
+      {
+        position: { ...priced, id: '3005', currency: 'XRP', market: 'KRW-XRP', priceSource: null },
+        label: '출처 미기록',
+      },
+      {
+        position: {
+          ...priced,
+          id: '3006',
+          currency: 'TRX',
+          market: 'KRW-TRX',
+          priceSource: 'NEW_SOURCE',
+        },
+        label: '알 수 없는 가격 출처',
+      },
+    ];
+    await page.route('**/api/v1/overview/positions*', (route) => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({
+        json: { ...overviewPositions, items: cases.map(({ position }) => position) },
+      });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/overview', '/portfolio']) {
+      await page.goto(path);
+      const holdings = page.getByRole('table', { name: 'API 보유 자산' });
+      const assetRow = (currency: string) =>
+        holdings.getByRole('row').filter({
+          has: page.getByRole('cell', { name: new RegExp(`^${currency}\\b`) }),
+        });
+      for (const { position, label } of cases) {
+        const source = assetRow(position.currency).getByText(label, { exact: true });
+        await source.scrollIntoViewIfNeeded();
+        await expect(source).toBeInViewport({ ratio: 0.95 });
+      }
+      await expect(assetRow('APENFT')).toContainText('평가 불가');
+      await expect(assetRow('QI')).toContainText('계산 대상 제외');
+      await expect(assetRow('QI').getByTitle('0.0325원')).toHaveText('0.0325원');
+      await expect(assetRow('QI').getByTitle('0.0000000001원')).toHaveText('1원 미만');
+      await expect(assetRow('XRP').getByTitle('1,000원')).toHaveText('1,000원');
+      await expect(holdings).not.toContainText(
+        /MARKET_SNAPSHOT|COINGECKO|UNAVAILABLE|POLICY_EXCLUDED|NEW_SOURCE/,
+      );
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await holdings
+        .getByRole('columnheader', { name: '평가 상태 / 출처' })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(`holdings-sources-${path.slice(1)}-${width}.png`),
+      });
+    }
+  });
+}
+
 for (const status of [401, 403, 500]) {
   test(`HTTP ${status} without fake fallback`, async ({ page }) => {
     await page.route('**/api/v1/overview/**', (route) =>
