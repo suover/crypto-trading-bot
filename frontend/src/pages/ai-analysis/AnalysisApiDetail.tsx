@@ -113,10 +113,11 @@ function CandidateFeatures({ candidate }: { candidate: Candidate }) {
 function CandidatesPanel({ detail }: { detail: Detail }) {
   const [page, setPage] = useState(0);
   const query = useAnalysisCandidates(detail, page);
-  if (detail.universe.status !== 'VERIFIED') return null;
+  if (detail.universe.status !== 'VERIFIED') return <p>{universeText[detail.universe.status]}</p>;
   return (
-    <section className="drawer-section">
-      <h3>당시 Universe 후보</h3>
+    <details className="analysis-evidence">
+      <summary>당시 후보 보기</summary>
+      <p className="small text-muted">{universeText.VERIFIED}</p>
       <AnalysisQuery query={query}>
         {(data) => (
           <>
@@ -141,6 +142,9 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
                     <tr key={c.id}>
                       <td>
                         {c.market}
+                        {c.id === detail.universe.selectedCandidateId && (
+                          <strong className="table-subtext">추천 대상</strong>
+                        )}
                         <div className="small mono">{c.id}</div>
                       </td>
                       <td>{c.selectionSource}</td>
@@ -179,7 +183,7 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
           </>
         )}
       </AnalysisQuery>
-    </section>
+    </details>
   );
 }
 function Execution({ detail: d }: { detail: Detail }) {
@@ -335,11 +339,15 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
             </p>
             <p className="small text-muted">추천 당시 sizing이며 실제 주문·체결값과 구분합니다.</p>
           </section>
-          <p>{universeText[d.universe.status]}</p>
-          {d.selectedCandidate && <CandidateFeatures candidate={d.selectedCandidate} />}
-          <CandidatesPanel key={d.universe.analysisRunId ?? 'none'} detail={d} />
-          <MarketOutcomes detail={d} />
           <Execution key={d.order?.id ?? 'no-order'} detail={d} />
+          <MarketOutcomes detail={d} />
+          {d.selectedCandidate && (
+            <details key={d.selectedCandidate.id} className="analysis-evidence">
+              <summary>추천 대상 {d.selectedCandidate.market} 시간봉 지표 보기</summary>
+              <CandidateFeatures candidate={d.selectedCandidate} />
+            </details>
+          )}
+          <CandidatesPanel key={d.universe.analysisRunId ?? 'none'} detail={d} />
           <Button
             variant="outline"
             onClick={() => {

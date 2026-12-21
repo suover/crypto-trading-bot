@@ -28,6 +28,18 @@
 .analysis-api details summary {
   cursor: pointer;
 }
+.analysis-evidence {
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.analysis-evidence > summary {
+  padding-block: 12px;
+  font-weight: 600;
+}
+.analysis-evidence[open] {
+  padding-block-end: 12px;
+}
 .market-outcomes .market-outcome-status {
   min-width: 9rem;
   max-width: 16rem;

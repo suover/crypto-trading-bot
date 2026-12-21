@@ -49,6 +49,8 @@ test('authenticated API, server filters/pages and historical detail with no demo
   await page.getByRole('button', { name: `${analysisBigId} 추천 상세` }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
+  await dialog.getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true }).click();
+  await dialog.getByText('당시 후보 보기', { exact: true }).click();
   await expect(dialog.getByRole('table', { name: 'API 당시 후보' })).toBeVisible();
   await expect(
     dialog.getByTitle('71.1234567890123456789012345678', { exact: true }).first(),
@@ -97,9 +99,9 @@ test('candidate scope mismatch is blocked without hiding independent execution s
     }),
   );
   await page.goto(`/ai-analysis?recommendation=${analysisBigId}`);
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
-    '조회 데이터 연결이 일치하지 않습니다',
-  );
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('당시 후보 보기', { exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('조회 데이터 연결이 일치하지 않습니다');
   await expect(page.getByRole('table', { name: 'API 당시 후보' })).toHaveCount(0);
   await expect(page.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
 });
@@ -390,11 +392,48 @@ for (const width of [375, 1440]) {
     await expect(page.locator('html')).toHaveClass('light');
     const market = page.getByRole('button', { name: `KRW-BTC · 추천 ${analysisBigId} 보기` });
     await market.click();
-    await expect(page.getByRole('table', { name: 'API 당시 후보' })).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    const mainHeadings = dialog.getByRole('heading', { level: 3 }).filter({
+      hasText: /^(최종 판단 사유|승인 · 주문 시도 · 체결 기록|추천 이후 시장 변화)/,
+    });
+    await expect(mainHeadings).toHaveText([
+      '최종 판단 사유 · 애플리케이션 안전 규칙 반영',
+      '승인 · 주문 시도 · 체결 기록',
+      '추천 이후 시장 변화',
+    ]);
+    const frameToggle = dialog.getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true });
+    const candidatesToggle = dialog.getByText('당시 후보 보기', { exact: true });
+    const frame = dialog.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' });
+    const candidates = dialog.getByRole('table', { name: 'API 당시 후보' });
+    await expect(frameToggle).toBeVisible();
+    await expect(candidatesToggle).toBeVisible();
+    await expect(frame).toBeHidden();
+    await expect(candidates).toBeHidden();
+    await page.screenshot({ path: info.outputPath('analysis-detail-light.png') });
+    await candidatesToggle.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('analysis-evidence-collapsed.png') });
+
+    await frameToggle.press('Enter');
+    await expect(frame).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: '15m · 상승 우위' })).toBeVisible();
+    await frame.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('analysis-timeframes-expanded.png') });
+    await frameToggle.press('Enter');
+    await expect(frame).toBeHidden();
+
+    await candidatesToggle.click();
+    await expect(candidates).toBeVisible();
+    await expect(
+      candidates.getByRole('row').filter({ hasText: 'KRW-BTC' }).getByText('추천 대상'),
+    ).toBeVisible();
+    await expect(candidates.getByText('추천 대상', { exact: true })).toHaveCount(1);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
-    await page.screenshot({ path: info.outputPath('analysis-detail-light.png'), fullPage: true });
+    await candidates.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('analysis-candidates-expanded.png') });
+    await candidatesToggle.click();
+    await expect(candidates).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(market).toBeFocused();
     expect(await market.evaluate((el) => el.closest('.table-scroll')?.scrollLeft)).toBe(0);

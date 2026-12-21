@@ -186,6 +186,10 @@ describe('AI Analysis local read view', () => {
     expect(
       await within(dialog).findByText('실거래 체결 확인 (미체결 잔량 취소)'),
     ).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true }),
+    );
+    await user.click(within(dialog).getByText('당시 후보 보기', { exact: true }));
     expect(await within(dialog).findByRole('table', { name: 'API 당시 후보' })).toBeInTheDocument();
     expect(within(dialog).getAllByTitle('71.1234567890123456789012345678')[0]).toHaveTextContent(
       '71.12',
@@ -381,12 +385,15 @@ describe('AI Analysis local read view', () => {
       }),
     );
     const { user } = setup(`/ai-analysis?recommendation=${analysisBigId}`);
+    await user.click(await screen.findByText('당시 후보 보기', { exact: true }));
     const firstPage = await screen.findByRole('table', { name: 'API 당시 후보' });
     expect(within(firstPage).getAllByRole('row')).toHaveLength(21);
+    expect(within(firstPage).getByText('추천 대상', { exact: true })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '다음 후보 페이지' }));
     const lastPage = await screen.findByRole('table', { name: 'API 당시 후보' });
     expect(within(lastPage).getAllByRole('row')).toHaveLength(2);
     expect(within(lastPage).getByText('KRW-TEST20')).toBeInTheDocument();
+    expect(within(lastPage).queryByText('추천 대상', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다음 후보 페이지' })).toBeDisabled();
     expect(requests.at(-1)).toBe(
       `/api/v1/ai-trade-analysis/recommendations/${analysisBigId}/candidates?page=1&size=20`,
