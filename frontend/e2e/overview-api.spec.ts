@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 import {
+  analysisBigId,
+  analysisFixtureResponse,
+  analysisScope,
+} from '../src/test/analysis-api-fixtures';
+import {
   observedAt,
   overviewFixtureResponse,
   overviewPositions,
@@ -510,32 +515,36 @@ for (const width of [375, 1440]) {
         },
       }),
     );
-    await page.route(/\/operations\/alerts\/(10|11|12)\/analysis-run$/, (route) =>
-      route.fulfill({
-        json: route.request().url().endsWith('/12/analysis-run')
-          ? history
-          : {
-              ...history,
-              items: [
-                {
-                  pipelineRunId: 'fixture-linked',
-                  firstStartedAt: observedAt,
-                  records: [
-                    {
-                      id: '1',
-                      stage: 'ACCOUNT_SNAPSHOT',
-                      status: 'FAILED',
-                      startedAt: observedAt,
-                      finishedAt: '2026-01-04T00:00:00.25Z',
-                      recommendations: [],
-                    },
-                  ],
-                  failureAlerts: [{ id: '10', message, createdAt: observedAt }],
-                },
-              ],
-            },
-      }),
-    );
+    const detailMessages = new Map([
+      ['10', message],
+      ['11', legacy],
+      ['12', missingRunMessage],
+    ]);
+    const run = {
+      pipelineRunId: 'fixture-linked',
+      firstStartedAt: observedAt,
+      records: [
+        {
+          id: '1',
+          stage: 'ACCOUNT_SNAPSHOT',
+          status: 'FAILED',
+          startedAt: observedAt,
+          finishedAt: '2026-01-04T00:00:00.25Z',
+          recommendations: [],
+        },
+      ],
+      failureAlerts: [{ id: '10', message, createdAt: observedAt }],
+    };
+    await page.route(/\/operations\/alerts\/(10|11|12)\/analysis-run$/, (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
+      return route.fulfill({
+        json: {
+          ...history,
+          alert: { id, message: detailMessages.get(id), createdAt: observedAt },
+          items: id === '12' ? [] : [run],
+        },
+      });
+    });
     await page.goto('/operations');
     const list = page.getByRole('table', { name: '내 운영 알림' });
     const formatted = list.getByRole('row', {
@@ -640,6 +649,170 @@ for (const width of [375, 1440]) {
     );
   });
 
+  test(`restores the exact expanded alert message after new alerts move its row at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const reason = '원래 분석의 네트워크 요청에 실패했습니다.';
+    const diagnostic = '실행 모듈: scripts.run_original_analysis';
+    const target = {
+      id: '10',
+      alertType: 'PIPELINE_FAILURE',
+      severity: 'CRITICAL',
+      deliveryStatus: 'FAILED',
+      sentAt: null,
+      resolvedAt: null,
+      createdAt: observedAt,
+      message: `실패 단계: AI 추천 생성\n원인: ${reason}\n${diagnostic}`,
+    };
+    const sibling = {
+      id: '11',
+      message: '실패 단계: AI 추천 생성\n원인: 같은 실행의 다른 실패 알림입니다.',
+      createdAt: observedAt,
+    };
+    const stored = [
+      ...Array.from({ length: 39 }, (_, index) => ({
+        ...target,
+        id: String(100 - index),
+        message: `실패 단계: 계좌 잔고 수집\n원인: 다른 알림 ${index + 1}`,
+      })),
+      target,
+    ];
+    const history = { scope: analysisScope, generatedAt: observedAt, items: [] };
+    await page.route('**/api/v1/operations/analysis-runs', (route) =>
+      route.fulfill({ json: { ...history, nextCursor: null } }),
+    );
+    await page.route('**/api/v1/operations/alerts/10/analysis-run', (route) =>
+      route.fulfill({
+        json: {
+          ...history,
+          alert: { id: target.id, message: target.message, createdAt: target.createdAt },
+          items: [
+            {
+              pipelineRunId: 'fixture-retried',
+              firstStartedAt: observedAt,
+              records: [
+                {
+                  id: '6000',
+                  stage: 'AI_RECOMMENDATION',
+                  status: 'FAILED',
+                  startedAt: observedAt,
+                  finishedAt: observedAt,
+                  recommendations: [],
+                },
+                {
+                  id: '6001',
+                  stage: 'AI_RECOMMENDATION',
+                  status: 'SUCCESS',
+                  startedAt: observedAt,
+                  finishedAt: observedAt,
+                  recommendations: [{ id: analysisBigId, market: 'KRW-BTC', action: 'BUY' }],
+                },
+              ],
+              failureAlerts: [
+                sibling,
+                { id: target.id, message: target.message, createdAt: target.createdAt },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    const requests: Record<string, string>[] = [];
+    await page.route('**/api/v1/operations/alerts?*', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      requests.push(Object.fromEntries(params));
+      const page = Number(params.get('page'));
+      const size = Number(params.get('size'));
+      return route.fulfill({
+        json: {
+          ...history,
+          items: stored.slice(page * size, (page + 1) * size),
+          page,
+          size,
+          totalPages: Math.ceil(stored.length / size),
+          totalElements: stored.length,
+        },
+      });
+    });
+    await page.route('**/api/v1/ai-trade-analysis/**', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: analysisFixtureResponse(new URL(route.request().url())),
+      }),
+    );
+
+    await page.goto('/operations');
+    const form = page.getByRole('search', { name: '운영 알림 검색' });
+    await form.getByLabel('발생일 시작 · KST').fill('2026-01-04');
+    await form.getByLabel('발생일 종료 · KST').fill('2026-01-04');
+    await form.getByLabel('알림 유형').selectOption('PIPELINE_FAILURE');
+    await form.getByRole('button', { name: '조건 적용' }).click();
+    await page.getByRole('button', { name: '다음 운영 알림 페이지' }).click();
+    const initialRequest = {
+      page: '1',
+      size: '20',
+      from: '2026-01-04',
+      to: '2026-01-04',
+      type: 'PIPELINE_FAILURE',
+    };
+    await expect.poll(() => requests.at(-1)).toEqual(initialRequest);
+    const alertList = page.getByRole('table', { name: '내 운영 알림', includeHidden: true });
+    const originalRow = alertList.getByText(`AI 추천 생성 실패 · ${reason}`, { exact: true });
+    const openAlert = page
+      .getByRole('row', { name: new RegExp(reason) })
+      .getByRole('button', { name: '실행 상세 보기' });
+    await expect(originalRow).toBeVisible();
+    await openAlert.click();
+    const alertDetail = page.getByRole('dialog', { name: '분석 실행 상세' });
+    const recommendation = page.getByRole('dialog', { name: '추천 상세 · 조회 전용' });
+    const messageToggle = alertDetail.getByText('알림 메시지 전체 보기', { exact: true });
+    const fullMessage = alertDetail.getByText(diagnostic, { exact: false });
+    const link = alertDetail.getByRole('link', {
+      name: new RegExp(`추천 ${analysisBigId} 상세 보기`),
+    });
+    await expect(fullMessage).toBeHidden();
+    await messageToggle.press('Enter');
+    await expect(fullMessage).toBeVisible();
+    for (const exit of ['back', 'close'] as const) {
+      await link.click();
+      await expect(recommendation).toContainText(`추천 ${analysisBigId} · 분석 실행 6001`);
+      if (exit === 'back') {
+        stored.unshift({
+          ...target,
+          id: '101',
+          message: '실패 단계: 신규 분석\n원인: 새 실패 알림',
+        });
+        await page.goBack();
+      } else {
+        await recommendation.getByRole('button', { name: '닫기', exact: true }).click();
+      }
+      await expect(page).toHaveURL(/\/operations$/);
+      await expect(alertDetail.getByText('fixture-retried', { exact: true })).toBeVisible();
+      await expect(alertDetail.getByText(reason, { exact: true })).toBeVisible();
+      await expect(fullMessage).toBeVisible();
+      await expect(
+        alertDetail.getByText('같은 실행의 다른 실패 알림입니다.', { exact: false }),
+      ).toHaveCount(0);
+      await expect(originalRow).toHaveCount(0);
+      await expect.poll(() => requests.at(-1)).toEqual(initialRequest);
+      await expect(page.getByText('총 41건 · 2 / 3 페이지', { exact: true })).toHaveCount(1);
+      await fullMessage.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`alert-restored-${exit}.png`) });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await messageToggle.click();
+    await expect(fullMessage).toBeHidden();
+    await alertDetail.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(form.getByLabel('발생일 시작 · KST')).toHaveValue('2026-01-04');
+    await expect(form.getByLabel('발생일 종료 · KST')).toHaveValue('2026-01-04');
+    await expect(form.getByLabel('알림 유형')).toHaveValue('PIPELINE_FAILURE');
+    await page.getByRole('button', { name: '다음 운영 알림 페이지' }).click();
+    await expect(originalRow).toBeVisible();
+  });
+
   test(`filters older alerts by date and type on the server at ${width}px`, async ({
     page,
   }, testInfo) => {
@@ -674,7 +847,12 @@ for (const width of [375, 1440]) {
       route.fulfill({ json: { ...history, nextCursor: null } }),
     );
     await page.route('**/api/v1/operations/alerts/10/analysis-run', (route) =>
-      route.fulfill({ json: history }),
+      route.fulfill({
+        json: {
+          ...history,
+          alert: { id: older.id, message: older.message, createdAt: older.createdAt },
+        },
+      }),
     );
     const requests: URLSearchParams[] = [];
     await page.route('**/api/v1/operations/alerts?*', (route) => {

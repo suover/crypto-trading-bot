@@ -168,6 +168,10 @@ async function verifyOperationsRecommendationReturn(page: Page) {
     await openAlert.click();
     await verifyAttemptDurations(alertDetail);
     const alertLink = alertDetail.getByRole('link', { name: /추천 4003 상세 보기/ });
+    const originalMessage = alertDetail.getByText('Fixture failure before retry', { exact: true });
+    await expect(originalMessage).toBeHidden();
+    await alertDetail.getByText('알림 메시지 전체 보기', { exact: true }).click();
+    await expect(originalMessage).toBeVisible();
     for (const exit of ['back', 'close'] as const) {
       await alertLink.click();
       await expect(recommendation).toContainText('추천 4003 · 분석 실행 14003');
@@ -176,6 +180,8 @@ async function verifyOperationsRecommendationReturn(page: Page) {
       await expect(page).toHaveURL(/\/operations$/);
       await expect(alertDetail.getByText('older-1', { exact: true })).toBeVisible();
       await expect(alertLink).toBeVisible();
+      await expect(originalMessage).toBeVisible();
+      await expect(alertDetail.getByText('Fixture earlier failure in the same run')).toHaveCount(0);
     }
     await alertDetail.screenshot({
       path: test.info().outputPath(`operations-return-alert-${width}.png`),

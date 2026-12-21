@@ -50,6 +50,7 @@ public class AnalysisRunHistoryService {
     public record Run(String pipelineRunId, Instant firstStartedAt, List<StageRecord> records,
                       List<FailureAlert> failureAlerts) {}
     public record History(Scope scope, List<Run> items, Instant generatedAt) {}
+    public record AlertHistory(Scope scope, List<Run> items, Instant generatedAt, FailureAlert alert) {}
     public record RunCursor(Instant firstStartedAt, String pipelineRunId) {}
     public record HistoryPage(Scope scope, List<Run> items, Instant generatedAt, RunCursor nextCursor) {}
 
@@ -86,13 +87,15 @@ public class AnalysisRunHistoryService {
         return new HistoryPage(page.scope(), page.items(), page.generatedAt(), next);
     }
 
-    public Optional<History> forFailureAlert(long alertId) {
+    public Optional<AlertHistory> forFailureAlert(long alertId) {
         var scope = tradingScope.resolve();
-        var alert = query.select(ALERT.id, ALERT.pipelineRunId).from(ALERT)
+        var alert = query.select(ALERT.id, ALERT.pipelineRunId, ALERT.safeMessage, ALERT.createdAt).from(ALERT)
                 .where(ALERT.id.eq(alertId), ALERT.userId.eq(scope.tradingUserId()),
                         ALERT.alertType.eq(PIPELINE_FAILURE)).fetchOne();
         if (alert == null) return Optional.empty();
-        return Optional.of(pipelineHistory(scope, alert.get(ALERT.pipelineRunId)));
+        var history = pipelineHistory(scope, alert.get(ALERT.pipelineRunId));
+        return Optional.of(new AlertHistory(history.scope(), history.items(), history.generatedAt(),
+                failureAlert(alert)));
     }
 
     public History forRecommendation(long recommendationId) {
@@ -218,9 +221,12 @@ public class AnalysisRunHistoryService {
         var alerts = new HashMap<String, List<FailureAlert>>();
         for (var row : rows) {
             alerts.computeIfAbsent(row.get(ALERT.pipelineRunId), key -> new ArrayList<>())
-                    .add(new FailureAlert(row.get(ALERT.id).toString(), row.get(ALERT.safeMessage),
-                            row.get(ALERT.createdAt)));
+                    .add(failureAlert(row));
         }
         return alerts;
+    }
+
+    private static FailureAlert failureAlert(Tuple row) {
+        return new FailureAlert(row.get(ALERT.id).toString(), row.get(ALERT.safeMessage), row.get(ALERT.createdAt));
     }
 }

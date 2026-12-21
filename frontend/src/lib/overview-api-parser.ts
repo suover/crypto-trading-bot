@@ -238,6 +238,15 @@ export const analysisStages = [
   'AI_RECOMMENDATION',
 ] as const;
 
+function analysisFailureAlert(value: unknown) {
+  const alert = object(value);
+  return {
+    id: id(alert.id),
+    message: text(alert.message),
+    createdAt: timestamp(alert.createdAt),
+  };
+}
+
 function analysisRunHistory(o: Record<string, unknown>) {
   if (!Array.isArray(o.items) || o.items.length > 20) return invalid();
   const items = o.items.map((entry) => {
@@ -277,14 +286,7 @@ function analysisRunHistory(o: Record<string, unknown>) {
       pipelineRunId: text(run.pipelineRunId),
       firstStartedAt: timestamp(run.firstStartedAt),
       records,
-      failureAlerts: list(run.failureAlerts ?? [], (entry) => {
-        const alert = object(entry);
-        return {
-          id: id(alert.id),
-          message: text(alert.message),
-          createdAt: timestamp(alert.createdAt),
-        };
-      }),
+      failureAlerts: list(run.failureAlerts ?? [], analysisFailureAlert),
     };
   });
   if (new Set(items.map((run) => run.pipelineRunId)).size !== items.length) return invalid();
@@ -293,6 +295,16 @@ function analysisRunHistory(o: Record<string, unknown>) {
 
 export const parseAnalysisRunHistory = (raw: string) =>
   decode(raw, (v) => analysisRunHistory(object(v)));
+
+export function parseFailureAlertHistory(raw: string, alertId: string) {
+  return decode(raw, (v) => {
+    const o = object(v);
+    const history = analysisRunHistory(o);
+    const alert = analysisFailureAlert(o.alert);
+    if (history.items.length > 1 || alert.id !== alertId) return invalid();
+    return { ...history, alert };
+  });
+}
 
 export function parseAnalysisRunsPage(raw: string) {
   return decode(raw, (v) => {

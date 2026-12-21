@@ -243,36 +243,6 @@ export function AnalysisRunHistory({
   );
 }
 
-export function AlertAnalysisRun({ id, scope }: { id: string; scope: Scope }) {
-  const detail = useQuery({
-    ...accountReadOptions,
-    queryKey: ['operations-alert-analysis-run-api', scope, id],
-    queryFn: ({ signal }) =>
-      readAccountApi(
-        `/api/v1/operations/alerts/${id}/analysis-run`,
-        (raw) => {
-          const history = parseAnalysisRunHistory(raw);
-          if (history.items.length > 1) throw new OverviewApiError('data');
-          return history;
-        },
-        signal,
-      ),
-  });
-  if (detail.error instanceof OverviewApiError && detail.error.status === 404)
-    return <EmptyState title="분석 실패 알림을 찾을 수 없습니다" />;
-  return (
-    <QueryContent query={detail} expectedScope={scope}>
-      {({ items: [run] }) =>
-        run ? (
-          <AnalysisRunRecords run={run} scope={scope} />
-        ) : (
-          <EmptyState title="연결된 분석 실행 기록이 없습니다" />
-        )
-      }
-    </QueryContent>
-  );
-}
-
 export function RecommendationAnalysisRun({ id, scope }: { id: string; scope?: Scope }) {
   const detail = useQuery({
     ...accountReadOptions,
@@ -366,7 +336,7 @@ function AnalysisStageTiming({
   );
 }
 
-function AnalysisRunRecords({
+export function AnalysisRunRecords({
   run,
   scope,
   attemptId,

@@ -63,6 +63,7 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
         var older = mvc.perform(get(RECOMMENDATION_RUN, 4002).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope.userId").value("1"))
+                .andExpect(jsonPath("$.alert").doesNotExist())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].pipelineRunId").value("older-linked"))
                 .andExpect(jsonPath("$.items[0].records.length()").value(3))
@@ -114,9 +115,10 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
     }
 
     @Test void keepsRecommendationsOnTheirAttemptsAndFailureAlertsOnTheRun() throws Exception {
+        var session = adminSession(mvc);
         String records = "$.items[2].records";
         String alerts = "$.items[2].failureAlerts";
-        var response = mvc.perform(get(PATH).session(adminSession(mvc)))
+        var response = mvc.perform(get(PATH).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[2].pipelineRunId").value("older-1"))
                 .andExpect(jsonPath(alerts + "[*].id").value(org.hamcrest.Matchers.contains("9111", "9112")))
@@ -134,6 +136,14 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 .andExpect(jsonPath(records + "[3].recommendations[0].action").value("HOLD"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("private-history-fixture", "private-alert-key", "deliveryStatus");
+        mvc.perform(get(ALERT_RUN, 9111).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alert.id").value("9111"))
+                .andExpect(jsonPath("$.alert.message").value("Fixture failure before retry"));
+        mvc.perform(get(ALERT_RUN, 9112).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alert.id").value("9112"))
+                .andExpect(jsonPath("$.alert.message").value("Fixture earlier failure in the same run"));
     }
 
     @Test void rejectsAnonymousReadsOtherRolesOverridesAndWrites() throws Exception {
@@ -168,6 +178,8 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
         var response = mvc.perform(get(ALERT_RUN, 9102).session(adminSession(mvc)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope.userId").value("1"))
+                .andExpect(jsonPath("$.alert.id").value("9102"))
+                .andExpect(jsonPath("$.alert.message").value("Fixture analysis failure"))
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].pipelineRunId").value("older-19"))
                 .andExpect(jsonPath("$.items[0].firstStartedAt").value("2025-12-13T00:00:00Z"))
@@ -182,11 +194,15 @@ class AnalysisRunHistoryPostgresTest extends PostgresFixtureTest {
                 "Fixture resolved order alert", "Fixture unassigned alert", "Fixture analysis with an order reference");
     }
 
-    @Test void returnsEmptyForAnOwnedFailureWithMissingOrOutOfScopeRunRecords() throws Exception {
+    @Test void returnsTheAlertEvenWithMissingOrOutOfScopeRunRecords() throws Exception {
         mvc.perform(get(ALERT_RUN, 9105).session(adminSession(mvc)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.alert.id").value("9105"))
+                .andExpect(jsonPath("$.alert.message").value("Fixture failure without a linked run"));
         mvc.perform(get(ALERT_RUN, 9106).session(adminSession(mvc, "fixture-pnl")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.alert.id").value("9106"))
+                .andExpect(jsonPath("$.alert.message").value("Fixture failure without a pipeline ID"));
     }
 
     @Test void alertRunRejectsForeignUnownedWrongTypeAndUnlistedRequests() throws Exception {

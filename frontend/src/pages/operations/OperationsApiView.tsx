@@ -12,14 +12,14 @@ import {
 } from '@/components/ui/dialog';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
-import { parseOperationalAlerts, sameScope } from '@/lib/overview-api-parser';
+import { parseFailureAlertHistory, parseOperationalAlerts } from '@/lib/overview-api-parser';
 import { validId } from '@/lib/research-api-parser';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError, readAccountApi } from '@/services/overview-api-client';
 import type { Scope } from '@/types/overview-api';
 import {
-  AlertAnalysisRun,
   AnalysisRunHistory,
+  AnalysisRunRecords,
   RecommendationAnalysisRun,
   type AnalysisRunNavigation,
   type ExpandedAnalysisRuns,
@@ -34,6 +34,7 @@ const deliveryStatuses = { SENT: '전송 완료', PENDING: '전송 대기', FAIL
 const pageSize = 20;
 
 type AlertFilters = { from: string; to: string; type: keyof typeof alertTypes | '' };
+type SelectedFailureAlert = { id: string; scope: Scope; messageOpen?: boolean };
 const allAlerts: AlertFilters = { from: '', to: '', type: '' };
 
 function failureSummary(message: string) {
@@ -57,12 +58,61 @@ function failureSummaryText(message: string) {
 type OperationsHistoryState = {
   alertPage?: number;
   alertFilters?: AlertFilters;
-  alert?: { id: string; scope: Scope } | null;
+  alert?: SelectedFailureAlert | null;
   expandedRuns?: ExpandedAnalysisRuns;
   runNavigation?: AnalysisRunNavigation;
   recommendationRunFromAnalysis?: boolean;
   recommendationRunScope?: Scope;
 };
+
+function FailureAlertDetail({
+  selection: { id, scope, messageOpen = false },
+  onMessageOpenChange,
+}: {
+  selection: SelectedFailureAlert;
+  onMessageOpenChange: (open: boolean) => void;
+}) {
+  const detail = useQuery({
+    ...accountReadOptions,
+    queryKey: ['operations-alert-analysis-run-api', scope, id],
+    queryFn: ({ signal }) =>
+      readAccountApi(
+        `/api/v1/operations/alerts/${id}/analysis-run`,
+        (raw) => parseFailureAlertHistory(raw, id),
+        signal,
+      ),
+  });
+  if (detail.error instanceof OverviewApiError && detail.error.status === 404)
+    return <EmptyState title="분석 실패 알림을 찾을 수 없습니다" />;
+  return (
+    <QueryContent query={detail} expectedScope={scope}>
+      {({ items: [run], alert }) => (
+        <>
+          {run ? (
+            <AnalysisRunRecords run={run} scope={scope} />
+          ) : (
+            <EmptyState title="연결된 분석 실행 기록이 없습니다" />
+          )}
+          <section className="analysis-failure-reasons" aria-label="실패 사유">
+            <h3>실패 사유</h3>
+            <p>{failureSummary(alert.message)?.reason ?? '실패 요약 미기록'}</p>
+            <details className="operations-alert-original" open={messageOpen}>
+              <summary
+                onClick={(event) => {
+                  event.preventDefault();
+                  onMessageOpenChange(!messageOpen);
+                }}
+              >
+                알림 메시지 전체 보기
+              </summary>
+              <p>{alert.message}</p>
+            </details>
+          </section>
+        </>
+      )}
+    </QueryContent>
+  );
+}
 
 export default function OperationsApiView() {
   const { pathname, search, hash, state } = useLocation();
@@ -119,19 +169,7 @@ export default function OperationsApiView() {
         signal,
       ),
   });
-  const selected =
-    recommendationId === null &&
-    view.alert &&
-    alerts.data &&
-    sameScope(view.alert.scope, alerts.data.scope)
-      ? view.alert
-      : null;
-  const selectedAlert = selected
-    ? alerts.data?.items.find(
-        (item) => item.id === selected.id && item.alertType === 'PIPELINE_FAILURE',
-      )
-    : undefined;
-  const selectedSummary = selectedAlert ? failureSummary(selectedAlert.message) : null;
+  const selected = recommendationId === null ? (view.alert ?? null) : null;
   return (
     <div className="page-stack">
       <SectionHeading
@@ -369,16 +407,13 @@ export default function OperationsApiView() {
             <DialogDescription>실패 알림과 연결된 단계별 실행 기록을 확인합니다.</DialogDescription>
           </DialogHeader>
           <div className="drawer-body">
-            {selected !== null && <AlertAnalysisRun id={selected.id} scope={selected.scope} />}
-            {selectedAlert && (
-              <section className="analysis-failure-reasons" aria-label="실패 사유">
-                <h3>실패 사유</h3>
-                <p>{selectedSummary?.reason ?? '실패 요약 미기록'}</p>
-                <details className="operations-alert-original">
-                  <summary>알림 메시지 전체 보기</summary>
-                  <p>{selectedAlert.message}</p>
-                </details>
-              </section>
+            {selected && (
+              <FailureAlertDetail
+                selection={selected}
+                onMessageOpenChange={(messageOpen) =>
+                  updateView({ alert: { ...selected, messageOpen } })
+                }
+              />
             )}
           </div>
         </DialogContent>
