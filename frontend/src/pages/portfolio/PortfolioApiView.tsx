@@ -5,6 +5,7 @@ import { useLinkedOrderNavigation } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneySummary, moneyText } from '@/lib/overview-format';
 import { validId } from '@/lib/research-api-parser';
+import { analysisDetailLabel } from '@/pages/ai-analysis/status-labels';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
 import { StoredPositions } from '@/pages/overview/StoredPositions';
 import { overviewApi } from '@/services/overview-api-client';
@@ -63,16 +64,24 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
                             >
                               {order.market}
                             </button>
-                            <span className="table-subtext">{order.tradingMode}</span>
+                            <span className="table-subtext">
+                              {analysisDetailLabel('executionMode', order.tradingMode)}
+                            </span>
                           </td>
                           <td>
                             <Time value={order.createdAt} />
                           </td>
                           <td>
-                            <StatusBadge status={order.side} />
+                            <StatusBadge
+                              status={order.side}
+                              label={analysisDetailLabel('orderSide', order.side)}
+                            />
                           </td>
                           <td>
-                            <StatusBadge status={order.status} />
+                            <StatusBadge
+                              status={order.status}
+                              label={analysisDetailLabel('order', order.status)}
+                            />
                           </td>
                           <td className="numeric">{decimalText(order.executedQuantity)}</td>
                           <td className="numeric" title={moneyText(order.executedFundsKrw)}>

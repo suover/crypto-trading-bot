@@ -673,7 +673,7 @@ async function verifyStaleOrderAlert(page: Page) {
       await openOrder.click();
       expect((await lookup).status()).toBe(200);
       const detail = page.getByRole('dialog', { name: '주문 9702 체결 상세' });
-      await expect(detail).toContainText('KRW-BTC · SELL · LIVE');
+      await expect(detail).toContainText('KRW-BTC · 매도 · 실거래(LIVE)');
       await expect(detail.getByRole('heading', { name: '개별 체결 내역' })).toBeVisible();
       await detail.screenshot({ path: test.info().outputPath(`stale-order-detail-${width}.png`) });
       if (width === 1440) {
@@ -989,7 +989,7 @@ test('FIFO buy detail opens outside page one and returns to the same sale', asyn
       await link.click();
       expect((await lookup).status()).toBe(200);
       await expect(buy).toBeInViewport({ ratio: 1 });
-      await expect(buy).toContainText('KRW-BTC · BUY · LIVE');
+      await expect(buy).toContainText('KRW-BTC · 매수 · 실거래(LIVE)');
       await expect(buy.getByRole('table', { name: '개별 체결 내역' })).toContainText('100원');
       await page.screenshot({ path: test.info().outputPath(`fifo-linked-buy-${width}.png`) });
 

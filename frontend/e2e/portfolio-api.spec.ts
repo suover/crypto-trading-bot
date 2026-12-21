@@ -12,7 +12,32 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
     executedFundsKrw: '1500.123456789',
     paidFee: '0.00030504',
   };
-  const mockOrder = { ...order, id: '9700', tradingMode: 'MOCK', status: 'MOCK_EXECUTED' };
+  const mockOrder = { ...order, id: '9700', tradingMode: 'MOCK', status: 'MOCK_FILLED' };
+  const cancelledOrder = {
+    ...order,
+    id: '9699',
+    side: 'SELL',
+    status: 'LIVE_CANCELLED',
+    executedQuantity: '0',
+    executedFundsKrw: '0',
+    paidFee: '0',
+    tradesCount: 0,
+  };
+  const unknownOrder = {
+    ...cancelledOrder,
+    id: '9698',
+    status: 'LIVE_UNKNOWN',
+    executedQuantity: null,
+    executedFundsKrw: null,
+    paidFee: null,
+    tradesCount: null,
+  };
+  const cases = [
+    { order, mode: '실거래(LIVE)', side: '매수', status: '실거래 체결 확인 (미체결 잔량 취소)' },
+    { order: mockOrder, mode: '모의 거래(MOCK)', side: '매수', status: '모의 주문 체결' },
+    { order: cancelledOrder, mode: '실거래(LIVE)', side: '매도', status: '실거래 미체결 취소' },
+    { order: unknownOrder, mode: '실거래(LIVE)', side: '매도', status: '실거래 결과 미확정' },
+  ];
   const ordersUrl = '/api/v1/portfolio/orders';
   const fillsUrl = `${ordersUrl}/${order.id}/fills`;
   await page.setViewportSize({ width: 375, height: 900 });
@@ -42,16 +67,20 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
       return route.fulfill({ json: overviewPositions });
     const envelope = { scope: overviewScope };
     if (url.pathname === ordersUrl)
-      return route.fulfill({ json: { ...analysisPage([order, mockOrder]), ...envelope } });
-    expect(url.pathname).toBe(fillsUrl);
+      return route.fulfill({
+        json: { ...analysisPage(cases.map((item) => item.order)), ...envelope },
+      });
+    const item = cases.find(({ order: item }) => url.pathname === `${ordersUrl}/${item.id}/fills`);
+    if (!item) throw new Error('Unexpected portfolio read ' + url.pathname);
     const fill = {
       id: '9007199254740993',
       quantity: '1',
       price: '1500',
-      fundsKrw: '1500',
+      fundsKrw: '1500.123456789',
       recordedAt: observedAt,
     };
-    return route.fulfill({ json: { ...analysisPage([fill]), ...envelope, orderId: order.id } });
+    const fills = item.order.id === order.id ? [fill] : [];
+    return route.fulfill({ json: { ...analysisPage(fills), ...envelope, orderId: item.order.id } });
   });
   await page.goto('/portfolio');
   await expect(page.getByRole('heading', { name: '자산의 흐름을 읽다' })).toBeVisible();
@@ -69,35 +98,48 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   const liveRow = orderTable
     .getByRole('row')
     .filter({ has: page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }) });
-  const mockRow = orderTable
-    .getByRole('row')
-    .filter({ has: page.getByRole('button', { name: `주문 ${mockOrder.id} 체결 상세` }) });
-  await expect(liveRow.getByText('LIVE', { exact: true })).toBeVisible();
-  await expect(mockRow.getByText('MOCK', { exact: true })).toBeVisible();
   await expect(liveRow.getByTitle('1,500.123456789원')).toHaveText('1,500원');
   expect(reads).not.toContain(fillsUrl);
-  await page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }).click();
-  await expect(page.getByRole('table', { name: '개별 체결 내역' })).toContainText('1,500원');
-  await expect(page.getByRole('columnheader', { name: '원장 기록 시각 · KST' })).toBeVisible();
-  const title = `주문 ${order.id} 체결 상세`;
-  const drawer = page.getByRole('dialog', { name: title });
-  await expect(drawer.getByText('0.00030504', { exact: true })).toBeVisible();
-  await expect(drawer.getByText('1,500.123456789원', { exact: true })).toBeVisible();
-  const close = drawer.getByRole('button', { name: '닫기' });
-  for (const width of [375, 1280]) {
+  for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 720 });
-    await expect(drawer).toBeInViewport({ ratio: 1 });
-    expect(await drawer.evaluate((e) => e.getBoundingClientRect().right)).toBe(width);
-    await expect(drawer.getByRole('heading', { name: title })).toBeInViewport({ ratio: 1 });
-    await expect(close).toBeInViewport({ ratio: 1 });
-    await page.screenshot({ path: testInfo.outputPath(`portfolio-order-${width}.png`) });
+    for (const { order: item, mode, side, status } of cases) {
+      const title = `주문 ${item.id} 체결 상세`;
+      const open = page.getByRole('button', { name: title });
+      const row = orderTable.getByRole('row').filter({ has: open });
+      await expect(row.getByText(mode, { exact: true })).toBeVisible();
+      await expect(row.getByRole('cell', { name: side, exact: true })).toBeVisible();
+      await expect(row.getByRole('cell', { name: status, exact: true })).toBeVisible();
+      await open.click();
+      const drawer = page.getByRole('dialog', { name: title });
+      const close = drawer.getByRole('button', { name: '닫기' });
+      await expect(drawer).toContainText(`${item.market} · ${side} · ${mode} · ${status}`);
+      await expect(drawer.getByRole('heading', { name: title })).toBeInViewport({ ratio: 1 });
+      await expect(close).toBeInViewport({ ratio: 1 });
+      if (item.id === order.id) {
+        const fillTable = drawer.getByRole('table', { name: '개별 체결 내역' });
+        await expect(fillTable).toContainText('1,500.123456789원');
+        await expect(
+          fillTable.getByRole('columnheader', { name: '원장 기록 시각 · KST' }),
+        ).toBeVisible();
+        await expect(drawer.getByText('0.00030504', { exact: true })).toBeVisible();
+        await expect(drawer.getByText('1,500.123456789원', { exact: true })).toHaveCount(2);
+      } else {
+        await expect(
+          drawer.getByRole('heading', { name: '저장된 개별 체결 기록이 없습니다' }),
+        ).toBeVisible();
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`portfolio-order-${item.id}-${width}.png`),
+      });
+      if (width === 375) await close.press('Escape');
+      else await close.click();
+      await expect(drawer).toHaveCount(0);
+    }
+    const statusCell = orderTable.getByRole('cell', { name: cases[0].status, exact: true });
+    await statusCell.scrollIntoViewIfNeeded();
+    await expect(statusCell).toBeInViewport({ ratio: 0.95 });
+    await page.screenshot({ path: testInfo.outputPath(`portfolio-order-list-${width}.png`) });
   }
-  await close.click();
-  await expect(drawer).toHaveCount(0);
-  await page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }).click();
-  await expect(drawer).toBeVisible();
-  await close.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('heading', { name: '자산의 흐름을 읽다' })).toBeVisible();

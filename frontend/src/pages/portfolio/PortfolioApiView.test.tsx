@@ -27,7 +27,7 @@ const orders = [
     ...analysisDetail.order,
     id: String(9699 - i),
     tradingMode: 'MOCK',
-    status: 'MOCK_EXECUTED',
+    status: 'MOCK_FILLED',
   })),
 ];
 const fills = Array.from({ length: 21 }, (_, index) => ({
@@ -466,10 +466,11 @@ it('loads the selected tab, preserves partial valuations, and pages through scop
   expect(screen.getByText('보유 현금 · KRW').nextElementSibling).toHaveTextContent('1,000원');
   await user.click(screen.getByRole('button', { name: '주문·체결 이력' }));
   const table = await screen.findByRole('table', { name: '봇 주문 이력' });
-  const unknown = within(table).getByRole('row', { name: /확인 필요/ });
+  const unknown = within(table).getByRole('row', { name: /실거래 결과 미확정/ });
   expect(within(unknown).getAllByText('미기록')).toHaveLength(2);
-  expect(unknown).toHaveTextContent('확인 필요');
-  expect(table).toHaveTextContent('MOCK');
+  expect(unknown).toHaveTextContent('실거래 결과 미확정');
+  expect(table).toHaveTextContent('모의 거래(MOCK)');
+  expect(table).toHaveTextContent('모의 주문 체결');
   expect(table).toHaveTextContent('0.0000000001');
   expect(within(table).getByTitle('1,500.123456789원')).toHaveTextContent('1,500원');
   expect(fetcher).toHaveBeenCalledTimes(2);

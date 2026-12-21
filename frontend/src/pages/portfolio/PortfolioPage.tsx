@@ -21,6 +21,7 @@ import { useOverviewSource } from '@/hooks/use-overview-source';
 import { ApiSessionBoundary } from '@/components/auth/ApiSessionBoundary';
 import { dateTime, krw, percent, quantity, toNumber } from '@/lib/format';
 import { decimalText, moneyText } from '@/lib/overview-format';
+import { analysisDetailLabel } from '@/pages/ai-analysis/status-labels';
 import type { OrderExecution } from '@/types/dashboard';
 import {
   allocationGroups,
@@ -60,7 +61,8 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
         <div>
           <span className="stat-label">마켓 · 방향</span>
           <strong className="stat-value">
-            {order.market} <StatusBadge status={order.side} />
+            {order.market}{' '}
+            <StatusBadge status={order.side} label={analysisDetailLabel('orderSide', order.side)} />
           </strong>
         </div>
         <div>
@@ -69,7 +71,7 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
         </div>
         <div>
           <span className="stat-label">처리 상태</span>
-          <StatusBadge status={order.status} />
+          <StatusBadge status={order.status} label={analysisDetailLabel('order', order.status)} />
         </div>
         <div>
           <span className="stat-label">총 체결 수량</span>
@@ -523,8 +525,8 @@ function PortfolioDemoView() {
                 }}
               >
                 <option value="ALL">모든 방향</option>
-                <option value="BUY">BUY</option>
-                <option value="SELL">SELL</option>
+                <option value="BUY">{analysisDetailLabel('orderSide', 'BUY')}</option>
+                <option value="SELL">{analysisDetailLabel('orderSide', 'SELL')}</option>
               </select>
               <select
                 className="field"
@@ -575,14 +577,20 @@ function PortfolioDemoView() {
                           </button>
                         </td>
                         <td>
-                          <StatusBadge status={order.side} />
+                          <StatusBadge
+                            status={order.side}
+                            label={analysisDetailLabel('orderSide', order.side)}
+                          />
                         </td>
                         <td className="numeric">{quantity(order.executedQuantity)}</td>
                         <td className="numeric">{krw(order.averagePriceKrw)}</td>
                         <td className="numeric">{krw(order.executedFundsKrw)}</td>
                         <td className="numeric">{krw(order.feeKrw)}</td>
                         <td>
-                          <StatusBadge status={order.status} />
+                          <StatusBadge
+                            status={order.status}
+                            label={analysisDetailLabel('order', order.status)}
+                          />
                         </td>
                         <td>
                           <Button

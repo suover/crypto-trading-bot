@@ -209,11 +209,15 @@ test('portfolio tabs, holdings pagination, execution provenance and partial NAV'
   await page.getByLabel('보유 자산 정렬').selectOption('value-asc');
   await page.getByRole('button', { name: /주문 · 체결/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
+  const direction = page.getByLabel('체결 방향 필터');
+  await expect(direction.getByRole('option', { name: '매수' })).toHaveAttribute('value', 'BUY');
+  await expect(direction.getByRole('option', { name: '매도' })).toHaveAttribute('value', 'SELL');
   await page
     .getByRole('button', { name: /ORDER-.* 보기$/ })
     .first()
     .click();
   await expect(page.getByRole('dialog')).toContainText('추천 ID');
+  await expect(page.getByRole('dialog').getByText(/^(매수|매도)$/)).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Bot Trading PnL/ }).click();
   await page.getByLabel('FIFO 매칭 상태').selectOption('UNMATCHED');

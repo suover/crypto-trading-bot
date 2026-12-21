@@ -5,6 +5,7 @@ import { useAnalysisSource } from '@/hooks/use-analysis-source';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { sameScope } from '@/lib/overview-api-parser';
 import { decimalText, moneyText } from '@/lib/overview-format';
+import { analysisDetailLabel } from '@/pages/ai-analysis/status-labels';
 import { QueryContent, Time } from '@/pages/overview/api-components';
 import { OverviewApiError } from '@/services/overview-api-client';
 import {
@@ -97,8 +98,9 @@ function OrderDetail({ item, scope }: { item: Order | RealizedSell; scope: Scope
       {'order' in item && <FifoMatchDetails key={order.id} sell={item} scope={scope} />}
       <div className="stack">
         <p>
-          {order.market} · {order.side} · {order.tradingMode} ·{' '}
-          <StatusBadge status={order.status} />
+          {order.market} · {analysisDetailLabel('orderSide', order.side)} ·{' '}
+          {analysisDetailLabel('executionMode', order.tradingMode)} ·{' '}
+          <StatusBadge status={order.status} label={analysisDetailLabel('order', order.status)} />
         </p>
         <dl className="detail-grid">
           {[
