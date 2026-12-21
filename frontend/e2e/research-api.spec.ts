@@ -269,7 +269,7 @@ test('invalid schema and detail not found are explicit', async ({ page }) => {
 
 for (const width of [375, 1440]) {
   test(
-    'unenrolled candidate shows stored Gate evidence at ' + width + 'px',
+    'unenrolled candidate shows issues first and expands passed checks at ' + width + 'px',
     async ({ page }, testInfo) => {
       const id = String(BigInt(bigId) + 1n);
       const latest = {
@@ -343,7 +343,9 @@ for (const width of [375, 1440]) {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
       await expect(dialog.getByText('마지막 저장 평가', { exact: false })).toBeVisible();
-      const rows = dialog.getByRole('row');
+      await expect(dialog.getByText('기준 미충족 2개 · 충족 1개', { exact: true })).toBeVisible();
+      const rows = dialog.getByRole('table', { name: '확인이 필요한 검증 항목' }).getByRole('row');
+      await expect(rows).toHaveCount(3);
       await expect(rows.nth(1)).toContainText('4시간');
       await expect(rows.nth(1)).toContainText('-0.00001234%p');
       await expect(rows.nth(1)).toContainText('> 0.002%p');
@@ -351,13 +353,21 @@ for (const width of [375, 1440]) {
       await expect(rows.nth(2)).toContainText('기준 미충족');
       await expect(rows.nth(2)).toContainText('24시간');
       await expect(rows.nth(2)).toContainText('31%');
-      await expect(rows.nth(3)).toContainText('92%');
-      await expect(rows.nth(3)).toContainText('≥ 80%');
       await expect(dialog.getByText('Shadow 미등록')).toBeVisible();
+      const passedTable = dialog.getByRole('table', { name: '충족 검증 항목' });
+      const passedToggle = dialog.getByText('충족 항목 1개 보기', { exact: true });
+      await expect(passedTable).toBeHidden();
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBe(true);
       await page.screenshot({ path: testInfo.outputPath('candidate-evidence.png') });
+      await passedToggle.press('Enter');
+      await expect(passedTable.getByRole('cell')).toHaveText(['4시간', '92%', '≥ 80%', '충족']);
+      await expect(rows).toHaveCount(3);
+      await passedTable.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('candidate-evidence-expanded.png') });
+      await passedToggle.click();
+      await expect(passedTable).toBeHidden();
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'API Policy 2', exact: true }).click();
       await expect(dialog.getByText('저장된 검증 근거가 없습니다.')).toBeVisible();

@@ -20,6 +20,8 @@ import {
   emptyAutomationBody,
 } from '@/test/research-api-fixtures';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { CandidateGateEvidence } from './CandidateGateEvidence';
+import type { GateEvidence } from '@/types/research-api';
 
 const requests: string[] = [];
 const originalFetch = globalThis.fetch;
@@ -55,6 +57,66 @@ function setup(scenario: 'normal' | 'error' | 'loading' = 'normal') {
   );
   return { user: userEvent.setup(), client, ...ui };
 }
+
+describe('Candidate Gate evidence', () => {
+  const evidence: GateEvidence = {
+    source: 'LATEST_EVALUATION',
+    status: 'ELIGIBLE_FOR_REVIEW',
+    evaluatedAt: '2026-01-01T00:00:00Z',
+    policyVersion: 'gate-v1',
+    forwardSnapshotIdCeiling: '20' as GateEvidence['forwardSnapshotIdCeiling'],
+    checks: [
+      {
+        checkId: 'FORWARD_COST_SAMPLE_COUNT',
+        status: 'PASS',
+        horizonMinutes: 60,
+        observedValue: '5',
+        comparator: '>=',
+        thresholdValue: '5',
+      },
+    ],
+  };
+
+  it('keeps insufficient evidence and invalid data distinct in the visible issues', () => {
+    render(
+      <CandidateGateEvidence
+        evidence={{
+          ...evidence,
+          status: 'INVALID_PROMOTION_DATA',
+          checks: [
+            { ...evidence.checks[0], status: 'INSUFFICIENT', observedValue: '2' },
+            {
+              checkId: 'UPSTREAM_EVIDENCE_INTEGRITY',
+              status: 'INVALID',
+              horizonMinutes: null,
+              observedValue: null,
+              comparator: null,
+              thresholdValue: null,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('표본 또는 데이터 부족 1개 · 검증 데이터 오류 1개')).toBeVisible();
+    const issues = within(screen.getByRole('table', { name: '확인이 필요한 검증 항목' }));
+    expect(issues.getByText('표본 또는 데이터 부족', { exact: true })).toBeVisible();
+    expect(issues.getByText('검증 데이터 불일치 또는 누락')).toBeVisible();
+    expect(screen.queryByText(/충족 항목 \d+개 보기/)).not.toBeInTheDocument();
+  });
+
+  it('distinguishes all checks passing from an evaluation with no check rows', () => {
+    const { rerender } = render(<CandidateGateEvidence evidence={evidence} />);
+    expect(screen.getByText('충족 1개', { exact: true })).toBeVisible();
+    expect(screen.getByText('충족 항목 1개 보기', { exact: true })).toBeVisible();
+    expect(
+      screen.queryByRole('table', { name: '확인이 필요한 검증 항목' }),
+    ).not.toBeInTheDocument();
+
+    rerender(<CandidateGateEvidence evidence={{ ...evidence, checks: [] }} />);
+    expect(screen.getByText('저장된 검증 항목이 없습니다.')).toBeVisible();
+    expect(screen.queryByText('충족 1개', { exact: true })).not.toBeInTheDocument();
+  });
+});
 
 describe('Research API view', () => {
   it('does not expose the switch or fetch without the opt-in flag', async () => {

@@ -72,6 +72,17 @@
   margin-block-start: 8px;
 }
 
+.candidate-gate-passed > summary {
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 8px;
+  color: var(--primary);
+}
+
+.candidate-gate-passed[open] > .table-scroll {
+  margin-block-start: 8px;
+}
+
 @media (min-width: 701px) {
   .research-automation-checkpoint > .research-provenance {
     grid-template-columns: repeat(3, minmax(0, 1fr));

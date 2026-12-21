@@ -52,6 +52,90 @@ export function GateOutcome({ status }: { status: GateEvidence['status'] }) {
   return <strong>{outcomes[status]}</strong>;
 }
 
+function GateCheckTable({ items, label }: { items: GateCheck[]; label: string }) {
+  return (
+    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table className="data-table gate-check-table" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">검증 항목</th>
+            <th scope="col">구간</th>
+            <th scope="col">관측값</th>
+            <th scope="col">통과 기준</th>
+            <th scope="col">결과</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((check, index) => {
+            const [name, unit] = Object.hasOwn(checks, check.checkId)
+              ? checks[check.checkId]
+              : [check.checkId];
+            const horizon = check.horizonMinutes;
+            return (
+              <tr key={index}>
+                <th scope="row">{name}</th>
+                <td>
+                  {horizon === null
+                    ? '전체'
+                    : horizon % 60 === 0
+                      ? horizon / 60 + '시간'
+                      : horizon + '분'}
+                </td>
+                <td>{formatValue(check.observedValue, unit)}</td>
+                <td>
+                  {check.comparator && check.thresholdValue !== null
+                    ? (signs[check.comparator] ?? check.comparator) +
+                      ' ' +
+                      formatValue(check.thresholdValue, unit)
+                    : '—'}
+                </td>
+                <td>{verdicts[check.status]}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function GateChecks({ items }: { items: GateCheck[] }) {
+  const counts: Record<GateCheck['status'], number> = {
+    FAIL: 0,
+    INSUFFICIENT: 0,
+    INVALID: 0,
+    PASS: 0,
+  };
+  const issues: GateCheck[] = [];
+  const passed: GateCheck[] = [];
+  for (const check of items) {
+    counts[check.status]++;
+    (check.status === 'PASS' ? passed : issues).push(check);
+  }
+  const summary = [
+    ['기준 미충족', counts.FAIL],
+    ['표본 또는 데이터 부족', counts.INSUFFICIENT],
+    ['검증 데이터 오류', counts.INVALID],
+    ['충족', counts.PASS],
+  ]
+    .filter(([, count]) => count !== 0)
+    .map(([label, count]) => `${label} ${count}개`)
+    .join(' · ');
+
+  return (
+    <>
+      <p>{summary}</p>
+      {issues.length > 0 && <GateCheckTable items={issues} label="확인이 필요한 검증 항목" />}
+      {passed.length > 0 && (
+        <details className="candidate-gate-passed">
+          <summary>충족 항목 {passed.length}개 보기</summary>
+          <GateCheckTable items={passed} label="충족 검증 항목" />
+        </details>
+      )}
+    </>
+  );
+}
+
 export function CandidateGateEvidence({ evidence }: { evidence: GateEvidence | null }) {
   return (
     <section className="page-stack" aria-labelledby="candidate-gate-heading">
@@ -72,50 +156,7 @@ export function CandidateGateEvidence({ evidence }: { evidence: GateEvidence | n
           {evidence.checks.length === 0 ? (
             <p className="text-muted">저장된 검증 항목이 없습니다.</p>
           ) : (
-            <div className="table-scroll" role="region" aria-label="검증 항목 표" tabIndex={0}>
-              <table className="data-table gate-check-table">
-                <thead>
-                  <tr>
-                    <th scope="col">검증 항목</th>
-                    <th scope="col">구간</th>
-                    <th scope="col">관측값</th>
-                    <th scope="col">통과 기준</th>
-                    <th scope="col">결과</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...evidence.checks]
-                    .sort((a, b) => Number(a.status === 'PASS') - Number(b.status === 'PASS'))
-                    .map((check, index) => {
-                      const [label, unit] = Object.hasOwn(checks, check.checkId)
-                        ? checks[check.checkId]
-                        : [check.checkId];
-                      const horizon = check.horizonMinutes;
-                      return (
-                        <tr key={index}>
-                          <th scope="row">{label}</th>
-                          <td>
-                            {horizon === null
-                              ? '전체'
-                              : horizon % 60 === 0
-                                ? horizon / 60 + '시간'
-                                : horizon + '분'}
-                          </td>
-                          <td>{formatValue(check.observedValue, unit)}</td>
-                          <td>
-                            {check.comparator && check.thresholdValue !== null
-                              ? (signs[check.comparator] ?? check.comparator) +
-                                ' ' +
-                                formatValue(check.thresholdValue, unit)
-                              : '—'}
-                          </td>
-                          <td>{verdicts[check.status]}</td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
+            <GateChecks items={evidence.checks} />
           )}
         </>
       )}
