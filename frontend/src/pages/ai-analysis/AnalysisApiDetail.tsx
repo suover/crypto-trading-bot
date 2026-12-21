@@ -21,12 +21,12 @@ import {
 import type { Detail, DetailReference, Candidate, Timeframe } from '@/types/analysis-api';
 import { metrics } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
-import { analysisStatusLabel } from './status-labels';
+import { analysisDetailLabel } from './status-labels';
 const universeText = {
-  NO_REFERENCE: '당시 Universe 참조가 기록되지 않았습니다. 후보가 0개였다는 뜻은 아닙니다.',
+  NO_REFERENCE: '당시 시장 후보 참조가 미기록입니다. 후보 수를 확인할 수 없습니다.',
   INVALID_REFERENCE:
-    '당시 Universe 연결 검증에 실패했습니다. 다른 분석의 후보로 대체하지 않습니다.',
-  VERIFIED: '당시 Universe 연결 검증 완료',
+    '당시 시장 후보 연결 검증에 실패했습니다. 다른 분석의 후보로 대체하지 않습니다.',
+  VERIFIED: '당시 시장 후보 연결 검증 완료',
 };
 const eligible = (value: boolean | null) => (value === null ? '미기록' : value ? '가능' : '불가');
 const labels: Record<(typeof metrics)[number], string> = {
@@ -61,7 +61,8 @@ function Frame({ frame }: { frame: Timeframe }) {
         {frame.timeframe} · {frame.trendLabel ?? '추세 미기록'}
       </h4>
       <p>
-        데이터 품질 {frame.dataQuality ?? '미기록'} · 봉 수 {frame.candleCount ?? '미기록'}
+        데이터 품질 {analysisDetailLabel('dataQuality', frame.dataQuality)} · 봉 수{' '}
+        {frame.candleCount ?? '미기록'}
       </p>
       {frame.invalidFields.length > 0 && (
         <p role="status">읽기 불가 필드: {frame.invalidFields.join(', ')}</p>
@@ -96,8 +97,8 @@ function CandidateFeatures({ candidate }: { candidate: Candidate }) {
     <div>
       <h3>{candidate.market} · 저장된 다중 시간봉</h3>
       <p>
-        데이터 품질 {candidate.features.dataQuality ?? '미기록'} · 읽기 품질{' '}
-        {candidate.features.projectionStatus}
+        데이터 품질 {analysisDetailLabel('dataQuality', candidate.features.dataQuality)} · 읽기 상태{' '}
+        {analysisDetailLabel('projection', candidate.features.projectionStatus)}
       </p>
       <p className="small text-muted">
         가격·이동평균·MACD·ATR 14는 {candidate.quoteAsset} 단위입니다. 저장된 지표를 표시합니다.
@@ -123,17 +124,17 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
           <>
             <Source data={data} />
             <p className="small text-muted">
-              후보의 BUY/SELL 가능 여부는 분석 당시 값입니다. 현재 주문 가능 여부가 아닙니다.
+              후보의 매수·매도 가능 여부는 분석 당시 값입니다. 현재 주문 가능 여부가 아닙니다.
             </p>
             <div className="table-scroll">
               <table className="data-table compact-table" aria-label="API 당시 후보">
                 <thead>
                   <tr>
                     <th>마켓</th>
-                    <th>출처</th>
+                    <th>선정 출처</th>
                     <th>순위 / 점수</th>
-                    <th>24h 거래대금</th>
-                    <th>BUY / SELL</th>
+                    <th>24시간 거래대금</th>
+                    <th>매수 / 매도</th>
                     <th>지표</th>
                   </tr>
                 </thead>
@@ -147,7 +148,7 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
                         )}
                         <div className="small mono">{c.id}</div>
                       </td>
-                      <td>{c.selectionSource}</td>
+                      <td>{analysisDetailLabel('candidateSource', c.selectionSource)}</td>
                       <td>
                         {c.rank ?? '미기록'} /{' '}
                         <span title={decimalText(c.score)}>{decimalSummary(c.score)}</span>
@@ -193,16 +194,14 @@ function Execution({ detail: d }: { detail: Detail }) {
   return (
     <section className="drawer-section">
       <h3>승인 · 주문 시도 · 체결 기록</h3>
-      <p>추천 상태: {analysisStatusLabel('recommendation', d.recommendation.status)}</p>
-      {d.recommendation.action === 'HOLD' && (
-        <p>HOLD는 정상적인 관망 판단입니다. 승인 요청이 필요하지 않습니다.</p>
-      )}
+      <p>추천 상태: {analysisDetailLabel('recommendation', d.recommendation.status)}</p>
+      {d.recommendation.action === 'HOLD' && <p>관망 판단은 승인 요청이 필요하지 않습니다.</p>}
       <h4>승인 기록</h4>
       {d.approvals.length ? (
         <ul>
           {d.approvals.map((a) => (
             <li key={a.id}>
-              승인 요청 {a.id} · {analysisStatusLabel('approval', a.status)} · 생성{' '}
+              승인 요청 {a.id} · {analysisDetailLabel('approval', a.status)} · 생성{' '}
               <Time value={a.createdAt} /> · 만료 <Time value={a.expiresAt} /> · 승인{' '}
               <Time value={a.approvedAt} /> · 거절 <Time value={a.rejectedAt} />
             </li>
@@ -216,8 +215,9 @@ function Execution({ detail: d }: { detail: Detail }) {
         <ul>
           {d.executionAttempts.map((a) => (
             <li key={a.id}>
-              시도 {a.id} · 승인 요청 {a.approvalRequestId} · {a.tradingMode} · {a.attemptNumber}회
-              · {analysisStatusLabel('attempt', a.status)} · {a.errorCode ?? '오류 코드 미기록'} ·{' '}
+              시도 {a.id} · 승인 요청 {a.approvalRequestId} ·{' '}
+              {analysisDetailLabel('executionMode', a.tradingMode)} · {a.attemptNumber}회 ·{' '}
+              {analysisDetailLabel('attempt', a.status)} · {a.errorCode ?? '오류 코드 미기록'} ·{' '}
               <Time value={a.attemptedAt} /> · 다음 재시도 <Time value={a.nextRetryAt} />
             </li>
           ))}
@@ -229,8 +229,10 @@ function Execution({ detail: d }: { detail: Detail }) {
       {o ? (
         <>
           <p>
-            주문 {o.id} · {o.tradingMode} · {o.side} · {o.orderType} ·{' '}
-            <span>{analysisStatusLabel('order', o.status)}</span>{' '}
+            주문 {o.id} · {analysisDetailLabel('executionMode', o.tradingMode)} ·{' '}
+            {analysisDetailLabel('orderSide', o.side)} ·{' '}
+            {analysisDetailLabel('orderType', o.orderType)} ·{' '}
+            <span>{analysisDetailLabel('order', o.status)}</span>{' '}
             {portfolioAvailable && (
               <Link
                 className="text-button"
@@ -250,7 +252,7 @@ function Execution({ detail: d }: { detail: Detail }) {
               ['실제 체결 수량', decimalText(o.executedQuantity)],
               ['실제 체결 금액 · 수수료 별도', moneyText(o.executedFundsKrw)],
               ['평균 체결가', decimalText(o.averageExecutionPrice)],
-              ['지불 수수료 · 원본 quote 단위', decimalText(o.paidFee)],
+              ['지불 수수료 · 원본 기준 통화 단위', decimalText(o.paidFee)],
               ['미체결 잔량', decimalText(o.remainingQuantity)],
               ['체결 건수', String(o.tradesCount ?? '미기록')],
             ].map(([label, value]) => (
@@ -289,15 +291,17 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
           <Source data={d} />
           <p>
             추천 {d.recommendation.id} · 분석 실행 {d.analysis.id} · {d.recommendation.market} ·{' '}
-            {d.recommendation.action}
+            {analysisDetailLabel('action', d.recommendation.action)}
           </p>
           <p>
             추천 시각 <Time value={d.recommendation.createdAt} /> · 모델{' '}
             {d.recommendation.aiModel ?? '미기록'}
           </p>
           <p className="break-all mono">
-            Pipeline: {d.analysis.pipelineRunId?.trim() || '미기록'} · {d.analysis.runType} ·{' '}
-            {d.analysis.tradingMode} · {d.analysis.status}
+            파이프라인 ID {d.analysis.pipelineRunId?.trim() || '미기록'} ·{' '}
+            {analysisDetailLabel('analysisType', d.analysis.runType)} ·{' '}
+            {analysisDetailLabel('analysisMode', d.analysis.tradingMode)} ·{' '}
+            {analysisDetailLabel('analysis', d.analysis.status)}
           </p>
           {operationsAvailable &&
             (d.analysis.runType === 'AI_RECOMMENDATION' && d.analysis.pipelineRunId?.trim() ? (
@@ -337,7 +341,7 @@ export default function AnalysisApiDetail({ reference }: { reference: DetailRefe
                 ? '해당 없음'
                 : decimalText(d.recommendedQuantity)}
             </p>
-            <p className="small text-muted">추천 당시 sizing이며 실제 주문·체결값과 구분합니다.</p>
+            <p className="small text-muted">추천 당시 산정값이며 실제 주문·체결값과 구분합니다.</p>
           </section>
           <Execution key={d.order?.id ?? 'no-order'} detail={d} />
           <MarketOutcomes detail={d} />

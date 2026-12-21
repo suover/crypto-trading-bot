@@ -551,7 +551,7 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
   await attempts.nth(2).getByRole('link').click();
   await expect(page).toHaveURL(/\/ai-analysis\?recommendation=4003$/);
   await expect(page.getByRole('dialog')).toContainText(
-    '추천 4003 · 분석 실행 14003 · KRW-XRP · HOLD',
+    '추천 4003 · 분석 실행 14003 · KRW-XRP · 관망',
   );
   await page.goto('/operations');
   const alerts = page.getByRole('table', { name: '내 운영 알림' });

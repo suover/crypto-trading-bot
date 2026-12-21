@@ -1,4 +1,34 @@
+const orderSides = { BUY: '매수', SELL: '매도' };
+const executionModes = { LIVE: '실거래(LIVE)', MOCK: '모의 거래(MOCK)' };
+
 const labels = {
+  action: { ...orderSides, HOLD: '관망' },
+  analysisType: { AI_RECOMMENDATION: 'AI 추천 분석', RECOMMENDATION: '규칙 기반 추천' },
+  analysisMode: { AI_APPROVAL: '사람 승인 모드', ...executionModes },
+  analysis: {
+    STARTED: '시작 기록 · 종료 미확인',
+    SUCCESS: '분석 성공',
+    FAILED: '분석 실패',
+  },
+  executionMode: executionModes,
+  orderSide: orderSides,
+  orderType: { MARKET: '시장가' },
+  candidateSource: {
+    RANKED: '순위로 선정',
+    HELD: '보유 자산으로 포함',
+    STATIC: '고정 목록에서 선정',
+  },
+  dataQuality: {
+    SUFFICIENT: '충분',
+    PARTIAL: '일부 구간만 충분',
+    INSUFFICIENT: '부족',
+    UNAVAILABLE: '사용 불가',
+  },
+  projection: {
+    COMPLETE: '저장 지표 읽기 정상',
+    PARTIAL: '일부 항목 읽기 불가',
+    UNAVAILABLE: '저장 지표 읽기 불가',
+  },
   recommendation: {
     CREATED: '추천 생성',
     HOLD: '관망',
@@ -44,7 +74,11 @@ const labels = {
   },
 } satisfies Record<string, Record<string, string>>;
 
-export function analysisStatusLabel(stage: keyof typeof labels, status: string): string {
-  const stageLabels: Readonly<Record<string, string>> = labels[stage];
-  return Object.hasOwn(stageLabels, status) ? stageLabels[status]! : '알 수 없는 상태';
+export function analysisStatusLabel(group: keyof typeof labels, status: string): string {
+  const groupLabels: Readonly<Record<string, string>> = labels[group];
+  return Object.hasOwn(groupLabels, status) ? groupLabels[status]! : '알 수 없는 상태';
+}
+
+export function analysisDetailLabel(group: keyof typeof labels, value: string | null): string {
+  return value?.trim() ? analysisStatusLabel(group, value) : '미기록';
 }

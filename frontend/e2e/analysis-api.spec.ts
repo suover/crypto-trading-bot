@@ -49,13 +49,19 @@ test('authenticated API, server filters/pages and historical detail with no demo
   await page.getByRole('button', { name: `${analysisBigId} 추천 상세` }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('실거래 체결 확인 (미체결 잔량 취소)')).toBeVisible();
-  await dialog.getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true }).click();
+  const timeframePanel = dialog.locator('details').filter({
+    has: page.getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true }),
+  });
+  await timeframePanel.locator('summary').click();
   await dialog.getByText('당시 후보 보기', { exact: true }).click();
   await expect(dialog.getByRole('table', { name: 'API 당시 후보' })).toBeVisible();
   await expect(
+    timeframePanel.getByText('데이터 품질 일부 구간만 충분 · 읽기 상태 저장 지표 읽기 정상'),
+  ).toBeVisible();
+  await expect(
     dialog.getByTitle('71.1234567890123456789012345678', { exact: true }).first(),
   ).toHaveText('71.12');
-  await expect(dialog.getByText('HELD', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('보유 자산으로 포함', { exact: true })).toBeVisible();
   await expect(dialog.getByText('DETAIL VIEW · DEMO')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: `${analysisBigId} 추천 상세` })).toBeFocused();
@@ -381,6 +387,26 @@ for (const width of [375, 1440]) {
   test(`API ${width}px dark/light, keyboard and no page overflow`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await page.route(`**/recommendations/${analysisBigId}`, (route) =>
+      route.fulfill({
+        json: {
+          ...analysisDetail,
+          analysis: { ...analysisDetail.analysis, runType: 'AI_RECOMMENDATION' },
+          selectedCandidate: {
+            ...analysisCandidate,
+            features: {
+              ...analysisCandidate.features,
+              projectionStatus: 'PARTIAL',
+              timeframes: analysisCandidate.features.timeframes.map((frame) =>
+                frame.timeframe === '1d'
+                  ? { ...frame, dataQuality: null, invalidFields: ['data_quality'] }
+                  : frame,
+              ),
+            },
+          },
+        },
+      }),
+    );
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/ai-analysis');
     await expect(page.getByRole('table', { name: 'API AI 추천' })).toBeVisible();
@@ -393,6 +419,14 @@ for (const width of [375, 1440]) {
     const market = page.getByRole('button', { name: `KRW-BTC · 추천 ${analysisBigId} 보기` });
     await market.click();
     const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByText(`추천 ${analysisBigId} · 분석 실행 6001 · KRW-BTC · 매수`),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('파이프라인 ID pipeline-5001 · AI 추천 분석 · 사람 승인 모드 · 분석 성공'),
+    ).toBeVisible();
+    await expect(dialog.getByText(/주문 9701 · 실거래\(LIVE\) · 매수 · 시장가/)).toBeVisible();
+    await expect(dialog.getByText(/모델 fixture-model/)).toBeVisible();
     const mainHeadings = dialog.getByRole('heading', { level: 3 }).filter({
       hasText: /^(최종 판단 사유|승인 · 주문 시도 · 체결 기록|추천 이후 시장 변화)/,
     });
@@ -403,7 +437,10 @@ for (const width of [375, 1440]) {
     ]);
     const frameToggle = dialog.getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true });
     const candidatesToggle = dialog.getByText('당시 후보 보기', { exact: true });
-    const frame = dialog.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' });
+    const timeframePanel = dialog.locator('details').filter({
+      has: page.getByText('추천 대상 KRW-BTC 시간봉 지표 보기', { exact: true }),
+    });
+    const frame = timeframePanel.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' });
     const candidates = dialog.getByRole('table', { name: 'API 당시 후보' });
     await expect(frameToggle).toBeVisible();
     await expect(candidatesToggle).toBeVisible();
@@ -415,7 +452,12 @@ for (const width of [375, 1440]) {
 
     await frameToggle.press('Enter');
     await expect(frame).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: '15m · 상승 우위' })).toBeVisible();
+    await expect(
+      timeframePanel.getByText('데이터 품질 일부 구간만 충분 · 읽기 상태 일부 항목 읽기 불가'),
+    ).toBeVisible();
+    await expect(timeframePanel.getByRole('heading', { name: '15m · 상승 우위' })).toBeVisible();
+    await expect(timeframePanel.getByText('데이터 품질 충분 · 봉 수 50')).toBeVisible();
+    await expect(timeframePanel.getByText('데이터 품질 미기록 · 봉 수 3')).toBeVisible();
     await frame.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('analysis-timeframes-expanded.png') });
     await frameToggle.press('Enter');
@@ -423,6 +465,9 @@ for (const width of [375, 1440]) {
 
     await candidatesToggle.click();
     await expect(candidates).toBeVisible();
+    await expect(candidates.getByRole('columnheader', { name: '매수 / 매도' })).toBeVisible();
+    await expect(candidates.getByText('순위로 선정', { exact: true })).toBeVisible();
+    await expect(candidates.getByText('보유 자산으로 포함', { exact: true })).toBeVisible();
     await expect(
       candidates.getByRole('row').filter({ hasText: 'KRW-BTC' }).getByText('추천 대상'),
     ).toBeVisible();

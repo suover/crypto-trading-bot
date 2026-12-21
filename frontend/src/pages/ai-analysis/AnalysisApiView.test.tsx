@@ -194,7 +194,7 @@ describe('AI Analysis local read view', () => {
     expect(within(dialog).getAllByTitle('71.1234567890123456789012345678')[0]).toHaveTextContent(
       '71.12',
     );
-    expect(within(dialog).getByText('HELD')).toBeInTheDocument();
+    expect(within(dialog).getByText('보유 자산으로 포함')).toBeInTheDocument();
     expect(within(dialog).getByText('불가 / 가능')).toBeInTheDocument();
     expect(within(dialog).getByText(/추천 수량 0.0000000001/)).toBeInTheDocument();
     expect(
@@ -237,8 +237,8 @@ describe('AI Analysis local read view', () => {
   );
   it('does not fetch candidates for HOLD without a verified universe', async () => {
     setup('/ai-analysis?recommendation=2');
-    await screen.findByText('HOLD는 정상적인 관망 판단입니다. 승인 요청이 필요하지 않습니다.');
-    expect(screen.getByText(/당시 Universe 참조가 기록되지/)).toBeInTheDocument();
+    await screen.findByText('관망 판단은 승인 요청이 필요하지 않습니다.');
+    expect(screen.getByText(/당시 시장 후보 참조가 미기록/)).toBeInTheDocument();
     expect(requests.some((r) => r.includes('/candidates'))).toBe(false);
   });
   it('renders reason as text, preserves UNKNOWN and rejects malformed data', async () => {
@@ -249,6 +249,13 @@ describe('AI Analysis local read view', () => {
           ? json({})
           : json({
               ...analysisDetail,
+              analysis: {
+                ...analysisDetail.analysis,
+                pipelineRunId: null,
+                runType: 'RECOMMENDATION',
+                tradingMode: ' ',
+                status: 'FUTURE_ANALYSIS_STATUS',
+              },
               finalDecisionReason: '<img src=x onerror=alert(1)>',
               universe: {
                 status: 'INVALID_REFERENCE',
@@ -259,6 +266,14 @@ describe('AI Analysis local read view', () => {
               approvals: [{ ...analysisDetail.approvals[0], status: 'FUTURE_APPROVAL_STATUS' }],
               executionAttempts: [
                 { ...analysisDetail.executionAttempts[0], status: 'RETRYABLE_FAILED' },
+                {
+                  ...analysisDetail.executionAttempts[0],
+                  id: '9602',
+                  orderLogId: null,
+                  tradingMode: 'MOCK',
+                  attemptNumber: 2,
+                  errorCode: 'FIXTURE_SAFE_CODE',
+                },
               ],
               order: {
                 ...analysisDetail.order,
@@ -274,8 +289,13 @@ describe('AI Analysis local read view', () => {
     expect(screen.getByText('실거래 결과 미확정', { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/실행 실패 · 재시도 가능/)).toBeInTheDocument();
     expect(screen.getByText(/승인 요청 9501 · 알 수 없는 상태/)).toBeInTheDocument();
+    expect(
+      screen.getByText('파이프라인 ID 미기록 · 규칙 기반 추천 · 미기록 · 알 수 없는 상태'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/모의 거래\(MOCK\).*FIXTURE_SAFE_CODE/)).toBeInTheDocument();
     expect(screen.queryByText(/FUTURE_APPROVAL_STATUS/)).not.toBeInTheDocument();
-    expect(screen.getByText(/당시 Universe 연결 검증에 실패/)).toBeInTheDocument();
+    expect(screen.queryByText(/FUTURE_ANALYSIS_STATUS/)).not.toBeInTheDocument();
+    expect(screen.getByText(/당시 시장 후보 연결 검증에 실패/)).toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
   });
   it('cancels pending detail on navigation and never mixes earlier responses', async () => {
@@ -298,7 +318,7 @@ describe('AI Analysis local read view', () => {
     const { navigate } = setup(`/ai-analysis?recommendation=${analysisBigId}`);
     await waitFor(() => expect(oldSignal).toBeDefined());
     navigate('/ai-analysis?recommendation=2');
-    await screen.findByText('HOLD는 정상적인 관망 판단입니다. 승인 요청이 필요하지 않습니다.');
+    await screen.findByText('관망 판단은 승인 요청이 필요하지 않습니다.');
     expect(oldSignal?.aborted).toBe(true);
     await act(async () => {
       finish?.(json({ ...analysisDetail, finalDecisionReason: 'OLD PRIVATE REASON' }));
