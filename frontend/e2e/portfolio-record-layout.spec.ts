@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { analysisDetail, analysisPage } from '../src/test/analysis-api-fixtures';
 import { observedAt, overviewPositions, overviewScope } from '../src/test/overview-api-fixtures';
+import { expectRecordTableLayout } from './record-table-layout';
 
 const order = {
   ...analysisDetail.order,
@@ -205,12 +206,37 @@ for (const width of [375, 1440]) {
 
     await open.click();
     const drawer = page.getByRole('dialog', { name: `주문 ${order.id} 체결 상세` });
-    await expect(drawer.getByRole('table', { name: 'FIFO 매수 주문별 근거' })).toContainText(
-      '0.00017원',
-    );
-    await expect(drawer.getByRole('table', { name: '개별 체결 내역' })).toContainText(
-      '1,500.123456789원',
-    );
+    const matches = drawer.getByRole('table', { name: 'FIFO 매수 주문별 근거' });
+    const fills = drawer.getByRole('table', { name: '개별 체결 내역' });
+    await expectRecordTableLayout(matches, narrow);
+    await expectRecordTableLayout(fills, narrow);
+    await expect(matches.getByRole('columnheader')).toHaveText([
+      '매수 주문 · 기록 시각',
+      '매칭 수량',
+      '배분 매수 원가',
+      '배분 매도 순액',
+      '실현손익',
+    ]);
+    await expect(fills.getByRole('columnheader')).toHaveText([
+      '원장 기록 시각 · KST',
+      '체결 수량',
+      '체결가 · KRW',
+      '체결 금액',
+    ]);
+    const matchRow = matches.locator('tbody tr').first();
+    const fillRow = fills.locator('tbody tr').first();
+    const matchingPnl = matchRow.getByText('0.00017원', { exact: true });
+    const fillAmount = fillRow.getByText('1,500.123456789원', { exact: true });
+    const fillPrice = fillRow.getByRole('cell').nth(2);
+    await expectVisibleFields(matchRow, matchingPnl, matchRow.getByRole('cell').nth(1));
+    await matches.screenshot({ path: testInfo.outputPath('fifo-match-detail.png') });
+    await expectVisibleFields(fillRow, fillPrice, fillAmount);
+    if (narrow) {
+      expect((await fillPrice.boundingBox())!.y).toBeLessThan(
+        (await fillRow.locator('time').boundingBox())!.y,
+      );
+    }
+    await fills.screenshot({ path: testInfo.outputPath('order-fill-detail.png') });
     await expect(drawer.getByText('0.00030504', { exact: true })).toBeVisible();
     await drawer.getByRole('button', { name: '닫기' }).click();
     await expect(drawer).toHaveCount(0);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { EmptyState } from '@/components/common';
+import { EmptyState, MobileRecordLabel } from '@/components/common';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneyText, valueTone } from '@/lib/overview-format';
@@ -57,12 +57,12 @@ export function FifoMatchDetails({ sell, scope }: { sell: RealizedSell; scope: S
                 <>
                   {data.items.length > 0 ? (
                     <div
-                      className="table-scroll"
+                      className="table-scroll record-table-scroll"
                       role="region"
                       aria-label="매수 주문별 매칭 내역"
                       tabIndex={0}
                     >
-                      <table className="data-table compact-table">
+                      <table className="data-table compact-table record-table" role="table">
                         <caption className="sr-only">FIFO 매수 주문별 근거</caption>
                         <thead>
                           <tr>
@@ -81,10 +81,10 @@ export function FifoMatchDetails({ sell, scope }: { sell: RealizedSell; scope: S
                             </th>
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody role="rowgroup">
                           {data.items.map((match) => (
-                            <tr key={match.id}>
-                              <th scope="row">
+                            <tr key={match.id} role="row">
+                              <th scope="row" role="rowheader" className="record-primary">
                                 <Link
                                   className="text-button"
                                   to={linkedOrderPath(match.id)}
@@ -97,16 +97,27 @@ export function FifoMatchDetails({ sell, scope }: { sell: RealizedSell; scope: S
                                   <Time value={match.buyRecordedAt} />
                                 </span>
                               </th>
-                              <td className="numeric">{decimalText(match.matchedQuantity)}</td>
-                              <td className="numeric">{moneyText(match.buyCostBasisKrw)}</td>
-                              <td className="numeric">
-                                {moneyText(match.sellNetProceedsKrw)}
+                              <td role="cell" className="numeric">
+                                <MobileRecordLabel>매칭 수량</MobileRecordLabel>
+                                <span>{decimalText(match.matchedQuantity)}</span>
+                              </td>
+                              <td role="cell" className="numeric record-priority">
+                                <MobileRecordLabel>배분 매수 원가</MobileRecordLabel>
+                                <span>{moneyText(match.buyCostBasisKrw)}</span>
+                              </td>
+                              <td role="cell" className="numeric record-priority">
+                                <MobileRecordLabel>배분 매도 순액</MobileRecordLabel>
+                                <span>{moneyText(match.sellNetProceedsKrw)}</span>
                                 <span className="table-subtext">
                                   매도 수수료 {moneyText(match.sellFeeKrw)}
                                 </span>
                               </td>
-                              <td className={`numeric ${valueTone(match.realizedPnlKrw)}`}>
-                                {moneyText(match.realizedPnlKrw)}
+                              <td
+                                role="cell"
+                                className={`numeric record-primary ${valueTone(match.realizedPnlKrw)}`}
+                              >
+                                <MobileRecordLabel>실현손익</MobileRecordLabel>
+                                <span>{moneyText(match.realizedPnlKrw)}</span>
                               </td>
                             </tr>
                           ))}

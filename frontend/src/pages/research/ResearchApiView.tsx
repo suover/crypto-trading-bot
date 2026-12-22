@@ -8,7 +8,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { EmptyState, MetricCard, Panel, SectionHeading } from '@/components/common';
+import {
+  EmptyState,
+  MetricCard,
+  MobileRecordLabel,
+  Panel,
+  SectionHeading,
+} from '@/components/common';
 import {
   researchApiKey,
   useResearchSummary,
@@ -248,8 +254,8 @@ function Candidates() {
             {data.items.length === 0 ? (
               <EmptyState title="조회된 후보가 없습니다" />
             ) : (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div className="table-scroll record-table-scroll">
+                <table className="data-table record-table" role="table">
                   <caption className="sr-only">API 연구 후보 목록</caption>
                   <thead>
                     <tr>
@@ -270,10 +276,10 @@ function Candidates() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {data.items.map((c) => (
-                      <tr key={c.id}>
-                        <th scope="row">
+                      <tr key={c.id} role="row">
+                        <th scope="row" role="rowheader" className="record-primary record-wide">
                           <button
                             type="button"
                             className="text-button"
@@ -282,14 +288,28 @@ function Candidates() {
                             {c.policyName}
                           </button>
                         </th>
-                        <td>{c.id}</td>
-                        <td>
+                        <td role="cell">
+                          <MobileRecordLabel>후보 ID</MobileRecordLabel>
+                          <span>{c.id}</span>
+                        </td>
+                        <td role="cell">
+                          <MobileRecordLabel>등록 시각 · KST</MobileRecordLabel>
                           <Time value={c.registeredAt} />
                         </td>
-                        <td>{c.exchange}</td>
-                        <td>{c.quoteAsset}</td>
-                        <td>{c.effectiveTopN}</td>
-                        <td>
+                        <td role="cell">
+                          <MobileRecordLabel>거래소</MobileRecordLabel>
+                          <span>{c.exchange}</span>
+                        </td>
+                        <td role="cell">
+                          <MobileRecordLabel>기준통화</MobileRecordLabel>
+                          <span>{c.quoteAsset}</span>
+                        </td>
+                        <td role="cell">
+                          <MobileRecordLabel>Top N</MobileRecordLabel>
+                          <span>{c.effectiveTopN}</span>
+                        </td>
+                        <td role="cell" className="record-priority">
+                          <MobileRecordLabel>검증 결과</MobileRecordLabel>
                           {c.gateStatus && c.gateEvaluatedAt ? (
                             <>
                               <GateOutcome status={c.gateStatus} />
@@ -302,8 +322,11 @@ function Candidates() {
                             <span className="text-muted">평가 기록 없음</span>
                           )}
                         </td>
-                        <td>{c.shadowEnrolled ? '등록됨' : '미등록'}</td>
-                        <td>
+                        <td role="cell" className="record-priority">
+                          <MobileRecordLabel>Shadow 등록 상태</MobileRecordLabel>
+                          <span>{c.shadowEnrolled ? '등록됨' : '미등록'}</span>
+                        </td>
+                        <td role="cell" className="record-action record-wide">
                           <Button
                             variant="ghost"
                             aria-label={c.policyName + ' API 상세보기'}
@@ -386,8 +409,8 @@ function Snapshots() {
             {data.items.length === 0 ? (
               <EmptyState title="저장된 스냅샷이 없습니다" />
             ) : (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div className="table-scroll record-table-scroll">
+                <table className="data-table record-table" role="table">
                   <caption className="sr-only">Replay 스냅샷 목록</caption>
                   <thead>
                     <tr>
@@ -405,22 +428,36 @@ function Snapshots() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {data.items.map((s) => (
-                      <tr key={s.id}>
-                        <th scope="row">
+                      <tr key={s.id} role="row">
+                        <th scope="row" role="rowheader" className="record-primary">
+                          <MobileRecordLabel>스냅샷 ID</MobileRecordLabel>
                           {s.id}
                           <div>
                             <ReplayWeightsButton snapshot={s} />
                           </div>
                         </th>
-                        <td>
+                        <td role="cell" className="record-wide">
+                          <MobileRecordLabel>관측 시각 · KST</MobileRecordLabel>
                           <Time value={s.capturedAt} />
                         </td>
-                        <td>{s.researchCandidateCount}</td>
-                        <td>{s.prefilterCandidateCount}</td>
-                        <td>{s.rankedCandidateCount}</td>
-                        <td>{s.finalCandidateCount}</td>
+                        <td role="cell">
+                          <MobileRecordLabel>전체 후보</MobileRecordLabel>
+                          <span>{s.researchCandidateCount}</span>
+                        </td>
+                        <td role="cell">
+                          <MobileRecordLabel>유동성 선별</MobileRecordLabel>
+                          <span>{s.prefilterCandidateCount}</span>
+                        </td>
+                        <td role="cell">
+                          <MobileRecordLabel>순위 산정</MobileRecordLabel>
+                          <span>{s.rankedCandidateCount}</span>
+                        </td>
+                        <td role="cell" className="record-priority">
+                          <MobileRecordLabel>최종 선정</MobileRecordLabel>
+                          <span>{s.finalCandidateCount}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,6 +1,7 @@
 import { MarketOutcomes } from './MarketOutcomes';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { MobileRecordLabel } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useAnalysisDetail, useAnalysisCandidates } from '@/hooks/use-analysis-api';
 import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
@@ -126,34 +127,43 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
             <p className="small text-muted">
               후보의 매수·매도 가능 여부는 분석 당시 값입니다. 현재 주문 가능 여부가 아닙니다.
             </p>
-            <div className="table-scroll">
-              <table className="data-table compact-table" aria-label="API 당시 후보">
+            <div className="table-scroll record-table-scroll">
+              <table
+                className="data-table compact-table record-table"
+                aria-label="API 당시 후보"
+                role="table"
+              >
                 <thead>
                   <tr>
-                    <th>마켓</th>
-                    <th>선정 출처</th>
-                    <th>순위 / 점수</th>
-                    <th>24시간 거래대금</th>
-                    <th>매수 / 매도</th>
-                    <th>지표</th>
+                    <th scope="col">마켓</th>
+                    <th scope="col">선정 출처</th>
+                    <th scope="col">순위 / 점수</th>
+                    <th scope="col">24시간 거래대금</th>
+                    <th scope="col">매수 / 매도</th>
+                    <th scope="col">지표</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.items.map((c) => (
-                    <tr key={c.id}>
-                      <td>
-                        {c.market}
+                    <tr key={c.id} role="row">
+                      <td role="cell" className="record-primary">
+                        <span>{c.market}</span>
                         {c.id === detail.universe.selectedCandidateId && (
                           <strong className="table-subtext">추천 대상</strong>
                         )}
                         <div className="small mono">{c.id}</div>
                       </td>
-                      <td>{analysisDetailLabel('candidateSource', c.selectionSource)}</td>
-                      <td>
+                      <td role="cell">
+                        <MobileRecordLabel>선정 출처</MobileRecordLabel>
+                        <span>{analysisDetailLabel('candidateSource', c.selectionSource)}</span>
+                      </td>
+                      <td role="cell" className="record-priority">
+                        <MobileRecordLabel>순위 / 점수</MobileRecordLabel>
                         {c.rank ?? '미기록'} /{' '}
                         <span title={decimalText(c.score)}>{decimalSummary(c.score)}</span>
                       </td>
-                      <td>
+                      <td role="cell">
+                        <MobileRecordLabel>24시간 거래대금</MobileRecordLabel>
                         {c.quoteAsset === 'KRW' ? (
                           <span title={moneyText(c.quoteTradeValue24h)}>
                             {moneySummary(c.quoteTradeValue24h)}
@@ -166,10 +176,13 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
                           </span>
                         )}
                       </td>
-                      <td>
-                        {eligible(c.buyEligible)} / {eligible(c.sellEligible)}
+                      <td role="cell">
+                        <MobileRecordLabel>매수 / 매도</MobileRecordLabel>
+                        <span>
+                          {eligible(c.buyEligible)} / {eligible(c.sellEligible)}
+                        </span>
                       </td>
-                      <td>
+                      <td role="cell" className="record-action record-wide">
                         <details>
                           <summary>{c.market} 지표 보기</summary>
                           <CandidateFeatures candidate={c} />

@@ -9,6 +9,7 @@ import {
   analysisPage,
 } from '../src/test/analysis-api-fixtures';
 import { overviewFixtureResponse, overviewScope } from '../src/test/overview-api-fixtures';
+import { expectRecordTableLayout } from './record-table-layout';
 
 async function expectRecommendationListLayout({
   table,
@@ -660,15 +661,35 @@ for (const width of [375, 1440]) {
     await expect(candidates.getByRole('columnheader', { name: '매수 / 매도' })).toBeVisible();
     await expect(candidates.getByText('순위로 선정', { exact: true })).toBeVisible();
     await expect(candidates.getByText('보유 자산으로 포함', { exact: true })).toBeVisible();
-    await expect(
-      candidates.getByRole('row').filter({ hasText: 'KRW-BTC' }).getByText('추천 대상'),
-    ).toBeVisible();
+    const selected = candidates
+      .getByRole('row')
+      .filter({ has: page.getByText('추천 대상', { exact: true }) });
+    const featuresToggle = selected.getByText('KRW-BTC 지표 보기', { exact: true });
+    const features = selected.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' });
+    await expectRecordTableLayout(candidates, width === 375);
+    await selected.scrollIntoViewIfNeeded();
+    await expect(selected.getByText('추천 대상', { exact: true })).toBeInViewport();
+    await expect(featuresToggle).toBeInViewport();
+    if (width === 375) {
+      const cells = selected.getByRole('cell');
+      expect((await cells.nth(2).boundingBox())!.y).toBeLessThan(
+        (await cells.nth(1).boundingBox())!.y,
+      );
+      expect((await featuresToggle.boundingBox())!.y).toBeLessThan(
+        (await cells.nth(1).boundingBox())!.y,
+      );
+    }
     await expect(candidates.getByText('추천 대상', { exact: true })).toHaveCount(1);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
     await candidates.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('analysis-candidates-expanded.png') });
+    await featuresToggle.click();
+    await expect(features).toBeVisible();
+    await expectRecordTableLayout(candidates, width === 375);
+    await featuresToggle.click();
+    await expect(features).toBeHidden();
     await candidatesToggle.click();
     await expect(candidates).toBeHidden();
     await page.keyboard.press('Escape');

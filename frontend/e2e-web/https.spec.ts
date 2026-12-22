@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectRecordTableLayout } from '../e2e/record-table-layout';
 import { orderPageFixture } from './order-page-fixture';
 
 async function verifyPerformanceCashFlows(page: Page) {
@@ -1060,7 +1061,7 @@ for (const flow of [
       await trigger.click();
       const order = page.getByRole('dialog', { name: `주문 ${flow.order} 체결 상세` });
       const orderFills = order.getByRole('table', { name: '개별 체결 내역' });
-      await expect(orderFills).toBeVisible();
+      await expectRecordTableLayout(orderFills, flow.width === 375);
       const initialFills = await orderFills.locator('tbody tr').allTextContents();
       const link = order.getByRole('link', { name: '이 주문의 AI 추천 보기' });
       await expect(link).toHaveAttribute('href', `/ai-analysis?recommendation=${flow.rec}`);
@@ -1069,7 +1070,7 @@ for (const flow of [
       await expect(recommendation).toContainText(`추천 ${flow.rec} · 분석 실행`);
       await recommendation.locator('summary').filter({ hasText: '개별 체결 내역 보기' }).click();
       const fills = recommendation.getByRole('table', { name: '개별 체결 내역' });
-      await expect(fills).toBeVisible();
+      await expectRecordTableLayout(fills, flow.width === 375);
       await fills.scrollIntoViewIfNeeded();
       const close = recommendation.getByRole('button', { name: '닫기', exact: true });
       await expect(close).toBeInViewport({ ratio: 1 });

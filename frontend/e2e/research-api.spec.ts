@@ -8,6 +8,7 @@ import {
   snapshotSignature,
   snapshotStoredAt,
 } from '../src/test/research-api-fixtures';
+import { expectRecordTableLayout } from './record-table-layout';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
@@ -163,13 +164,22 @@ for (const width of [375, 1440]) {
     const row = table
       .getByRole('row')
       .filter({ has: page.getByRole('button', { name: openerName }) });
-    await expect(row.getByRole('cell')).toHaveText(['2026.01.01 09:00 KST', '20', '10', '7', '8']);
+    await expect(row.getByRole('cell')).toHaveCount(5);
+    for (const [index, value] of ['2026.01.01 09:00 KST', '20', '10', '7', '8'].entries()) {
+      await expect(row.getByRole('cell').nth(index)).toHaveAccessibleName(value);
+    }
+    await expectRecordTableLayout(table, width === 375);
     await expect(table).not.toContainText(snapshotSignature);
     await expect(row.locator('time')).toHaveAttribute('datetime', at);
     const finalCount = row.getByRole('cell', { name: '8', exact: true });
-    await finalCount.scrollIntoViewIfNeeded();
+    await row.scrollIntoViewIfNeeded();
     await expect(finalCount).toBeInViewport({ ratio: 0.95 });
-    await rowButton.scrollIntoViewIfNeeded();
+    await expect(rowButton).toBeInViewport({ ratio: 0.95 });
+    if (width === 375) {
+      expect((await finalCount.boundingBox())!.y).toBeLessThan(
+        (await row.locator('time').boundingBox())!.y,
+      );
+    }
     await page.screenshot({ path: testInfo.outputPath(`replay-snapshot-list-${width}.png`) });
     await rowButton.click();
     const replay = page.getByRole('dialog', { name: 'Replay 스냅샷 가중치' });
@@ -239,8 +249,23 @@ test('session-selected API, server filters and pages, exact detail and session r
   await expect(page.getByRole('heading', { name: '상위 7개 후보 기준' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '상위 5개 후보 기준' })).toBeVisible();
   await expect(page.getByText(/후보 상세에서 저장된 검증 근거/)).toBeVisible();
+  const secondPageId = String(BigInt(bigId) + 20n);
+  await page.route('**/api/v1/research/candidates/' + secondPageId, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: detailBody.replace(bigId, secondPageId),
+    }),
+  );
+  await page.getByLabel('후보 정렬').selectOption('id,asc');
   await page.getByRole('button', { name: '다음 후보 페이지' }).click();
-  await expect(page.getByText('API Policy 20', { exact: true })).toBeVisible();
+  const secondPageOpener = page.getByRole('button', { name: 'API Policy 20 API 상세보기' });
+  await secondPageOpener.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('0.123456789123456789', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '닫기' }).click();
+  await expect(secondPageOpener).toBeFocused();
+  await expect(page.getByRole('navigation', { name: '후보 페이지 이동' })).toContainText('2 / 2');
+  await expect(page.getByLabel('후보 정렬')).toHaveValue('id,asc');
   await page.getByLabel('정책명 검색').fill('test & policy');
   await page.getByLabel('등록 시작 · KST').fill('2026-01-01T09:00');
   await page.getByLabel('등록 종료 · KST').fill('2026-01-02T09:00');
@@ -254,7 +279,6 @@ test('session-selected API, server filters and pages, exact detail and session r
   await expect.poll(() => urls.at(-1)).toContain('sort=id%2Casc');
   const opener = page.getByRole('button', { name: 'API Policy API 상세보기', exact: true });
   await opener.click();
-  const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('0.123456789123456789', { exact: true })).toBeVisible();
   await expect(dialog.getByText('저장된 당시 Gate Status')).toBeVisible();
   expect(urls.some((url) => url.endsWith('/candidates/' + bigId))).toBe(true);
@@ -384,7 +408,19 @@ for (const width of [375, 1440]) {
       const unrecorded = candidateRow('API Policy 2');
       await expect(unrecorded).toContainText('미등록');
       await expect(unrecorded).toContainText('평가 기록 없음');
-      await page.getByRole('button', { name: 'API Policy 1', exact: true }).click();
+      await expectRecordTableLayout(candidates, width === 375);
+      const openEvaluated = evaluated.getByRole('button', { name: 'API Policy 1 API 상세보기' });
+      await evaluated.scrollIntoViewIfNeeded();
+      await expect(evaluated.getByText('전략 후보 기준 미달', { exact: true })).toBeInViewport();
+      await expect(openEvaluated).toBeInViewport();
+      if (width === 375) {
+        const status = evaluated.getByRole('cell').filter({ hasText: '전략 후보 기준 미달' });
+        expect((await status.boundingBox())!.y).toBeLessThan(
+          (await evaluated.getByText(id, { exact: true }).boundingBox())!.y,
+        );
+      }
+      await page.screenshot({ path: testInfo.outputPath('research-candidate-list.png') });
+      await openEvaluated.click();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
       await expect(dialog.getByText('마지막 저장 평가', { exact: false })).toBeVisible();
@@ -497,6 +533,7 @@ for (const width of [375, 1440]) {
       await passedToggle.click();
       await expect(passedTable).toBeHidden();
       await page.keyboard.press('Escape');
+      await expect(openEvaluated).toBeFocused();
       await page.getByRole('button', { name: 'API Policy 2', exact: true }).click();
       await expect(dialog.getByText('저장된 검증 근거가 없습니다.')).toBeVisible();
       await expect(dialog.getByText('전략 후보 기준 미달')).toHaveCount(0);

@@ -166,6 +166,14 @@ const statuses: Record<string, { label: string; tone: string }> = {
   HELD: { label: 'HELD', tone: 'neutral' },
 };
 
+export function MobileRecordLabel({ children }: { children: string }) {
+  return (
+    <span className="mobile-record-label" aria-hidden="true">
+      {children}
+    </span>
+  );
+}
+
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const entry = statuses[status] ?? { label: status, tone: 'neutral' };
   return (

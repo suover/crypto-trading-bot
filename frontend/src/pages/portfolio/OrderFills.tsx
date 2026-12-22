@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { EmptyState } from '@/components/common';
+import { EmptyState, MobileRecordLabel } from '@/components/common';
 import { accountReadOptions } from '@/hooks/use-overview-api';
 import { decimalText, moneyText } from '@/lib/overview-format';
 import { Pages, QueryContent, Time } from '@/pages/overview/api-components';
@@ -9,6 +9,7 @@ import type { Scope } from '@/types/overview-api';
 
 export function OrderFills({ orderId, scope }: { orderId: string; scope: Scope }) {
   const [page, setPage] = useState(0);
+  const priceLabel = `체결가 · ${scope.quoteAsset}`;
   const fills = useQuery({
     ...accountReadOptions,
     queryKey: ['portfolio-api', 'fills', scope, orderId, page],
@@ -19,26 +20,42 @@ export function OrderFills({ orderId, scope }: { orderId: string; scope: Scope }
       {(data) => (
         <>
           {data.items.length > 0 ? (
-            <div className="table-scroll">
-              <table className="data-table">
+            <div className="table-scroll record-table-scroll">
+              <table className="data-table record-table" role="table">
                 <caption className="sr-only">개별 체결 내역</caption>
                 <thead>
                   <tr>
-                    <th>원장 기록 시각 · KST</th>
-                    <th className="numeric">체결 수량</th>
-                    <th className="numeric">체결가 · {scope.quoteAsset}</th>
-                    <th className="numeric">체결 금액</th>
+                    <th scope="col">원장 기록 시각 · KST</th>
+                    <th scope="col" className="numeric">
+                      체결 수량
+                    </th>
+                    <th scope="col" className="numeric">
+                      {priceLabel}
+                    </th>
+                    <th scope="col" className="numeric">
+                      체결 금액
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.items.map((fill) => (
-                    <tr key={fill.id}>
-                      <td>
+                    <tr key={fill.id} role="row">
+                      <td role="cell">
+                        <MobileRecordLabel>원장 기록 시각 · KST</MobileRecordLabel>
                         <Time value={fill.recordedAt} />
                       </td>
-                      <td className="numeric">{decimalText(fill.quantity)}</td>
-                      <td className="numeric">{decimalText(fill.price)}</td>
-                      <td className="numeric">{moneyText(fill.fundsKrw)}</td>
+                      <td role="cell" className="numeric">
+                        <MobileRecordLabel>체결 수량</MobileRecordLabel>
+                        <span>{decimalText(fill.quantity)}</span>
+                      </td>
+                      <td role="cell" className="numeric record-primary">
+                        <MobileRecordLabel>{priceLabel}</MobileRecordLabel>
+                        <span>{decimalText(fill.price)}</span>
+                      </td>
+                      <td role="cell" className="numeric record-primary">
+                        <MobileRecordLabel>체결 금액</MobileRecordLabel>
+                        <span>{moneyText(fill.fundsKrw)}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

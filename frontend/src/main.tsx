@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { DemoScenarioProvider } from '@/hooks/DemoScenarioProvider';
 import { App } from '@/app/App';
 import '@/styles/index.css';
+import '@/styles/mobile-record-table.css';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: false } },
