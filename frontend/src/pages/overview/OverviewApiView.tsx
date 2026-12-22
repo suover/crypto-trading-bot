@@ -268,8 +268,8 @@ function PerformanceHistoryRow({ entry }: { entry: Performance }) {
   ] as const;
   return (
     <>
-      <tr>
-        <td>
+      <tr role="row" className="overview-performance-row">
+        <td role="cell">
           <Time value={entry.periodEndAt} />
           <span className="table-subtext mono">{entry.portfolioSnapshotId}</span>
           <button
@@ -283,23 +283,37 @@ function PerformanceHistoryRow({ entry }: { entry: Performance }) {
             <ChevronDown size={13} aria-hidden="true" />
           </button>
         </td>
-        <td>
+        <td role="cell">
           <StatusBadge status={entry.performanceStatus} />
           <span className="table-subtext overview-performance-reason">
             {performanceReason(entry, entry.returnMethod)}
           </span>
         </td>
-        <td className="numeric" title={percentText(entry.periodReturnPercentage)}>
-          {percentSummary(entry.periodReturnPercentage)}
+        <td role="cell" className="numeric">
+          <span className="overview-performance-field-label" aria-hidden="true">
+            기간 수익률
+          </span>
+          <span title={percentText(entry.periodReturnPercentage)}>
+            {percentSummary(entry.periodReturnPercentage)}
+          </span>
         </td>
-        <td className="numeric" title={percentText(entry.cumulativeReturnPercentage)}>
-          {percentSummary(entry.cumulativeReturnPercentage)}
+        <td role="cell" className="numeric">
+          <span className="overview-performance-field-label" aria-hidden="true">
+            누적 수익률
+          </span>
+          <span title={percentText(entry.cumulativeReturnPercentage)}>
+            {percentSummary(entry.cumulativeReturnPercentage)}
+          </span>
           {baseline && <span className="table-subtext">기준점 값</span>}
         </td>
-        <td className="numeric" title={decimalText(entry.performanceIndex)}>
+        <td
+          role="cell"
+          className="numeric overview-performance-wide"
+          title={decimalText(entry.performanceIndex)}
+        >
           {decimalSummary(entry.performanceIndex)}
         </td>
-        <td className="numeric">
+        <td role="cell" className="numeric overview-performance-wide">
           <span title={percentText(entry.drawdownPercentage)}>
             {percentSummary(entry.drawdownPercentage)}
           </span>{' '}
@@ -308,14 +322,14 @@ function PerformanceHistoryRow({ entry }: { entry: Performance }) {
             {percentSummary(entry.maxDrawdownPercentage)}
           </span>
         </td>
-        <td>
+        <td role="cell" className="overview-performance-wide">
           <Time value={entry.calculatedAt} />
         </td>
       </tr>
       {expanded && (
-        <tr>
-          <td colSpan={7}>
-            <section id={detailsId} className="overview-cash-flow" aria-label="입출금 반영 내역">
+        <tr id={detailsId} role="row" className="overview-performance-detail">
+          <td role="cell" colSpan={7}>
+            <section className="overview-cash-flow" aria-label="입출금 반영 내역">
               {baseline ? (
                 <p>
                   <strong>기준점</strong> · <Time value={entry.periodEndAt} />
@@ -352,6 +366,25 @@ function PerformanceHistoryRow({ entry }: { entry: Performance }) {
                 </>
               )}
             </section>
+            <dl className="overview-performance-mobile-meta">
+              <div>
+                <dt>성과 지수</dt>
+                <dd>{decimalText(entry.performanceIndex)}</dd>
+              </div>
+              <div>
+                <dt>낙폭 / 최대 낙폭</dt>
+                <dd>
+                  {percentText(entry.drawdownPercentage)} /{' '}
+                  {percentText(entry.maxDrawdownPercentage)}
+                </dd>
+              </div>
+              <div>
+                <dt>계산 시각 · KST</dt>
+                <dd>
+                  <Time value={entry.calculatedAt} />
+                </dd>
+              </div>
+            </dl>
           </td>
         </tr>
       )}
@@ -439,26 +472,38 @@ function PerformanceHistory({ expectedScope }: { expectedScope?: Scope }) {
             {data.items.length ? (
               <>
                 <PerformanceChart items={data.items} />
-                <div className="table-scroll overview-performance-table">
-                  <table className="data-table">
-                    <caption className="sr-only">API 성과 이력</caption>
-                    <thead>
-                      <tr>
-                        <th>기간 종료 · KST / Snapshot</th>
-                        <th>상태 / 사유</th>
-                        <th className="numeric">기간 수익률</th>
-                        <th className="numeric">누적 수익률</th>
-                        <th className="numeric">Index</th>
-                        <th className="numeric">Drawdown / MDD</th>
-                        <th>계산 시각</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.items.map((p) => (
-                        <PerformanceHistoryRow key={p.id} entry={p} />
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="overview-performance-table">
+                  <div className="table-scroll">
+                    <table className="data-table" role="table">
+                      <caption className="sr-only">API 성과 이력</caption>
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th scope="col">기간 종료 · KST / Snapshot</th>
+                          <th scope="col">상태 / 사유</th>
+                          <th scope="col" className="numeric">
+                            기간 수익률
+                          </th>
+                          <th scope="col" className="numeric">
+                            누적 수익률
+                          </th>
+                          <th scope="col" className="numeric overview-performance-wide">
+                            Index
+                          </th>
+                          <th scope="col" className="numeric overview-performance-wide">
+                            Drawdown / MDD
+                          </th>
+                          <th scope="col" className="overview-performance-wide">
+                            계산 시각
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {data.items.map((p) => (
+                          <PerformanceHistoryRow key={p.id} entry={p} />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </>
             ) : (

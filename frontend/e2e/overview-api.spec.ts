@@ -344,6 +344,82 @@ for (const width of [375, 1440]) {
     await page.screenshot({ path: testInfo.outputPath(`performance-reason-history-${width}.png`) });
   });
 
+  test(`performance rates and inline cash flows fit at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/api/v1/overview/performance*', (route) => {
+      const data = JSON.parse(overviewFixtureResponse(new URL(route.request().url())));
+      const items = data.items.map((entry: ReturnType<typeof performanceRow>) =>
+        entry.portfolioSnapshotId === '1094'
+          ? {
+              ...entry,
+              externalInflowKrw: '20000.0000000001',
+              externalOutflowKrw: '25000',
+              netExternalFlowKrw: '-4999.9999999999',
+            }
+          : entry,
+      );
+      return route.fulfill({ json: { ...data, items } });
+    });
+    await page.goto('/overview');
+    const table = page.getByRole('table', { name: 'API 성과 이력' });
+    const row = (id: string) =>
+      table.getByRole('row').filter({ has: page.getByText(id, { exact: true }) });
+    const complete = row('1094');
+    await expect(complete).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
+    if (width === 375) {
+      await expect(complete.getByText('기간 수익률', { exact: true })).toBeVisible();
+      await expect(complete.getByText('누적 수익률', { exact: true })).toBeVisible();
+    } else {
+      await expect(table.getByRole('columnheader', { name: 'Index', exact: true })).toBeVisible();
+    }
+    await complete.scrollIntoViewIfNeeded();
+    const returns = complete.getByTitle('1.123456789%', { exact: true });
+    await expect(returns).toHaveCount(2);
+    for (const value of await returns.all()) {
+      await expect(value).toHaveText('1.12%');
+      await expect(value).toBeInViewport({ ratio: 0.99 });
+    }
+    expect(
+      await table.evaluate((table) => {
+        const scroll = table.parentElement!;
+        return scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0;
+      }),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`performance-history-${width}.png`) });
+
+    const detail = table.getByRole('region', { name: '입출금 반영 내역' });
+    for (const [id, values] of [
+      ['1094', ['20,000.0000000001원', '25,000원', '-4,999.9999999999원']],
+      ['1091', ['0원', '0원', '0원']],
+      ['1092', ['확인 불가', '확인 불가', '확인 불가']],
+      ['1093', []],
+    ] as const) {
+      const toggle = row(id).getByRole('button', { name: '입출금 반영 내역', exact: true });
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(detail).toBeVisible();
+      const detailId = await toggle.getAttribute('aria-controls');
+      expect(await row(id).evaluate((tr) => tr.nextElementSibling?.id)).toBe(detailId);
+      await expect(detail.locator('.overview-cash-flow-amounts dd')).toHaveText([...values]);
+      if (id === '1093') {
+        await expect(detail.getByText('수익률을 계산한 기간이 없습니다.')).toBeVisible();
+        await expect(row(id).getByRole('cell', { name: /^0%\s*기준점 값$/ })).toBeVisible();
+      }
+      if (id === '1094') {
+        const index = table.locator(`[id="${detailId}"]`).getByText('성과 지수', { exact: true });
+        if (width === 375) await expect(index).toBeVisible();
+        else await expect(index).toBeHidden();
+        await detail.scrollIntoViewIfNeeded();
+        await expect(detail).toBeInViewport({ ratio: 0.99 });
+        await page.screenshot({
+          path: testInfo.outputPath(`performance-history-flows-${width}.png`),
+        });
+      }
+      await toggle.click();
+      await expect(detail).toHaveCount(0);
+    }
+  });
+
   test(`API ${width}px dark/light and keyboard with no page overflow`, async ({
     page,
   }, testInfo) => {

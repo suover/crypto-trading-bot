@@ -211,8 +211,8 @@ describe('Overview API view', () => {
     expect(cells('1007')[1]).toHaveTextContent('자산 평가 기준이 바뀌어 새 기준점을 설정했습니다');
     expect(cells('1007')[2]).toHaveTextContent('미기록');
     expect(cells('1007')[3]).toHaveTextContent(/0%\s*기준점 값/);
-    expect(cells('1002')[2]).toHaveTextContent(/^0%$/);
-    expect(cells('1002')[3]).toHaveTextContent(/^0%$/);
+    expect(within(cells('1002')[2]).getByTitle('0%')).toHaveTextContent(/^0%$/);
+    expect(within(cells('1002')[3]).getByTitle('0%')).toHaveTextContent(/^0%$/);
     expect(cells('1001')[1]).toHaveTextContent(
       '계좌 평가 자료가 불완전해 수익률을 계산하지 못했습니다',
     );
