@@ -133,6 +133,7 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
     <Panel
       title="계좌 활동"
       description="업비트에 기록된 종료 주문과 입출금을 발생 시각순으로 표시합니다."
+      className="portfolio-record-history"
     >
       <label>
         활동 유형{' '}
@@ -153,8 +154,13 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
         {(data) => (
           <>
             {data.items.length ? (
-              <div className="table-scroll" role="region" aria-label="계좌 활동 목록" tabIndex={0}>
-                <table className="data-table">
+              <div
+                className="table-scroll portfolio-record-scroll"
+                role="region"
+                aria-label="계좌 활동 목록"
+                tabIndex={0}
+              >
+                <table className="data-table portfolio-record-table" role="table">
                   <caption className="sr-only">내 계좌 활동</caption>
                   <thead>
                     <tr>
@@ -168,13 +174,16 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                       <th scope="col">입출금 완료 시각 · KST</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {data.items.map((row) => (
-                      <tr key={row.id}>
-                        <td>
+                      <tr key={row.id} role="row">
+                        <td role="cell">
+                          <span className="portfolio-record-label" aria-hidden="true">
+                            발생 시각 · KST
+                          </span>
                           <Time value={row.occurredAt} />
                         </td>
-                        <td>
+                        <td role="cell" className="account-activity-kind">
                           {labels[row.activityType]}
                           {row.activityType === 'ORDER' && (
                             <span className="table-subtext">
@@ -194,7 +203,7 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                             </div>
                           )}
                         </td>
-                        <td>
+                        <td role="cell" className="account-activity-asset">
                           {row.activityType === 'ORDER' ? (
                             <>
                               {row.market}
@@ -206,20 +215,31 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                             row.currency
                           )}
                         </td>
-                        <td className="numeric">
+                        <td role="cell" className="numeric account-activity-amount">
+                          <span className="portfolio-record-label" aria-hidden="true">
+                            {row.activityType === 'ORDER'
+                              ? row.executedFundsKrw === null
+                                ? '체결 수량'
+                                : '체결 금액'
+                              : row.currency === 'KRW'
+                                ? '입출금 금액'
+                                : '입출금 수량'}
+                          </span>
                           {row.activityType === 'ORDER' ? (
-                            <>
-                              {decimalText(row.executedQuantity)}
-                              {row.executedQuantity !== null && ' ' + row.market.split('-')[1]}
+                            <span className="account-activity-execution">
+                              <span className="account-activity-executed-quantity">
+                                {decimalText(row.executedQuantity)}
+                                {row.executedQuantity !== null && ' ' + row.market.split('-')[1]}
+                              </span>
                               {row.executedFundsKrw !== null && (
                                 <span
-                                  className="table-subtext"
+                                  className="table-subtext account-activity-executed-funds"
                                   title={moneyText(row.executedFundsKrw)}
                                 >
                                   {moneySummary(row.executedFundsKrw)}
                                 </span>
                               )}
-                            </>
+                            </span>
                           ) : row.currency === 'KRW' ? (
                             <span title={moneyText(row.transferAmount)}>
                               {moneySummary(row.transferAmount)}
@@ -228,8 +248,23 @@ export function AccountActivityHistory({ expectedScope }: { expectedScope?: Scop
                             decimalText(row.transferAmount) + ' ' + row.currency
                           )}
                         </td>
-                        <td>{activityState(row)}</td>
-                        <td>
+                        <td role="cell" className="account-activity-state">
+                          <span className="portfolio-record-label" aria-hidden="true">
+                            거래소 상태
+                          </span>
+                          {activityState(row)}
+                        </td>
+                        <td
+                          role="cell"
+                          className={
+                            row.activityType === 'ORDER' ? 'account-activity-order-completion' : ''
+                          }
+                        >
+                          {row.activityType !== 'ORDER' && (
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              입출금 완료 시각 · KST
+                            </span>
+                          )}
                           {row.activityType === 'ORDER' ? '—' : <Time value={row.completedAt} />}
                         </td>
                       </tr>

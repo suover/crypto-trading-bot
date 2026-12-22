@@ -20,6 +20,7 @@ export function RealizedPnlHistory({ expectedScope }: { expectedScope?: Scope })
     <Panel
       title="봇 실현손익"
       description="봇 매도 중 매수 원가를 FIFO로 확인한 수량의 손익입니다."
+      className="portfolio-record-history"
     >
       <QueryContent query={query} expectedScope={expectedScope}>
         {(data) => {
@@ -28,12 +29,12 @@ export function RealizedPnlHistory({ expectedScope }: { expectedScope?: Scope })
             <>
               {data.items.length > 0 ? (
                 <div
-                  className="table-scroll"
+                  className="table-scroll portfolio-record-scroll"
                   role="region"
                   aria-label="매도별 실현손익 목록"
                   tabIndex={0}
                 >
-                  <table className="data-table">
+                  <table className="data-table portfolio-record-table" role="table">
                     <caption className="sr-only">매도별 봇 실현손익</caption>
                     <thead>
                       <tr>
@@ -54,10 +55,10 @@ export function RealizedPnlHistory({ expectedScope }: { expectedScope?: Scope })
                         </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {data.items.map((row) => (
-                        <tr key={row.id}>
-                          <td>
+                        <tr key={row.id} role="row">
+                          <td role="cell" className="realized-pnl-market">
                             <button
                               type="button"
                               className="text-button"
@@ -67,26 +68,55 @@ export function RealizedPnlHistory({ expectedScope }: { expectedScope?: Scope })
                               {row.order.market}
                             </button>
                           </td>
-                          <td>
+                          <td role="cell">
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              매도 주문 기록 시각 · KST
+                            </span>
                             <Time value={row.order.createdAt} />
                           </td>
-                          <td>
+                          <td role="cell" className="realized-pnl-status">
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              FIFO 매칭
+                            </span>
                             <StatusBadge status={row.status} />
                           </td>
-                          <td className="numeric">{decimalText(row.soldQuantity)}</td>
-                          <td className="numeric">{decimalText(row.matchedQuantity)}</td>
-                          <td className="numeric">{decimalText(row.unmatchedQuantity)}</td>
+                          <td role="cell" className="numeric">
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              매도 수량
+                            </span>
+                            {decimalText(row.soldQuantity)}
+                          </td>
+                          <td role="cell" className="numeric">
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              매칭 수량
+                            </span>
+                            {decimalText(row.matchedQuantity)}
+                          </td>
+                          <td role="cell" className="numeric">
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              미매칭 수량
+                            </span>
+                            {decimalText(row.unmatchedQuantity)}
+                          </td>
                           <td
-                            className={`numeric ${valueTone(row.recognizedRealizedPnlKrw)}`}
+                            role="cell"
+                            className={`numeric realized-pnl-amount ${valueTone(row.recognizedRealizedPnlKrw)}`}
                             title={
                               row.recognizedRealizedPnlKrw === null
                                 ? undefined
                                 : moneyText(row.recognizedRealizedPnlKrw)
                             }
                           >
+                            <span className="portfolio-record-label" aria-hidden="true">
+                              인식 실현손익
+                            </span>
                             {row.recognizedRealizedPnlKrw === null
                               ? '미확인'
                               : moneySummary(row.recognizedRealizedPnlKrw, true)}
+                            {row.status === 'PARTIALLY_MATCHED' &&
+                              row.recognizedRealizedPnlKrw !== null && (
+                                <span className="portfolio-record-label">매칭 수량 기준</span>
+                              )}
                           </td>
                         </tr>
                       ))}

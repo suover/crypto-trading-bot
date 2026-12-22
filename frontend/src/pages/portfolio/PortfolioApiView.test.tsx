@@ -122,16 +122,17 @@ it('distinguishes cancelled orders by the recorded execution quantity', async ()
   });
   await user.click(screen.getByRole('button', { name: '계좌 활동' }));
   const table = await screen.findByRole('table', { name: '내 계좌 활동' });
-  const statuses = within(table)
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[4].textContent);
-  expect(statuses).toEqual([
+  const rowsByState = within(table).getAllByRole('row').slice(1);
+  const statuses = [
     '체결 확인 · 미체결 잔량 취소',
     '미체결 취소',
     '취소 · 체결 수량 미기록',
     '취소 · 체결 수량 확인 필요',
-  ]);
+  ];
+  expect(rowsByState).toHaveLength(statuses.length);
+  statuses.forEach((status, i) => {
+    expect(within(rowsByState[i]).getByRole('cell', { name: status })).toBeVisible();
+  });
 });
 
 it('distinguishes a successful withdrawal sync with zero activities from a missing sync', async () => {

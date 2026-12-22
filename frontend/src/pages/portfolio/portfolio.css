@@ -137,6 +137,106 @@
   }
 }
 
+.portfolio-record-history {
+  container: portfolio-record-history / inline-size;
+}
+
+.portfolio-record-label {
+  display: none;
+}
+
+@container portfolio-record-history (inline-size < 52rem) {
+  .portfolio-record-history .table-scroll.portfolio-record-scroll {
+    max-height: none;
+  }
+
+  .portfolio-record-table,
+  .portfolio-record-table tbody {
+    display: block;
+  }
+
+  .portfolio-record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .portfolio-record-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table.portfolio-record-table tbody tr > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .portfolio-record-label {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  .realized-pnl-market,
+  .realized-pnl-amount,
+  .account-activity-kind,
+  .account-activity-asset {
+    order: -2;
+  }
+
+  .realized-pnl-status,
+  .account-activity-amount,
+  .account-activity-state {
+    order: -1;
+  }
+
+  .realized-pnl-amount,
+  .account-activity-amount {
+    font-size: 14px;
+    font-weight: 550;
+  }
+
+  .realized-pnl-status .status-badge {
+    white-space: normal;
+  }
+
+  .account-activity-order-completion {
+    display: none;
+  }
+
+  .account-activity-execution {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .account-activity-execution .account-activity-executed-funds {
+    order: -1;
+    margin-top: 0;
+    font-size: inherit;
+  }
+
+  .account-activity-execution:has(.account-activity-executed-funds)
+    .account-activity-executed-quantity {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 400;
+  }
+}
+
 .activity-sync-table .table-subtext {
   white-space: normal;
   word-break: keep-all;
