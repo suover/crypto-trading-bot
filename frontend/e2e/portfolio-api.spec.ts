@@ -38,6 +38,11 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
     { order: cancelledOrder, mode: '실거래(LIVE)', side: '매도', status: '실거래 미체결 취소' },
     { order: unknownOrder, mode: '실거래(LIVE)', side: '매도', status: '실거래 결과 미확정' },
   ];
+  const earlierPage = Array.from({ length: 20 }, (_, index) => ({
+    ...order,
+    id: String(20_000 - index),
+  }));
+  const orders = [...earlierPage, ...cases.map(({ order: item }) => item)];
   const ordersUrl = '/api/v1/portfolio/orders';
   const fillsUrl = `${ordersUrl}/${order.id}/fills`;
   await page.setViewportSize({ width: 375, height: 900 });
@@ -68,7 +73,7 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
     const envelope = { scope: overviewScope };
     if (url.pathname === ordersUrl)
       return route.fulfill({
-        json: { ...analysisPage(cases.map((item) => item.order)), ...envelope },
+        json: { ...analysisPage(orders, Number(url.searchParams.get('page'))), ...envelope },
       });
     const item = cases.find(({ order: item }) => url.pathname === `${ordersUrl}/${item.id}/fills`);
     if (!item) throw new Error('Unexpected portfolio read ' + url.pathname);
@@ -95,6 +100,10 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   expect(reads).not.toContain(ordersUrl);
   await page.getByRole('button', { name: '주문·체결 이력' }).click();
   const orderTable = page.getByRole('table', { name: '봇 주문 이력' });
+  const pagination = page.getByRole('navigation', { name: '주문 페이지 이동' });
+  await expect(pagination).toContainText('1 / 2 페이지');
+  await pagination.getByRole('button', { name: '다음 주문 페이지' }).click();
+  await expect(pagination).toContainText('2 / 2 페이지');
   const liveRow = orderTable
     .getByRole('row')
     .filter({ has: page.getByRole('button', { name: `주문 ${order.id} 체결 상세` }) });
@@ -102,13 +111,26 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
   expect(reads).not.toContain(fillsUrl);
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 720 });
+    await expect(liveRow).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
+    if (width === 1440)
+      await expect(orderTable.getByRole('columnheader', { name: '체결 금액' })).toBeVisible();
     for (const { order: item, mode, side, status } of cases) {
       const title = `주문 ${item.id} 체결 상세`;
       const open = page.getByRole('button', { name: title });
       const row = orderTable.getByRole('row').filter({ has: open });
+      const statusCell = row.getByRole('cell', { name: status, exact: true });
+      const amount = row.getByTitle(/원$|^미기록$/);
       await expect(row.getByText(mode, { exact: true })).toBeVisible();
       await expect(row.getByRole('cell', { name: side, exact: true })).toBeVisible();
-      await expect(row.getByRole('cell', { name: status, exact: true })).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      await expect(statusCell).toBeInViewport({ ratio: 0.95 });
+      await expect(amount).toBeInViewport({ ratio: 0.95 });
+      expect(
+        await orderTable.evaluate((table) => {
+          const scroll = table.parentElement!;
+          return scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0;
+        }),
+      ).toBe(true);
       await open.click();
       const drawer = page.getByRole('dialog', { name: title });
       const close = drawer.getByRole('button', { name: '닫기' });
@@ -131,15 +153,24 @@ test('portfolio switches from demo to scoped holdings and fills and back on logo
       await page.screenshot({
         path: testInfo.outputPath(`portfolio-order-${item.id}-${width}.png`),
       });
-      if (width === 375) await close.press('Escape');
+      if (width === 375 && item.id !== order.id) await close.press('Escape');
       else await close.click();
       await expect(drawer).toHaveCount(0);
+      await expect(pagination).toContainText('2 / 2 페이지');
+      await expect(row).toBeVisible();
     }
-    const statusCell = orderTable.getByRole('cell', { name: cases[0].status, exact: true });
-    await statusCell.scrollIntoViewIfNeeded();
-    await expect(statusCell).toBeInViewport({ ratio: 0.95 });
+    await liveRow.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`portfolio-order-list-${width}.png`) });
   }
+  const orderList = page.locator('.portfolio-order-history');
+  await orderList.evaluate((list) => {
+    list.style.maxWidth = '480px';
+  });
+  await expect(liveRow).toHaveCSS('display', 'grid');
+  await expect(liveRow.getByText('주문 상태', { exact: true })).toBeVisible();
+  await expect(liveRow.getByText('체결 금액', { exact: true })).toBeVisible();
+  expect(await orderList.evaluate((list) => list.scrollWidth === list.clientWidth)).toBe(true);
+  await orderList.evaluate((list) => list.style.removeProperty('max-width'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('heading', { name: '자산의 흐름을 읽다' })).toBeVisible();

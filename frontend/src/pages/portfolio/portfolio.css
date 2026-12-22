@@ -79,6 +79,64 @@
   padding: 4px 24px 20px;
 }
 
+.portfolio-order-history {
+  container: portfolio-order-history / inline-size;
+}
+
+.portfolio-order-field-label {
+  display: none;
+}
+
+@container portfolio-order-history (inline-size < 48rem) {
+  .portfolio-order-history .portfolio-order-scroll {
+    max-height: none;
+  }
+
+  .portfolio-order-table,
+  .portfolio-order-table tbody {
+    display: block;
+  }
+
+  .portfolio-order-table thead {
+    /* Keep the table's column labels available to assistive technology. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .portfolio-order-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table.portfolio-order-table tbody tr > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .portfolio-order-table .status-badge {
+    white-space: normal;
+  }
+
+  .portfolio-order-field-label {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+}
+
 .activity-sync-table .table-subtext {
   white-space: normal;
   word-break: keep-all;

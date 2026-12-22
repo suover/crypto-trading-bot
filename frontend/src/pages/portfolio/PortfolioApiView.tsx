@@ -39,58 +39,77 @@ function OrderHistory({ expectedScope }: { expectedScope?: Scope }) {
           return (
             <>
               {data.items.length > 0 ? (
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <caption className="sr-only">봇 주문 이력</caption>
-                    <thead>
-                      <tr>
-                        <th>마켓 / 거래 모드</th>
-                        <th>주문 기록 시각 · KST</th>
-                        <th>방향</th>
-                        <th>주문 상태</th>
-                        <th className="numeric">체결 수량</th>
-                        <th className="numeric">체결 금액</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.items.map((order) => (
-                        <tr key={order.id}>
-                          <td>
-                            <button
-                              type="button"
-                              className="text-button"
-                              aria-label={`${order.market} 주문 ${order.id} 체결 상세`}
-                              onClick={() => openOrder(order.id, data.scope)}
-                            >
-                              {order.market}
-                            </button>
-                            <span className="table-subtext">
-                              {analysisDetailLabel('executionMode', order.tradingMode)}
-                            </span>
-                          </td>
-                          <td>
-                            <Time value={order.createdAt} />
-                          </td>
-                          <td>
-                            <StatusBadge
-                              status={order.side}
-                              label={analysisDetailLabel('orderSide', order.side)}
-                            />
-                          </td>
-                          <td>
-                            <StatusBadge
-                              status={order.status}
-                              label={analysisDetailLabel('order', order.status)}
-                            />
-                          </td>
-                          <td className="numeric">{decimalText(order.executedQuantity)}</td>
-                          <td className="numeric" title={moneyText(order.executedFundsKrw)}>
-                            {moneySummary(order.executedFundsKrw)}
-                          </td>
+                <div className="portfolio-order-history">
+                  <div className="table-scroll portfolio-order-scroll">
+                    <table className="data-table portfolio-order-table" role="table">
+                      <caption className="sr-only">봇 주문 이력</caption>
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th scope="col">마켓 / 거래 모드</th>
+                          <th scope="col">주문 기록 시각 · KST</th>
+                          <th scope="col">방향</th>
+                          <th scope="col">주문 상태</th>
+                          <th scope="col" className="numeric">
+                            체결 수량
+                          </th>
+                          <th scope="col" className="numeric">
+                            체결 금액
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {data.items.map((order) => (
+                          <tr key={order.id} role="row">
+                            <td role="cell">
+                              <button
+                                type="button"
+                                className="text-button"
+                                aria-label={`${order.market} 주문 ${order.id} 체결 상세`}
+                                onClick={() => openOrder(order.id, data.scope)}
+                              >
+                                {order.market}
+                              </button>
+                              <span className="table-subtext">
+                                {analysisDetailLabel('executionMode', order.tradingMode)}
+                              </span>
+                            </td>
+                            <td role="cell">
+                              <Time value={order.createdAt} />
+                            </td>
+                            <td role="cell">
+                              <StatusBadge
+                                status={order.side}
+                                label={analysisDetailLabel('orderSide', order.side)}
+                              />
+                            </td>
+                            <td role="cell">
+                              <span className="portfolio-order-field-label" aria-hidden="true">
+                                주문 상태
+                              </span>
+                              <StatusBadge
+                                status={order.status}
+                                label={analysisDetailLabel('order', order.status)}
+                              />
+                            </td>
+                            <td role="cell" className="numeric">
+                              <span className="portfolio-order-field-label" aria-hidden="true">
+                                체결 수량
+                              </span>
+                              {decimalText(order.executedQuantity)}
+                            </td>
+                            <td role="cell" className="numeric">
+                              <span className="portfolio-order-field-label" aria-hidden="true">
+                                체결 금액
+                              </span>
+                              <span title={moneyText(order.executedFundsKrw)}>
+                                {moneySummary(order.executedFundsKrw)}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               ) : (
                 <EmptyState title="저장된 봇 주문이 없습니다" />
