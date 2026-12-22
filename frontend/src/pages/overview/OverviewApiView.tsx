@@ -36,6 +36,7 @@ import type {
 import { QueryContent, Source, Time, Pages } from './api-components';
 import { PerformanceChart } from './PerformanceChart';
 import { StoredPositions } from './StoredPositions';
+import '@/styles/recommendation-list.css';
 
 const performanceReasons = new Map([
   ['NO_PREVIOUS_SNAPSHOT', '첫 계좌 평가를 성과 기준점으로 설정했습니다'],
@@ -549,7 +550,11 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
   }
 
   return (
-    <Panel title="최근 AI 추천" description="저장된 추천 상태 · 승인 요청·체결 이력과 구분">
+    <Panel
+      title="최근 AI 추천"
+      description="저장된 추천 상태 · 승인 요청·체결 이력과 구분"
+      className="recommendation-list"
+    >
       <div className="overview-controls">
         <label>
           판단
@@ -589,8 +594,8 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
           <>
             <Source data={data} />
             {data.items.length ? (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div className="table-scroll recommendation-list-scroll">
+                <table className="data-table recommendation-list-table" role="table">
                   <caption className="sr-only">API 최근 추천</caption>
                   <thead>
                     <tr>
@@ -603,29 +608,54 @@ function Recommendations({ expectedScope }: { expectedScope?: Scope }) {
                       <th>추천 상태</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {data.items.map((r) => (
-                      <tr key={r.id}>
-                        <td>
+                      <tr key={r.id} role="row">
+                        <td role="cell" className="recommendation-list-time">
+                          <span className="recommendation-list-label" aria-hidden="true">
+                            생성 시각 · KST / 추천 ID
+                          </span>
                           <Time value={r.createdAt} />
                           <span className="table-subtext mono">{r.id}</span>
                         </td>
-                        <td>
-                          {r.market}
+                        <td role="cell" className="recommendation-list-primary">
+                          <span>{r.market}</span>
                           <span className="table-subtext mono">{r.analysisRunId}</span>
                         </td>
-                        <td>
+                        <td role="cell" className="recommendation-list-primary">
+                          <span className="recommendation-list-label" aria-hidden="true">
+                            판단
+                          </span>
                           <StatusBadge status={r.action} />
                         </td>
-                        <td className="numeric" title={ratioText(r.confidence)}>
+                        <td role="cell" className="numeric" title={ratioText(r.confidence)}>
+                          <span className="recommendation-list-label" aria-hidden="true">
+                            모델 신뢰도
+                          </span>
                           {ratioSummary(r.confidence)}
                         </td>
-                        <td className="numeric" title={ratioText(r.tradeRatio)}>
+                        <td role="cell" className="numeric" title={ratioText(r.tradeRatio)}>
+                          <span className="recommendation-list-label" aria-hidden="true">
+                            거래 비율
+                          </span>
                           {ratioSummary(r.tradeRatio)}
                         </td>
-                        <td>{r.aiModel ?? '미기록'}</td>
-                        <td>
-                          <span>{analysisStatusLabel('recommendation', r.status)}</span>
+                        <td role="cell">
+                          <span className="recommendation-list-label" aria-hidden="true">
+                            모델
+                          </span>
+                          {r.aiModel ?? '미기록'}
+                        </td>
+                        <td
+                          role="cell"
+                          className="recommendation-list-result recommendation-list-status-with-link"
+                        >
+                          <span>
+                            <span className="recommendation-list-label" aria-hidden="true">
+                              추천 상태
+                            </span>
+                            <span>{analysisStatusLabel('recommendation', r.status)}</span>
+                          </span>
                           {analysis.available && (
                             <Link
                               className="text-button"

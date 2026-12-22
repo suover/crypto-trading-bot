@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   analysisFixtureResponse,
   analysisBigId,
@@ -9,6 +9,55 @@ import {
   analysisPage,
 } from '../src/test/analysis-api-fixtures';
 import { overviewFixtureResponse, overviewScope } from '../src/test/overview-api-fixtures';
+
+async function expectRecommendationListLayout({
+  table,
+  row,
+  market,
+  action,
+  status,
+  detail,
+  narrow,
+}: {
+  table: Locator;
+  row: Locator;
+  market: string;
+  action: string;
+  status: string;
+  detail: Locator;
+  narrow: boolean;
+}) {
+  await expect(row).toHaveCSS('display', narrow ? 'grid' : 'table-row');
+  await row.scrollIntoViewIfNeeded();
+  const fields = [
+    row.getByText(market, { exact: true }),
+    row.getByText(action, { exact: true }),
+    row.getByText(status, { exact: true }),
+    detail,
+  ];
+  for (const field of fields) await expect(field).toBeInViewport({ ratio: 0.95 });
+  expect(
+    await table.evaluate((element) => {
+      const scroll = element.parentElement!;
+      return scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0;
+    }),
+  ).toBe(true);
+  if (narrow) {
+    const time = await row.locator('time').boundingBox();
+    for (const field of fields) expect((await field.boundingBox())!.y).toBeLessThan(time!.y);
+  } else {
+    const header = table.getByRole('columnheader', { name: '추천 상태', exact: true });
+    await expect(header).toBeVisible();
+    expect((await header.boundingBox())!.width).toBeGreaterThan(1);
+  }
+}
+
+async function narrowRecommendationPanel(table: Locator) {
+  await table.evaluate((element) => {
+    element.closest<HTMLElement>('.recommendation-list')!.style.maxWidth = '480px';
+  });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -143,7 +192,9 @@ test('Overview actual link enters API mode with expected scope', async ({ page }
   await expect(page.getByText('DETAIL VIEW · DEMO')).toHaveCount(0);
 });
 for (const width of [375, 1440]) {
-  test(`restores the Overview recommendation list from detail at ${width}px`, async ({ page }) => {
+  test(`restores the Overview recommendation list from detail at ${width}px`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     const recommendations = Array.from({ length: 22 }, (_, index) => ({
       ...analysisRecommendation,
@@ -211,6 +262,17 @@ for (const width of [375, 1440]) {
     await expect(table.getByText('UNRECOGNIZED', { exact: true })).toHaveCount(0);
     await pager.getByRole('button', { name: '다음 추천 페이지' }).click();
 
+    const layout = {
+      table,
+      row: targetRow,
+      market: last.market,
+      action: 'BUY',
+      status: '승인 만료',
+      detail: recommendationLink,
+    };
+    await expectRecommendationListLayout({ ...layout, narrow: width === 375 });
+    await page.screenshot({ path: testInfo.outputPath('overview-recommendation-list.png') });
+
     for (const close of [
       () => page.goBack(),
       () => dialog.getByRole('button', { name: '닫기' }).click(),
@@ -224,6 +286,90 @@ for (const width of [375, 1440]) {
       await expect(size).toHaveValue('20');
       await expect(pager.getByText('총 21건 · 2 / 2 페이지')).toBeVisible();
       await expect(recommendationLink).toBeVisible();
+    }
+    if (width === 1440) {
+      await narrowRecommendationPanel(table);
+      await expectRecommendationListLayout({ ...layout, narrow: true });
+    }
+  });
+
+  test(`keeps the filtered AI analysis recommendation list at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const recommendations = Array.from({ length: 22 }, (_, index) => ({
+      ...analysisRecommendation,
+      id: String(200 + index),
+      action: index === 0 ? 'BUY' : 'HOLD',
+      status: index === 0 ? 'CREATED' : 'HOLD',
+    }));
+    const target = recommendations[21];
+    const listQueries: string[] = [];
+    await page.route('**/api/v1/ai-trade-analysis/recommendations?*', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      listQueries.push(params.toString());
+      const rows = recommendations.filter(
+        (row) =>
+          (!params.get('action') || row.action === params.get('action')) &&
+          (!params.get('market') || row.market === params.get('market')),
+      );
+      return route.fulfill({
+        json: analysisPage(rows, Number(params.get('page')), Number(params.get('size'))),
+      });
+    });
+    await page.goto('/ai-analysis');
+    const table = page.getByRole('table', { name: 'API AI 추천' });
+    const actionFilter = page.getByLabel('추천 판단');
+    const marketFilter = page.getByLabel('추천 마켓');
+    const periodStart = page.getByLabel('추천 기간 시작 · KST');
+    const pager = page.getByRole('navigation', { name: '추천 페이지 이동' });
+    const detail = page.getByRole('button', { name: `${target.id} 추천 상세`, exact: true });
+    const row = table.getByRole('row').filter({ has: detail });
+    const dialog = page.getByRole('dialog');
+    const from = '2025-12-01T09:00';
+
+    await actionFilter.selectOption('HOLD');
+    await marketFilter.fill(target.market);
+    await periodStart.fill(from);
+    await page.getByRole('button', { name: '조건 적용', exact: true }).click();
+    await expect(pager).toContainText('총 21건 · 1 / 2 페이지');
+    await pager.getByRole('button', { name: '다음 추천 페이지', exact: true }).click();
+    await expect(pager).toContainText('총 21건 · 2 / 2 페이지');
+    const expectedQuery = {
+      page: '1',
+      size: '20',
+      action: 'HOLD',
+      market: target.market,
+      from: '2025-12-01T00:00:00.000Z',
+    };
+    expect(Object.fromEntries(new URLSearchParams(listQueries.at(-1)))).toMatchObject(
+      expectedQuery,
+    );
+
+    const layout = { table, row, market: target.market, action: 'HOLD', status: '관망', detail };
+    await expectRecommendationListLayout({ ...layout, narrow: width === 375 });
+    await page.screenshot({ path: testInfo.outputPath('analysis-recommendation-list.png') });
+    for (const close of [
+      () => page.goBack(),
+      () => dialog.getByRole('button', { name: '닫기', exact: true }).click(),
+    ]) {
+      await detail.click();
+      await expect(dialog.getByText('추천 상태: 관망', { exact: true })).toBeVisible();
+      await close();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/\/ai-analysis$/);
+      await expect(actionFilter).toHaveValue('HOLD');
+      await expect(marketFilter).toHaveValue(target.market);
+      await expect(periodStart).toHaveValue(from);
+      await expect(pager).toContainText('총 21건 · 2 / 2 페이지');
+      await expect(detail).toBeVisible();
+      expect(Object.fromEntries(new URLSearchParams(listQueries.at(-1)))).toMatchObject(
+        expectedQuery,
+      );
+    }
+    if (width === 1440) {
+      await narrowRecommendationPanel(table);
+      await expectRecommendationListLayout({ ...layout, narrow: true });
     }
   });
 

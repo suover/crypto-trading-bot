@@ -9,6 +9,7 @@ import type { Search } from '@/types/analysis-api';
 import { AnalysisQuery } from './api-components';
 import AnalysisApiDetail from './AnalysisApiDetail';
 import { analysisStatusLabel } from './status-labels';
+import '@/styles/recommendation-list.css';
 const initial: Search = { from: '', to: '', market: '', action: '', page: 0, size: 20 };
 const initialList = { filter: initial, dates: { from: '', to: '' } };
 export default function AnalysisApiView() {
@@ -35,6 +36,7 @@ export default function AnalysisApiView() {
       <Panel
         title="추천 목록"
         description="추천 생성 시각 최신순 · 서버 조건에 맞는 추천 수 · 전체 분석 실행 건수와 다릅니다"
+        className="recommendation-list"
       >
         <form
           className="overview-controls"
@@ -120,8 +122,12 @@ export default function AnalysisApiView() {
             <>
               <Source data={data} />
               {data.items.length ? (
-                <div className="table-scroll">
-                  <table className="data-table" aria-label="API AI 추천">
+                <div className="table-scroll recommendation-list-scroll">
+                  <table
+                    className="data-table recommendation-list-table"
+                    role="table"
+                    aria-label="API AI 추천"
+                  >
                     <thead>
                       <tr>
                         <th>추천 시각 / ID</th>
@@ -133,14 +139,17 @@ export default function AnalysisApiView() {
                         <th>상세</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {data.items.map((r) => (
-                        <tr key={r.id}>
-                          <td>
+                        <tr key={r.id} role="row">
+                          <td role="cell" className="recommendation-list-time">
+                            <span className="recommendation-list-label" aria-hidden="true">
+                              추천 시각 · KST / ID
+                            </span>
                             <Time value={r.createdAt} />
                             <div className="small mono">{r.id}</div>
                           </td>
-                          <td>
+                          <td role="cell" className="recommendation-list-primary">
                             <button
                               type="button"
                               className="text-button"
@@ -150,11 +159,34 @@ export default function AnalysisApiView() {
                               {r.market}
                             </button>
                           </td>
-                          <td>{r.action}</td>
-                          <td title={ratioText(r.tradeRatio)}>{ratioSummary(r.tradeRatio)}</td>
-                          <td title={ratioText(r.confidence)}>{ratioSummary(r.confidence)}</td>
-                          <td>{analysisStatusLabel('recommendation', r.status)}</td>
-                          <td>
+                          <td role="cell" className="recommendation-list-primary">
+                            <span className="recommendation-list-label" aria-hidden="true">
+                              판단
+                            </span>
+                            <span>{r.action}</span>
+                          </td>
+                          <td role="cell" title={ratioText(r.tradeRatio)}>
+                            <span className="recommendation-list-label" aria-hidden="true">
+                              거래 비율
+                            </span>
+                            {ratioSummary(r.tradeRatio)}
+                          </td>
+                          <td role="cell" title={ratioText(r.confidence)}>
+                            <span className="recommendation-list-label" aria-hidden="true">
+                              모델 신뢰도
+                            </span>
+                            {ratioSummary(r.confidence)}
+                          </td>
+                          <td role="cell" className="recommendation-list-result">
+                            <span className="recommendation-list-label" aria-hidden="true">
+                              추천 상태
+                            </span>
+                            <span>{analysisStatusLabel('recommendation', r.status)}</span>
+                          </td>
+                          <td
+                            role="cell"
+                            className="recommendation-list-result recommendation-list-detail"
+                          >
                             <Button
                               variant="ghost"
                               aria-label={`${r.id} 추천 상세`}
