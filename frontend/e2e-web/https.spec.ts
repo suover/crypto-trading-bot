@@ -498,13 +498,12 @@ test('real HTTPS guest → own data → reload → logout → demo', async ({ pa
     [24, '100', '0%'],
   ] as const) {
     const row = outcomes.getByRole('row', { name: new RegExp('^' + hours + '시간 ') });
-    await expect(row.getByRole('cell')).toHaveText([
-      '평가 완료',
-      '100',
-      price,
-      change,
-      '해당 없음',
-    ]);
+    const cells = row.getByRole('cell');
+    const values = ['평가 완료', '100', price, change, '해당 없음'];
+    await expect(cells).toHaveCount(values.length);
+    for (const [index, value] of values.entries()) {
+      await expect(cells.nth(index).getByText(value, { exact: true })).toBeVisible();
+    }
   }
   await outcomes.screenshot({ path: test.info().outputPath('completed-market-outcomes.png') });
   for (const path of ['/research', '/ai-analysis', '/portfolio', '/operations']) {

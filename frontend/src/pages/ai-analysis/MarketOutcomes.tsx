@@ -22,8 +22,10 @@ const reasons: Record<OutcomeReasonCode, string> = {
 
 export function MarketOutcomes({ detail }: { detail: Detail }) {
   const query = useAnalysisOutcomes(detail);
+  const referencePriceLabel = `추천 기준 가격 (${detail.scope.quoteAsset})`;
+  const endPriceLabel = `평가 시점 가격 (${detail.scope.quoteAsset})`;
   return (
-    <section>
+    <section className="market-outcome-section">
       <h3>추천 이후 시장 변화</h3>
       <AnalysisQuery query={query}>
         {({ items, pendingHorizons }) => (
@@ -31,14 +33,15 @@ export function MarketOutcomes({ detail }: { detail: Detail }) {
             <table
               className="data-table compact-table market-outcomes"
               aria-label="추천 이후 시장 변화"
+              role="table"
             >
               <thead>
                 <tr>
                   {[
                     '추천 후',
                     '평가 상태',
-                    `추천 기준 가격 (${detail.scope.quoteAsset})`,
-                    `평가 시점 가격 (${detail.scope.quoteAsset})`,
+                    referencePriceLabel,
+                    endPriceLabel,
                     '시장 변화율',
                     '추천 방향',
                   ].map((label) => (
@@ -48,44 +51,66 @@ export function MarketOutcomes({ detail }: { detail: Detail }) {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {outcomeHorizons.map((minutes) => {
                   const row = items.find((item) => item.horizonMinutes === minutes);
                   const pending = pendingHorizons.find((item) => item.horizonMinutes === minutes);
                   return (
-                    <tr key={minutes}>
-                      <th scope="row">{minutes / 60}시간</th>
+                    <tr key={minutes} role="row">
+                      <th scope="row" role="rowheader" className="market-outcome-horizon">
+                        {minutes / 60}시간
+                      </th>
                       {row ? (
                         <>
-                          <td className="market-outcome-status">
+                          <td role="cell" className="market-outcome-status">
                             {row.evaluationStatus === 'COMPLETE' ? (
                               '평가 완료'
                             ) : (
                               <>
-                                평가 불가
+                                <span>평가 불가</span>
                                 <span className="table-subtext">
                                   {row.reasonCode ? reasons[row.reasonCode] : '사유 미기록'}
                                 </span>
                               </>
                             )}
                           </td>
-                          <td title={decimalText(row.referencePrice)}>
-                            {priceSummary(row.referencePrice)}
+                          <td role="cell" title={decimalText(row.referencePrice)}>
+                            <span className="market-outcome-label" aria-hidden="true">
+                              {referencePriceLabel}
+                            </span>
+                            <span>{priceSummary(row.referencePrice)}</span>
                           </td>
-                          <td title={decimalText(row.endPrice)}>{priceSummary(row.endPrice)}</td>
-                          <td title={percentText(row.marketReturnPercentage)}>
-                            {percentSummary(row.marketReturnPercentage)}
+                          <td role="cell" title={decimalText(row.endPrice)}>
+                            <span className="market-outcome-label" aria-hidden="true">
+                              {endPriceLabel}
+                            </span>
+                            <span>{priceSummary(row.endPrice)}</span>
                           </td>
-                          <td>
-                            {detail.recommendation.action === 'HOLD'
-                              ? '해당 없음'
-                              : row.directionalResult
-                                ? directions[row.directionalResult]
-                                : '미기록'}
+                          <td
+                            role="cell"
+                            className="market-outcome-return"
+                            title={percentText(row.marketReturnPercentage)}
+                          >
+                            <span className="market-outcome-label" aria-hidden="true">
+                              시장 변화율
+                            </span>
+                            <span>{percentSummary(row.marketReturnPercentage)}</span>
+                          </td>
+                          <td role="cell" className="market-outcome-direction">
+                            <span className="market-outcome-label" aria-hidden="true">
+                              추천 방향
+                            </span>
+                            <span>
+                              {detail.recommendation.action === 'HOLD'
+                                ? '해당 없음'
+                                : row.directionalResult
+                                  ? directions[row.directionalResult]
+                                  : '미기록'}
+                            </span>
                           </td>
                         </>
                       ) : (
-                        <td colSpan={5} className="market-outcome-status">
+                        <td role="cell" colSpan={5} className="market-outcome-status">
                           {pending ? (
                             <>
                               평가 기준 시각 전

@@ -481,9 +481,9 @@ for (const width of [375, 1440]) {
               horizonMinutes: 60,
               evaluationStatus: 'COMPLETE',
               referencePrice: '100',
-              endPrice: '102',
-              marketReturnPercentage: '2.000000000000',
-              directionalResult: 'WIN',
+              endPrice: beforeTarget ? '102' : '100',
+              marketReturnPercentage: beforeTarget ? '2.000000000000' : '0.000000000000',
+              directionalResult: beforeTarget ? 'WIN' : 'FLAT',
               reasonCode: null,
             },
             {
@@ -515,16 +515,62 @@ for (const width of [375, 1440]) {
     await expect(last).toContainText('평가 기준 시각 전');
     await expect(last.locator('time')).toHaveText(/2026\.01\.02 09:00\s+KST/);
     await expect(last.getByText('평가 미기록')).toHaveCount(0);
+    await expect(complete).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
+    const region = page.getByRole('region', { name: '시장 변화 표' });
+    const checkNarrowLayout = async () => {
+      await expect(complete).toHaveCSS('display', 'grid');
+      const fitsWithoutScrolling = await region.evaluate(
+        (scroll) => scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0,
+      );
+      expect(fitsWithoutScrolling).toBe(true);
+      const change = complete.getByText('2%', { exact: true });
+      const status = complete.getByText('평가 완료', { exact: true });
+      const price = complete.getByText('102', { exact: true });
+      const direction = complete.getByText('추천 방향 일치', { exact: true });
+      await complete.scrollIntoViewIfNeeded();
+      await expect(change).toBeInViewport({ ratio: 1 });
+      await expect(status).toBeInViewport({ ratio: 1 });
+      for (const value of [change, status]) {
+        expect((await value.boundingBox())!.y).toBeLessThan((await price.boundingBox())!.y);
+        expect((await value.boundingBox())!.y).toBeLessThan((await direction.boundingBox())!.y);
+      }
+      const reason = partial.getByText('추천 당시 후보 기록을 확인할 수 없습니다');
+      const evaluation = partial.getByText('평가 불가', { exact: true });
+      expect((await reason.boundingBox())!.y).toBeGreaterThan((await evaluation.boundingBox())!.y);
+    };
+    if (width === 375) {
+      await checkNarrowLayout();
+    } else {
+      await expect(table.getByRole('columnheader')).toHaveText([
+        '추천 후',
+        '평가 상태',
+        '추천 기준 가격 (KRW)',
+        '평가 시점 가격 (KRW)',
+        '시장 변화율',
+        '추천 방향',
+      ]);
+    }
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
-    const region = page.getByRole('region', { name: '시장 변화 표' });
     await region.screenshot({ path: info.outputPath(`outcome-statuses-${width}.png`) });
+    if (width === 1440) {
+      const section = region.locator('..');
+      await section.evaluate((element) => ((element as HTMLElement).style.maxWidth = '420px'));
+      await checkNarrowLayout();
+      await section.evaluate((element) =>
+        (element as HTMLElement).style.removeProperty('max-width'),
+      );
+    }
 
     beforeTarget = false;
     await page.getByRole('button', { name: '상세 새로고침' }).click();
+    await expect(complete.getByText('0%', { exact: true })).toBeVisible();
+    await expect(complete).toContainText('가격 변동 없음');
     await expect(last).toContainText('평가 미기록');
     await expect(last.getByText('평가 기준 시각 전')).toHaveCount(0);
+    await expect(last.getByText('0%', { exact: true })).toHaveCount(0);
+    await expect(partial.getByText('0%', { exact: true })).toHaveCount(0);
     await expect(partial).toContainText('사유 미기록');
     await expect(partial.getByText('private diagnostic')).toHaveCount(0);
     await region.screenshot({ path: info.outputPath(`outcome-unrecorded-${width}.png`) });
