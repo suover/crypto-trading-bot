@@ -389,9 +389,60 @@ for (const width of [375, 1440]) {
       await expect(dialog.getByText('전략 후보 기준 미달')).toBeVisible();
       await expect(dialog.getByText('마지막 저장 평가', { exact: false })).toBeVisible();
       await expect(dialog.getByText('기준 미충족 3개 · 충족 1개', { exact: true })).toBeVisible();
-      const rows = dialog.getByRole('table', { name: '확인이 필요한 검증 항목' }).getByRole('row');
+      const issues = dialog.getByRole('table', { name: '확인이 필요한 검증 항목' });
+      const rows = issues.getByRole('row');
       await expect(rows).toHaveCount(4);
       const tiny = rows.nth(1);
+      const measureLayout = () =>
+        issues.evaluate((element) => {
+          const table = element as HTMLTableElement;
+          const scroll = table.parentElement!;
+          const [name, horizon, observed, threshold, verdict] = Array.from(
+            table.tBodies[0].rows[0].cells,
+            (cell) => cell.getBoundingClientRect(),
+          );
+          return {
+            nameBeforeValues: name.bottom <= observed.top,
+            verdictBeforeValues: verdict.bottom <= observed.top,
+            valuesSideBySide: observed.right <= threshold.left && observed.top === threshold.top,
+            allOnSameLine: [horizon, observed, threshold, verdict].every(
+              (cell) => cell.top === name.top,
+            ),
+            noHorizontalScroll: scroll.scrollWidth <= scroll.clientWidth,
+          };
+        });
+      const checkLayout = async (stacked: boolean) => {
+        await expect.poll(measureLayout).toEqual({
+          nameBeforeValues: stacked,
+          verdictBeforeValues: stacked,
+          valuesSideBySide: true,
+          allOnSameLine: !stacked,
+          noHorizontalScroll: true,
+        });
+        for (const label of ['관측값', '통과 기준']) {
+          const heading = tiny.getByText(label, { exact: true });
+          if (stacked) await expect(heading).toBeVisible();
+          else await expect(heading).toBeHidden();
+        }
+      };
+      await checkLayout(width === 375);
+      if (width === 1440) {
+        await expect(issues.getByRole('columnheader')).toHaveText([
+          '검증 항목',
+          '구간',
+          '관측값',
+          '통과 기준',
+          '결과',
+        ]);
+        await dialog.evaluate((element) => {
+          element.style.width = '420px';
+        });
+        await checkLayout(true);
+        await dialog.evaluate((element) => {
+          element.style.removeProperty('width');
+        });
+        await checkLayout(false);
+      }
       await expect(tiny).toContainText('4시간');
       await expect(tiny.getByRole('cell', { name: '-(0.01%p 미만)', exact: true })).toBeVisible();
       await expect(tiny.getByText('-0.00001234%p', { exact: true })).toBeHidden();
@@ -416,6 +467,7 @@ for (const width of [375, 1440]) {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBe(true);
+      await issues.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('candidate-evidence.png') });
       const tinyToggle = tiny.getByText('원본 보기', { exact: true });
       const roundedToggle = rounded.getByText('원본 보기', { exact: true });
@@ -436,7 +488,9 @@ for (const width of [375, 1440]) {
         rounded.getByText('34.11764705882352941176470588%', { exact: true }),
       ).toBeHidden();
       await passedToggle.press('Enter');
-      await expect(passedTable.getByRole('cell')).toHaveText(['4시간', '92%', '≥ 80%', '충족']);
+      for (const value of ['4시간', '92%', '≥ 80%', '충족']) {
+        await expect(passedTable.getByRole('cell', { name: value, exact: true })).toBeVisible();
+      }
       await expect(rows).toHaveCount(4);
       await passedTable.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('candidate-evidence-expanded.png') });

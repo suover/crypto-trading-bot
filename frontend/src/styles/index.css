@@ -620,50 +620,6 @@
 .data-table tbody tr:hover {
   background: color-mix(in srgb, var(--surface-elevated) 70%, transparent);
 }
-.gate-check-table {
-  table-layout: fixed;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.gate-check-table tr > :first-child {
-  width: 32%;
-}
-.gate-check-table tr > :nth-child(2) {
-  width: 10%;
-}
-.gate-check-table tbody th {
-  color: inherit;
-  font-size: inherit;
-  border-top: 0;
-}
-.data-table.gate-check-table tr > :is(th, td) {
-  padding: 10px 5px;
-  vertical-align: top;
-}
-.gate-check-time,
-.gate-check-table td:nth-child(2) {
-  white-space: nowrap;
-}
-@media (max-width: 480px) {
-  .gate-check-table {
-    font-size: 11px;
-  }
-  .gate-check-table tr > :first-child {
-    width: 27%;
-  }
-  .gate-check-table tr > :nth-child(2) {
-    width: 11%;
-  }
-  .gate-check-table tr > :nth-child(3) {
-    width: 25%;
-  }
-  .gate-check-table tr > :nth-child(4) {
-    width: 18%;
-  }
-  .data-table.gate-check-table tr > :is(th, td) {
-    padding-inline: 4px;
-  }
-}
 .data-table strong {
   font-weight: 550;
 }

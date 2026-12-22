@@ -99,9 +99,9 @@ async function verifyCandidateGateEvidence(page: Page) {
     const row = dialog.getByRole('row', { name: /등록 후 비용 반영 평균 수익률 차이/ });
     const cells = row.getByRole('cell');
     await expect(cells).toHaveCount(4);
-    await expect(cells.nth(0)).toHaveText('4시간');
+    await expect(cells.nth(0)).toHaveAccessibleName('4시간');
     await expect(row.getByRole('cell', { name: '-(0.01%p 미만)', exact: true })).toBeVisible();
-    await expect(cells.nth(2)).toHaveText('> 0%p');
+    await expect(cells.nth(2)).toHaveAccessibleName('> 0%p');
     await expect(cells.nth(3)).toHaveText('기준 미충족');
     await expect(dialog.getByText('Shadow 미등록')).toBeVisible();
     await expect(row.getByText('기준 미충족')).toBeInViewport();

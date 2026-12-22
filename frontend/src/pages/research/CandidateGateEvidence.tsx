@@ -85,8 +85,8 @@ export function GateOutcome({ status }: { status: GateEvidence['status'] }) {
 
 function GateCheckTable({ items, label }: { items: GateCheck[]; label: string }) {
   return (
-    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
-      <table className="data-table gate-check-table" aria-label={label}>
+    <div className="table-scroll gate-check-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table className="data-table gate-check-table" aria-label={label} role="table">
         <thead>
           <tr>
             <th scope="col">검증 항목</th>
@@ -96,33 +96,52 @@ function GateCheckTable({ items, label }: { items: GateCheck[]; label: string })
             <th scope="col">결과</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {items.map((check, index) => {
             const [name, unit] = Object.hasOwn(checks, check.checkId)
               ? checks[check.checkId]
               : [check.checkId];
             const horizon = check.horizonMinutes;
             return (
-              <tr key={index}>
-                <th scope="row">{name}</th>
-                <td>
-                  {horizon === null
-                    ? '전체'
-                    : horizon % 60 === 0
-                      ? horizon / 60 + '시간'
-                      : horizon + '분'}
+              <tr key={index} role="row">
+                <th scope="row" role="rowheader" className="gate-check-name">
+                  {name}
+                </th>
+                <td role="cell" className="gate-check-horizon">
+                  <span className="gate-check-label" aria-hidden="true">
+                    구간
+                  </span>
+                  <span>
+                    {horizon === null
+                      ? '전체'
+                      : horizon % 60 === 0
+                        ? horizon / 60 + '시간'
+                        : horizon + '분'}
+                  </span>
                 </td>
-                <td>
-                  <GateObservedValue check={check} unit={unit} />
+                <td role="cell" className="gate-check-observed">
+                  <span className="gate-check-label" aria-hidden="true">
+                    관측값
+                  </span>
+                  <div>
+                    <GateObservedValue check={check} unit={unit} />
+                  </div>
                 </td>
-                <td>
-                  {check.comparator && check.thresholdValue !== null
-                    ? (signs[check.comparator] ?? check.comparator) +
-                      ' ' +
-                      formatValue(check.thresholdValue, unit)
-                    : '—'}
+                <td role="cell" className="gate-check-threshold">
+                  <span className="gate-check-label" aria-hidden="true">
+                    통과 기준
+                  </span>
+                  <span>
+                    {check.comparator && check.thresholdValue !== null
+                      ? (signs[check.comparator] ?? check.comparator) +
+                        ' ' +
+                        formatValue(check.thresholdValue, unit)
+                      : '—'}
+                  </span>
                 </td>
-                <td>{verdicts[check.status]}</td>
+                <td role="cell" className="gate-check-verdict">
+                  {verdicts[check.status]}
+                </td>
               </tr>
             );
           })}
