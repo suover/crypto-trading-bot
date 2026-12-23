@@ -70,6 +70,17 @@
   padding-block-end: 12px;
 }
 
+.demo-timeframe-table th {
+  white-space: normal;
+  word-break: keep-all;
+}
+
+@container record-table (42rem <= inline-size < 45rem) {
+  .data-table.demo-timeframe-table :is(th, td) {
+    padding-inline: 10px;
+  }
+}
+
 .data-table.analysis-candidates {
   white-space: normal;
   word-break: keep-all;

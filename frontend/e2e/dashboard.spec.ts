@@ -272,6 +272,87 @@ for (const width of [375, 1024, 1440]) {
   });
 }
 
+for (const width of [320, 375, 768, 1024, 1440]) {
+  test(`demo recommendation evidence stays readable at ${width}px`, async ({ page }, testInfo) => {
+    const narrow = width <= 375;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/ai-analysis?analysis=RUN-1270');
+
+    const detail = page.getByRole('dialog');
+    const timeframes = detail.getByRole('table', {
+      name: '선택 마켓의 시간봉별 지표와 데이터 품질',
+    });
+    const timeframesToggle = detail.getByText('다중 시간봉 분석', { exact: true });
+    const candidates = detail.getByRole('table', { name: '이번 분석의 후보' });
+    const candidatesToggle = detail.getByText('당시 후보 보기', { exact: true });
+    await expect(timeframes).toBeHidden();
+    await expect(candidates).toBeHidden();
+
+    await timeframesToggle.press('Enter');
+    await expectRecordTableLayout(timeframes, narrow);
+    await expect(timeframes.getByRole('columnheader')).toHaveCount(9);
+    const firstFrame = timeframes.getByRole('row').filter({ hasText: '15m' });
+    const frameCells = firstFrame.getByRole('cell');
+    await expect(frameCells.nth(1)).toContainText('중립');
+    await expect(frameCells.nth(1)).toContainText('SUFFICIENT');
+    await expect(frameCells.nth(2)).toContainText('₩114,653,850');
+    await expect(frameCells.nth(7)).toContainText('1.20%');
+    await expect(frameCells.nth(8)).toContainText('1.18×');
+    if (narrow) {
+      const timeframe = await frameCells.nth(0).boundingBox();
+      const trend = await frameCells.nth(1).boundingBox();
+      const sma = await frameCells.nth(2).boundingBox();
+      expect(timeframe!.y).toBe(trend!.y);
+      expect(trend!.y).toBeLessThan(sma!.y);
+    } else {
+      await expect(timeframes.getByRole('columnheader', { name: '거래량 비율' })).toHaveCSS(
+        'white-space',
+        'normal',
+      );
+      await expect(frameCells.nth(8)).toHaveCSS('white-space', 'nowrap');
+      const widths = await timeframes.evaluate((element) => {
+        const scroll = element.parentElement!;
+        return [scroll.scrollWidth, scroll.clientWidth];
+      });
+      expect(widths[0]).toBe(widths[1]);
+    }
+    if (width === 375 || width === 1440) {
+      await (narrow ? firstFrame : timeframes).screenshot({
+        path: testInfo.outputPath('demo-timeframes.png'),
+      });
+    }
+    await timeframesToggle.press('Enter');
+    await expect(timeframes).toBeHidden();
+
+    await candidatesToggle.click();
+    await expectRecordTableLayout(candidates, narrow);
+    await expect(candidates.getByRole('columnheader')).toHaveCount(5);
+    const ranked = candidates.getByRole('row').filter({ hasText: 'KRW-BTC' });
+    await expect(ranked.getByRole('cell').nth(2)).toContainText('1 / 0.82');
+    const held = candidates.getByRole('row').filter({ hasText: 'KRW-XRP' });
+    const candidateCells = held.getByRole('cell');
+    await expect(candidateCells.nth(2)).toContainText('— / —');
+    await expect(candidateCells.nth(3)).toContainText('불가');
+    await expect(candidateCells.nth(4)).toContainText('가능');
+    if (narrow) {
+      const market = await candidateCells.nth(0).boundingBox();
+      const rank = await candidateCells.nth(2).boundingBox();
+      const buy = await candidateCells.nth(3).boundingBox();
+      const sell = await candidateCells.nth(4).boundingBox();
+      const source = await candidateCells.nth(1).boundingBox();
+      expect(market!.y).toBe(rank!.y);
+      expect(buy!.y).toBe(sell!.y);
+      expect(rank!.y).toBeLessThan(buy!.y);
+      expect(sell!.y).toBeLessThan(source!.y);
+    }
+    if (width === 375 || width === 1440) {
+      await candidates.screenshot({ path: testInfo.outputPath('demo-candidates.png') });
+    }
+    await candidatesToggle.click();
+    await expect(candidates).toBeHidden();
+  });
+}
+
 test('analysis filters, pages, detail drawer keyboard and mobile bounds', async ({
   page,
 }, testInfo) => {

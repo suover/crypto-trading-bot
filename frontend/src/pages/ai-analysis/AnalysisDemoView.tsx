@@ -14,6 +14,7 @@ import {
   DetailDrawer,
   EmptyState,
   MetricCard,
+  MobileRecordLabel,
   Panel,
   SectionHeading,
   StatusBadge,
@@ -167,8 +168,11 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
             <p className="text-muted small">
               {candidate.market} · 현재가 {krw(candidate.currentPriceKrw)}
             </p>
-            <div className="table-scroll">
-              <table className="data-table compact-table">
+            <div className="table-scroll record-table-scroll">
+              <table
+                className="data-table compact-table record-table demo-timeframe-table"
+                role="table"
+              >
                 <caption className="sr-only">선택 마켓의 시간봉별 지표와 데이터 품질</caption>
                 <thead>
                   <tr>
@@ -183,27 +187,49 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
                     <th className="numeric">거래량 비율</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {candidate.timeframes.map((timeframe) => (
-                    <tr key={timeframe.timeframe}>
-                      <td className="mono">{timeframe.timeframe}</td>
-                      <td>
-                        <StatusBadge status={timeframe.trend} />
-                        <div className="table-subtext">{timeframe.quality}</div>
+                    <tr key={timeframe.timeframe} role="row">
+                      <td className="mono record-primary" role="cell">
+                        <MobileRecordLabel>시간봉</MobileRecordLabel>
+                        {timeframe.timeframe}
                       </td>
-                      <td className="numeric">
+                      <td className="record-priority" role="cell">
+                        <MobileRecordLabel>추세</MobileRecordLabel>
+                        <StatusBadge status={timeframe.trend} />
+                        <div className="table-subtext">
+                          <MobileRecordLabel>데이터 품질</MobileRecordLabel>
+                          {timeframe.quality}
+                        </div>
+                      </td>
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>SMA 5 / 20</MobileRecordLabel>
                         {krw(timeframe.sma5)}
                         <div className="table-subtext">{krw(timeframe.sma20)}</div>
                       </td>
-                      <td className="numeric">
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>EMA 5 / 20</MobileRecordLabel>
                         {krw(timeframe.ema5)}
                         <div className="table-subtext">{krw(timeframe.ema20)}</div>
                       </td>
-                      <td className="numeric">{quantity(timeframe.rsi14)}</td>
-                      <td className="numeric">{quantity(timeframe.macd)}</td>
-                      <td className="numeric">{krw(timeframe.atr14)}</td>
-                      <td className="numeric">{percent(timeframe.volatilityPercent)}</td>
-                      <td className="numeric">
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>RSI 14</MobileRecordLabel>
+                        {quantity(timeframe.rsi14)}
+                      </td>
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>MACD</MobileRecordLabel>
+                        {quantity(timeframe.macd)}
+                      </td>
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>ATR 14</MobileRecordLabel>
+                        {krw(timeframe.atr14)}
+                      </td>
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>변동성</MobileRecordLabel>
+                        {percent(timeframe.volatilityPercent)}
+                      </td>
+                      <td className="numeric" role="cell">
+                        <MobileRecordLabel>거래량 비율</MobileRecordLabel>
                         {timeframe.volumeRatio === null
                           ? '—'
                           : `${quantity(timeframe.volumeRatio)}×`}
@@ -227,8 +253,8 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
       )}
       <details className="analysis-evidence">
         <summary>당시 후보 보기</summary>
-        <div className="table-scroll">
-          <table className="data-table compact-table">
+        <div className="table-scroll record-table-scroll">
+          <table className="data-table compact-table record-table" role="table">
             <caption className="sr-only">이번 분석의 후보</caption>
             <thead>
               <tr>
@@ -239,18 +265,29 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
                 <th>SELL 가능</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {analysis.candidates.map((item) => (
-                <tr key={item.id}>
-                  <td className="mono">{item.market}</td>
-                  <td>
+                <tr key={item.id} role="row">
+                  <td className="mono record-primary" role="cell">
+                    <MobileRecordLabel>마켓</MobileRecordLabel>
+                    {item.market}
+                  </td>
+                  <td role="cell">
+                    <MobileRecordLabel>선정 출처</MobileRecordLabel>
                     <StatusBadge status={item.selectionSource} />
                   </td>
-                  <td className="numeric">
+                  <td className="numeric record-primary" role="cell">
+                    <MobileRecordLabel>순위 / 점수</MobileRecordLabel>
                     {item.rank ?? '—'} / {quantity(item.score)}
                   </td>
-                  <td>{item.buyEligible ? '가능' : '불가'}</td>
-                  <td>{item.sellEligible ? '가능' : '불가'}</td>
+                  <td className="record-priority" role="cell">
+                    <MobileRecordLabel>매수</MobileRecordLabel>
+                    {item.buyEligible ? '가능' : '불가'}
+                  </td>
+                  <td className="record-priority" role="cell">
+                    <MobileRecordLabel>매도</MobileRecordLabel>
+                    {item.sellEligible ? '가능' : '불가'}
+                  </td>
                 </tr>
               ))}
             </tbody>
