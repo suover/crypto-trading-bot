@@ -273,3 +273,19 @@
     align-items: stretch;
   }
 }
+
+@container record-table (inline-size < 42rem) {
+  .demo-recent-analyses .record-action {
+    justify-self: end;
+  }
+
+  .demo-recent-analysis-detail {
+    min-height: 44px;
+  }
+
+  .demo-recent-analysis-detail .mobile-record-label {
+    margin: 0;
+    color: inherit;
+    font-size: 12px;
+  }
+}

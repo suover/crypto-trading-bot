@@ -25,6 +25,7 @@ import { linkedOrderPath } from '@/hooks/use-linked-order-navigation';
 import { dateTime, krw, quantity, ratio, percent } from '@/lib/format';
 import { decimalText, moneyText } from '@/lib/overview-format';
 import type { AnalysisRun, ApprovalStatus, DashboardData, TradeAction } from '@/types/dashboard';
+import '@/styles/recommendation-list.css';
 import { selectAnalyses, type AnalysisFilters } from './analysis-selectors';
 import { analysisStatusLabel } from './status-labels';
 import './analysis.css';
@@ -312,6 +313,7 @@ export default function AnalysisDemoView() {
         />
       </div>
       <Panel
+        className="recommendation-list"
         title="AI 분석 기록"
         description="모델 신뢰도는 모델의 보고값입니다."
         action={<span className="chip">UPBIT · KRW</span>}
@@ -389,8 +391,8 @@ export default function AnalysisDemoView() {
           </select>
         </div>
         {visible.length ? (
-          <div className="table-scroll">
-            <table className="data-table analysis-table">
+          <div className="table-scroll recommendation-list-scroll">
+            <table className="data-table analysis-table recommendation-list-table" role="table">
               <caption className="sr-only">
                 AI 추천과 별도로 관리되는 승인 및 주문 처리 상태
               </caption>
@@ -408,7 +410,7 @@ export default function AnalysisDemoView() {
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {visible.map((analysis) => {
                   const recommendation = analysis.recommendation;
                   const symbol = recommendation.market.replace('KRW-', '');
@@ -419,12 +421,15 @@ export default function AnalysisDemoView() {
                         ? ArrowDownLeft
                         : Minus;
                   return (
-                    <tr key={analysis.id}>
-                      <td>
+                    <tr key={analysis.id} role="row">
+                      <td role="cell" className="recommendation-list-time">
+                        <span className="recommendation-list-label" aria-hidden="true">
+                          분석 시각 · KST
+                        </span>
                         <span>{dateTime(analysis.startedAt)}</span>
                         <div className="table-subtext mono">{analysis.id}</div>
                       </td>
-                      <td>
+                      <td role="cell" className="recommendation-list-primary">
                         <div className="asset-cell">
                           <span
                             className={`asset-symbol asset-${symbol.toLowerCase()}`}
@@ -445,7 +450,10 @@ export default function AnalysisDemoView() {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td role="cell" className="recommendation-list-primary">
+                        <span className="recommendation-list-label" aria-hidden="true">
+                          판단
+                        </span>
                         <span
                           className={`action-label action-${recommendation.action.toLowerCase()}`}
                         >
@@ -453,33 +461,53 @@ export default function AnalysisDemoView() {
                           {recommendation.action}
                         </span>
                       </td>
-                      <td className="numeric">
+                      <td role="cell" className="numeric">
+                        <span className="recommendation-list-label" aria-hidden="true">
+                          모델 신뢰도
+                        </span>
                         <span>{ratio(recommendation.confidence)}</span>
                         <div className="confidence-track" aria-hidden="true">
                           <span style={{ width: `${(recommendation.confidence ?? 0) * 100}%` }} />
                         </div>
                       </td>
-                      <td className="numeric">{ratio(recommendation.tradeRatio)}</td>
-                      <td>
+                      <td role="cell" className="numeric">
+                        <span className="recommendation-list-label" aria-hidden="true">
+                          거래 비율
+                        </span>
+                        {ratio(recommendation.tradeRatio)}
+                      </td>
+                      <td role="cell" className="recommendation-list-result">
+                        <span className="recommendation-list-label" aria-hidden="true">
+                          Telegram 승인
+                        </span>
                         <StatusBadge
                           status={recommendation.approvalStatus}
                           label={analysisStatusLabel('approval', recommendation.approvalStatus)}
                         />
                       </td>
-                      <td>
+                      <td role="cell" className="recommendation-list-result">
+                        <span className="recommendation-list-label" aria-hidden="true">
+                          주문 상태
+                        </span>
                         <StatusBadge
                           status={recommendation.executionStatus}
                           label={analysisStatusLabel('order', recommendation.executionStatus)}
                         />
                       </td>
-                      <td>
+                      <td
+                        role="cell"
+                        className="recommendation-list-result recommendation-list-detail"
+                      >
                         <Button
                           variant="ghost"
                           size="icon"
                           aria-label={`${analysis.id} 분석 상세`}
                           onClick={() => openDetail(analysis.id)}
                         >
-                          <Eye size={16} />
+                          <Eye size={16} aria-hidden="true" />
+                          <span className="recommendation-list-label" aria-hidden="true">
+                            상세 보기
+                          </span>
                         </Button>
                       </td>
                     </tr>

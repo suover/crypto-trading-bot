@@ -2,6 +2,34 @@
   flex-wrap: wrap;
 }
 
+@container recommendation-list (inline-size < 50rem) {
+  .analysis-table .recommendation-list-detail {
+    grid-column: 1 / -1;
+  }
+
+  .analysis-table .recommendation-list-detail button {
+    width: auto;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .analysis-table .recommendation-list-detail .recommendation-list-label {
+    margin: 0;
+    color: inherit;
+    font-size: 12px;
+  }
+
+  .analysis-table .status-badge {
+    white-space: normal;
+  }
+}
+
+@container recommendation-list (50rem <= inline-size < 58rem) {
+  .data-table.analysis-table :is(th, td) {
+    padding-inline: 8px;
+  }
+}
+
 .analysis-pagination .pagination-actions {
   margin-left: auto;
 }

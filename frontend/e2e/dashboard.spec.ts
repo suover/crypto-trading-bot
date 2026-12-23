@@ -156,6 +156,82 @@ for (const width of [375, 1440]) {
   });
 }
 
+for (const width of [375, 1024, 1440]) {
+  test(`demo recommendation lists keep statuses and detail in view at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/overview');
+    const home = page.getByRole('table', { name: '최근 AI 추천과 승인 상태', exact: true });
+    const homeDetail = home.getByRole('link', { name: 'RUN-1280 분석 상세', exact: true });
+    const homeRow = home.getByRole('row').filter({
+      has: page.getByRole('link', { name: 'RUN-1280 분석 상세', exact: true }),
+    });
+    await expect(home.getByRole('columnheader')).toHaveCount(7);
+    await expect(homeRow).toHaveCSS('display', width < 1440 ? 'grid' : 'table-row');
+    await homeRow.scrollIntoViewIfNeeded();
+    for (const field of [
+      homeRow.getByText('BTC', { exact: true }),
+      homeRow.getByText('HOLD', { exact: true }),
+      homeRow.getByText('승인 불필요', { exact: true }),
+      homeDetail,
+    ]) {
+      await expect(field).toBeInViewport({ ratio: 1 });
+      if (width < 1440) {
+        expect((await field.boundingBox())!.y).toBeLessThan(
+          (await homeRow.getByRole('cell').first().boundingBox())!.y,
+        );
+      }
+    }
+    expect(
+      await home.evaluate((element) => {
+        const scroll = element.parentElement!;
+        return scroll.scrollLeft === 0 && scroll.scrollWidth <= scroll.clientWidth;
+      }),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('demo-home-recommendations.png') });
+    await homeDetail.click();
+    const dialog = page.getByRole('dialog', { name: 'KRW-BTC 분석 상세' });
+    await expect(dialog).toContainText('RUN-1280');
+    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(page).toHaveURL(/\/overview$/);
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('link', { name: '전체 보기', exact: true }).click();
+    const analysis = page.getByRole('table', {
+      name: 'AI 추천과 별도로 관리되는 승인 및 주문 처리 상태',
+    });
+    const detail = analysis.getByRole('button', { name: 'RUN-1277 분석 상세', exact: true });
+    const row = analysis.getByRole('row').filter({
+      has: page.getByRole('button', { name: 'RUN-1277 분석 상세', exact: true }),
+    });
+    await expect(analysis.getByRole('columnheader')).toHaveCount(8);
+    await expect(row).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
+    await row.scrollIntoViewIfNeeded();
+    for (const field of [
+      row.getByText('KRW-SOL', { exact: true }),
+      row.getByText('BUY', { exact: true }),
+      row.getByText('승인됨', { exact: true }),
+      row.getByText('실거래 체결 확인 (미체결 잔량 취소)', { exact: true }),
+      detail,
+    ]) {
+      await expect(field).toBeInViewport({ ratio: 1 });
+      if (width === 375) {
+        expect((await field.boundingBox())!.y).toBeLessThan(
+          (await row.getByRole('cell').first().boundingBox())!.y,
+        );
+      }
+    }
+    expect(
+      await analysis.evaluate((element) => {
+        const scroll = element.parentElement!;
+        return scroll.scrollLeft === 0 && scroll.scrollWidth <= scroll.clientWidth;
+      }),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('demo-analysis-recommendations.png') });
+  });
+}
+
 test('analysis filters, pages, detail drawer keyboard and mobile bounds', async ({
   page,
 }, testInfo) => {

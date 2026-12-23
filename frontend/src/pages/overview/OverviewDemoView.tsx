@@ -15,6 +15,7 @@ import {
   EmptyState,
   InfoTip,
   MetricCard,
+  MobileRecordLabel,
   Panel,
   SectionHeading,
   StatusBadge,
@@ -189,8 +190,8 @@ export default function OverviewDemoView() {
           }
         >
           {analyses.length ? (
-            <div className="table-scroll">
-              <table className="data-table">
+            <div className="table-scroll record-table-scroll">
+              <table className="data-table record-table demo-recent-analyses" role="table">
                 <caption className="sr-only">최근 AI 추천과 승인 상태</caption>
                 <thead>
                   <tr>
@@ -208,10 +209,11 @@ export default function OverviewDemoView() {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {analyses.slice(0, 4).map((run) => (
-                    <tr key={run.id}>
-                      <td>
+                    <tr key={run.id} role="row">
+                      <td role="cell" className="record-wide">
+                        <MobileRecordLabel>분석 시각 · KST</MobileRecordLabel>
                         <Link
                           className="text-button"
                           style={{ color: 'var(--text)' }}
@@ -222,26 +224,35 @@ export default function OverviewDemoView() {
                         </Link>
                         <span className="table-subtext mono">{run.id}</span>
                       </td>
-                      <td>
+                      <td role="cell" className="record-primary">
                         <strong>{run.recommendation.market.replace('KRW-', '')}</strong>
                         <span className="table-subtext">UPBIT · KRW</span>
                       </td>
-                      <td>
+                      <td role="cell" className="record-primary">
+                        <MobileRecordLabel>판단</MobileRecordLabel>
                         <StatusBadge status={run.recommendation.action} />
                       </td>
-                      <td className="numeric">{ratio(run.recommendation.confidence)}</td>
-                      <td className="numeric">{ratio(run.recommendation.tradeRatio)}</td>
-                      <td>
+                      <td role="cell" className="numeric">
+                        <MobileRecordLabel>모델 신뢰도</MobileRecordLabel>
+                        {ratio(run.recommendation.confidence)}
+                      </td>
+                      <td role="cell" className="numeric">
+                        <MobileRecordLabel>거래 비율</MobileRecordLabel>
+                        {ratio(run.recommendation.tradeRatio)}
+                      </td>
+                      <td role="cell" className="record-priority">
+                        <MobileRecordLabel>승인 상태</MobileRecordLabel>
                         <StatusBadge status={run.recommendation.approvalStatus} />
                       </td>
-                      <td>
+                      <td role="cell" className="record-action">
                         <Link
                           aria-label={`${run.id} 분석 상세`}
-                          className="text-button"
+                          className="text-button demo-recent-analysis-detail"
                           to={`/ai-analysis?analysis=${run.id}`}
                           state={{ analysisDetailFromApp: true }}
                         >
-                          <ArrowUpRight size={16} />
+                          <MobileRecordLabel>상세 보기</MobileRecordLabel>
+                          <ArrowUpRight size={16} aria-hidden="true" />
                         </Link>
                       </td>
                     </tr>
