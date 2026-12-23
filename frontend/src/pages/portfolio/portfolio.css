@@ -177,7 +177,7 @@
   }
 }
 
-@container portfolio-order-history (48rem <= inline-size < 56rem) {
+@container portfolio-order-history (48rem <= inline-size < 60rem) {
   .data-table.demo-portfolio-order-table :is(th, td) {
     padding-inline: 8px;
   }
