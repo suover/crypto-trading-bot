@@ -41,6 +41,21 @@
   padding-block-end: 12px;
 }
 
+.data-table.analysis-candidates {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.analysis-candidates .candidate-indicator-toggle {
+  display: inline-block;
+  text-align: start;
+}
+
+.analysis-candidates .candidate-indicator-row {
+  background: var(--surface-elevated);
+}
+
 .market-outcome-section {
   container: market-outcomes / inline-size;
 }

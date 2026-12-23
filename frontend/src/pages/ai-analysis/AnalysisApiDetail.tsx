@@ -1,5 +1,5 @@
 import { MarketOutcomes } from './MarketOutcomes';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { MobileRecordLabel } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -112,6 +112,68 @@ function CandidateFeatures({ candidate }: { candidate: Candidate }) {
     </div>
   );
 }
+function CandidateRow({ candidate: c, selected }: { candidate: Candidate; selected: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  return (
+    <>
+      <tr role="row">
+        <td role="cell" className="record-primary">
+          <span>{c.market}</span>
+          {selected && <strong className="table-subtext">추천 대상</strong>}
+          <div className="small mono">{c.id}</div>
+        </td>
+        <td role="cell">
+          <MobileRecordLabel>선정 출처</MobileRecordLabel>
+          <span>{analysisDetailLabel('candidateSource', c.selectionSource)}</span>
+        </td>
+        <td role="cell" className="record-priority">
+          <MobileRecordLabel>순위 / 점수</MobileRecordLabel>
+          {c.rank ?? '미기록'} / <span title={decimalText(c.score)}>{decimalSummary(c.score)}</span>
+        </td>
+        <td role="cell">
+          <MobileRecordLabel>24시간 거래대금</MobileRecordLabel>
+          {c.quoteAsset === 'KRW' ? (
+            <span title={moneyText(c.quoteTradeValue24h)}>
+              {moneySummary(c.quoteTradeValue24h)}
+            </span>
+          ) : c.quoteTradeValue24h === null ? (
+            '미기록'
+          ) : (
+            <span title={decimalText(c.quoteTradeValue24h)}>
+              {priceSummary(c.quoteTradeValue24h)} {c.quoteAsset}
+            </span>
+          )}
+        </td>
+        <td role="cell">
+          <MobileRecordLabel>매수 / 매도</MobileRecordLabel>
+          <span>
+            {eligible(c.buyEligible)} / {eligible(c.sellEligible)}
+          </span>
+        </td>
+        <td role="cell" className="record-action record-wide">
+          <button
+            type="button"
+            className="text-button candidate-indicator-toggle"
+            aria-expanded={expanded}
+            aria-controls={expanded ? detailsId : undefined}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {c.market} 지표 {expanded ? '닫기' : '보기'}
+          </button>
+        </td>
+      </tr>
+      {expanded && (
+        <tr role="row" className="candidate-indicator-row" id={detailsId}>
+          <td role="cell" colSpan={6} className="record-wide">
+            <CandidateFeatures candidate={c} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 function CandidatesPanel({ detail }: { detail: Detail }) {
   const [page, setPage] = useState(0);
   const query = useAnalysisCandidates(detail, page);
@@ -129,7 +191,7 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
             </p>
             <div className="table-scroll record-table-scroll">
               <table
-                className="data-table compact-table record-table"
+                className="data-table compact-table record-table analysis-candidates"
                 aria-label="API 당시 후보"
                 role="table"
               >
@@ -144,51 +206,12 @@ function CandidatesPanel({ detail }: { detail: Detail }) {
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
-                  {data.items.map((c) => (
-                    <tr key={c.id} role="row">
-                      <td role="cell" className="record-primary">
-                        <span>{c.market}</span>
-                        {c.id === detail.universe.selectedCandidateId && (
-                          <strong className="table-subtext">추천 대상</strong>
-                        )}
-                        <div className="small mono">{c.id}</div>
-                      </td>
-                      <td role="cell">
-                        <MobileRecordLabel>선정 출처</MobileRecordLabel>
-                        <span>{analysisDetailLabel('candidateSource', c.selectionSource)}</span>
-                      </td>
-                      <td role="cell" className="record-priority">
-                        <MobileRecordLabel>순위 / 점수</MobileRecordLabel>
-                        {c.rank ?? '미기록'} /{' '}
-                        <span title={decimalText(c.score)}>{decimalSummary(c.score)}</span>
-                      </td>
-                      <td role="cell">
-                        <MobileRecordLabel>24시간 거래대금</MobileRecordLabel>
-                        {c.quoteAsset === 'KRW' ? (
-                          <span title={moneyText(c.quoteTradeValue24h)}>
-                            {moneySummary(c.quoteTradeValue24h)}
-                          </span>
-                        ) : c.quoteTradeValue24h === null ? (
-                          '미기록'
-                        ) : (
-                          <span title={decimalText(c.quoteTradeValue24h)}>
-                            {priceSummary(c.quoteTradeValue24h)} {c.quoteAsset}
-                          </span>
-                        )}
-                      </td>
-                      <td role="cell">
-                        <MobileRecordLabel>매수 / 매도</MobileRecordLabel>
-                        <span>
-                          {eligible(c.buyEligible)} / {eligible(c.sellEligible)}
-                        </span>
-                      </td>
-                      <td role="cell" className="record-action record-wide">
-                        <details>
-                          <summary>{c.market} 지표 보기</summary>
-                          <CandidateFeatures candidate={c} />
-                        </details>
-                      </td>
-                    </tr>
+                  {data.items.map((candidate) => (
+                    <CandidateRow
+                      key={candidate.id}
+                      candidate={candidate}
+                      selected={candidate.id === detail.universe.selectedCandidateId}
+                    />
                   ))}
                 </tbody>
               </table>

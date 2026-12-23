@@ -576,7 +576,9 @@ for (const width of [375, 1440]) {
     await expect(partial.getByText('private diagnostic')).toHaveCount(0);
     await region.screenshot({ path: info.outputPath(`outcome-unrecorded-${width}.png`) });
   });
+}
 
+for (const width of [375, 800, 1440]) {
   test(`API ${width}px dark/light, keyboard and no page overflow`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -664,12 +666,24 @@ for (const width of [375, 1440]) {
     const selected = candidates
       .getByRole('row')
       .filter({ has: page.getByText('추천 대상', { exact: true }) });
-    const featuresToggle = selected.getByText('KRW-BTC 지표 보기', { exact: true });
-    const features = selected.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' });
+    const featuresToggle = selected.getByRole('button', { name: /^KRW-BTC 지표 (보기|닫기)$/ });
+    const features = candidates.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' });
+    const expectCandidatesToFit = async () => {
+      expect(
+        await candidates.evaluate((element) => {
+          const scroll = element.parentElement!;
+          return scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0;
+        }),
+      ).toBe(true);
+    };
+    await expect(candidates.getByRole('columnheader')).toHaveCount(6);
     await expectRecordTableLayout(candidates, width === 375);
     await selected.scrollIntoViewIfNeeded();
     await expect(selected.getByText('추천 대상', { exact: true })).toBeInViewport();
-    await expect(featuresToggle).toBeInViewport();
+    await expect(featuresToggle).toBeInViewport({ ratio: 1 });
+    await expect(featuresToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(features).toBeHidden();
+    await expectCandidatesToFit();
     if (width === 375) {
       const cells = selected.getByRole('cell');
       expect((await cells.nth(2).boundingBox())!.y).toBeLessThan(
@@ -684,12 +698,36 @@ for (const width of [375, 1440]) {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
     await candidates.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: info.outputPath('analysis-candidates-expanded.png') });
-    await featuresToggle.click();
+    await page.screenshot({
+      path: info.outputPath('analysis-candidates-indicators-collapsed.png'),
+    });
+    await featuresToggle.press('Enter');
+    await expect(featuresToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(features).toBeVisible();
     await expectRecordTableLayout(candidates, width === 375);
-    await featuresToggle.click();
+    const detailsRow = candidates.getByRole('row').filter({
+      has: page.getByRole('heading', { name: 'KRW-BTC · 저장된 다중 시간봉' }),
+    });
+    const detailCell = detailsRow.getByRole('cell');
+    await expect(detailCell).toHaveAttribute('colspan', '6');
+    expect(
+      await detailsRow.evaluate((row) =>
+        row.previousElementSibling?.textContent?.includes('추천 대상'),
+      ),
+    ).toBe(true);
+    const rowBox = (await detailsRow.boundingBox())!;
+    const cellBox = (await detailCell.boundingBox())!;
+    const tableBox = (await candidates.boundingBox())!;
+    expect(rowBox.width).toBeCloseTo(tableBox.width, 0);
+    expect(cellBox.width).toBeGreaterThan(tableBox.width - 25);
+    await expectCandidatesToFit();
+    await features.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('analysis-candidates-indicators-expanded.png') });
+    await featuresToggle.press('Space');
     await expect(features).toBeHidden();
+    await expect(featuresToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(featuresToggle).toBeFocused();
+    await expectCandidatesToFit();
     await candidatesToggle.click();
     await expect(candidates).toBeHidden();
     await page.keyboard.press('Escape');
