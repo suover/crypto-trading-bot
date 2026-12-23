@@ -445,8 +445,8 @@ function PortfolioDemoView() {
               </select>
             </div>
             {visiblePositions.length ? (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div className="table-scroll record-table-scroll">
+                <table className="data-table record-table" role="table">
                   <caption className="sr-only">
                     보유 수량, 가격, 평가금액 및 원가 대비 미실현 손익
                   </caption>
@@ -462,10 +462,10 @@ function PortfolioDemoView() {
                       <th className="numeric">비중</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {visiblePositions.map((position) => (
-                      <tr key={position.id}>
-                        <td>
+                      <tr key={position.id} role="row">
+                        <td className="record-primary record-wide" role="cell">
                           <CoinIdentity
                             symbol={position.asset}
                             name={position.name}
@@ -478,19 +478,40 @@ function PortfolioDemoView() {
                             <StatusBadge status={position.valuationStatus} />
                           )}
                         </td>
-                        <td className="numeric">{quantity(position.quantity)}</td>
-                        <td className="numeric">{krw(position.averageBuyPriceKrw)}</td>
-                        <td className="numeric">{krw(position.currentPriceKrw)}</td>
-                        <td className="numeric">
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>보유 수량</MobileRecordLabel>
+                          {quantity(position.quantity)}
+                        </td>
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>평균 매수가</MobileRecordLabel>
+                          {krw(position.averageBuyPriceKrw)}
+                        </td>
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>현재가</MobileRecordLabel>
+                          {krw(position.currentPriceKrw)}
+                        </td>
+                        <td className="numeric record-priority" role="cell">
+                          <MobileRecordLabel>평가금액</MobileRecordLabel>
                           <strong>{krw(position.valueKrw)}</strong>
                         </td>
-                        <td className={`numeric ${financialTone(position.unrealizedPnlKrw)}`}>
+                        <td
+                          className={`numeric record-priority ${financialTone(position.unrealizedPnlKrw)}`}
+                          role="cell"
+                        >
+                          <MobileRecordLabel>평가손익</MobileRecordLabel>
                           {krw(position.unrealizedPnlKrw, true)}
                         </td>
-                        <td className={`numeric ${financialTone(position.returnPercent)}`}>
+                        <td
+                          className={`numeric ${financialTone(position.returnPercent)}`}
+                          role="cell"
+                        >
+                          <MobileRecordLabel>수익률</MobileRecordLabel>
                           {percent(position.returnPercent, true)}
                         </td>
-                        <td className="numeric">{percent(position.weightPercent)}</td>
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>비중</MobileRecordLabel>
+                          {percent(position.weightPercent)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -717,8 +738,8 @@ function PortfolioDemoView() {
               </select>
             </div>
             {pnlMatches.length ? (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div className="table-scroll record-table-scroll">
+                <table className="data-table record-table" role="table">
                   <thead>
                     <tr>
                       <th>매도 주문</th>
@@ -729,26 +750,38 @@ function PortfolioDemoView() {
                       <th className="numeric">인식한 실현손익</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {pnlMatches.map((match) => (
-                      <tr key={match.id}>
-                        <td>
+                      <tr key={match.id} role="row">
+                        <td className="record-primary record-wide" role="cell">
                           <strong>{match.market}</strong>
                           <div className="table-subtext mono">{match.orderId}</div>
                           <div className="table-subtext">{dateTime(match.soldAt)}</div>
                         </td>
-                        <td>
+                        <td className="record-priority" role="cell">
+                          <MobileRecordLabel>FIFO 매칭 상태</MobileRecordLabel>
                           <StatusBadge status={match.status} />
                         </td>
-                        <td className="numeric">
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>매도 / 매칭 수량</MobileRecordLabel>
                           {quantity(match.soldQuantity)}
                           <div className="table-subtext">
                             매칭 {quantity(match.matchedQuantity)}
                           </div>
                         </td>
-                        <td className="numeric">{krw(match.costBasisKrw)}</td>
-                        <td className="numeric">{krw(match.recognizedProceedsKrw)}</td>
-                        <td className={`numeric ${financialTone(match.realizedPnlKrw)}`}>
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>인식한 원가</MobileRecordLabel>
+                          {krw(match.costBasisKrw)}
+                        </td>
+                        <td className="numeric" role="cell">
+                          <MobileRecordLabel>순매도 대금</MobileRecordLabel>
+                          {krw(match.recognizedProceedsKrw)}
+                        </td>
+                        <td
+                          className={`numeric record-priority ${financialTone(match.realizedPnlKrw)}`}
+                          role="cell"
+                        >
+                          <MobileRecordLabel>인식한 실현손익</MobileRecordLabel>
                           <strong>{krw(match.realizedPnlKrw, true)}</strong>
                           {toNumber(match.realizedPnlKrw) === null && (
                             <div className="table-subtext">원가 미입증</div>

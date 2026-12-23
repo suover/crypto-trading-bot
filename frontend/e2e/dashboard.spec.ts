@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectRecordTableLayout } from './record-table-layout';
 
 test.beforeEach(async ({ page }) => {
   // Any accidental API or CDN access is blocked, recorded and fails this test.
@@ -342,6 +343,73 @@ test('portfolio tabs, holdings pagination, execution provenance and partial NAV'
   await expect(page.getByText(/일부 자산의 평가 정보가 부족합니다/)).toBeVisible();
   await expect(page.locator('.donut-center strong')).toHaveText('4 / 5 coins');
 });
+
+for (const width of [320, 375, 1024, 1440]) {
+  test(`demo holdings and FIFO amounts stay readable at ${width}px`, async ({ page }, testInfo) => {
+    const narrow = width <= 375;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/overview');
+    const homeHoldings = page.getByRole('table', { name: '보유 자산' });
+    await expectRecordTableLayout(homeHoldings, narrow);
+    await expect(homeHoldings.getByRole('columnheader')).toHaveCount(5);
+    const homeBitcoin = homeHoldings.getByRole('row').filter({ hasText: 'KRW-BTC' });
+    await expect(homeBitcoin.getByRole('cell').nth(2)).toContainText('₩9,200,000');
+    await expect(homeBitcoin.getByRole('cell').nth(3)).toContainText('+₩600,000');
+    if (width === 375 || width === 1440) {
+      await homeHoldings.screenshot({ path: testInfo.outputPath('demo-home-holdings.png') });
+    }
+
+    await page.goto('/portfolio');
+    const holdings = page.locator('#portfolio-holdings').getByRole('table');
+    await expectRecordTableLayout(holdings, narrow);
+    await expect(holdings.getByRole('columnheader')).toHaveCount(8);
+    await page.getByLabel('보유 자산 검색').fill('BTC');
+    await page.getByLabel('보유 자산 정렬').selectOption('value-asc');
+    const position = holdings.locator('tbody tr');
+    await expect(position).toHaveCount(1);
+    await expect(position.getByRole('cell').nth(4)).toContainText('₩9,200,000');
+    await expect(position.getByRole('cell').nth(5)).toContainText('+₩600,000');
+    if (narrow) {
+      const cells = position.getByRole('cell');
+      const quantity = await cells.nth(1).boundingBox();
+      const valuation = await cells.nth(4).boundingBox();
+      const profit = await cells.nth(5).boundingBox();
+      expect(valuation!.y).toBe(profit!.y);
+      expect(valuation!.y).toBeLessThan(quantity!.y);
+    }
+    if (width === 375 || width === 1440) {
+      await holdings.screenshot({ path: testInfo.outputPath('demo-portfolio-holdings.png') });
+    }
+
+    await page.getByRole('button', { name: /Bot Trading PnL/ }).click();
+    const pnl = page.locator('#portfolio-pnl').getByRole('table');
+    await expectRecordTableLayout(pnl, narrow);
+    await expect(pnl.getByRole('columnheader')).toHaveCount(6);
+    const matchingStatus = page.getByLabel('FIFO 매칭 상태');
+    await matchingStatus.selectOption('PARTIALLY_MATCHED');
+    const partial = pnl.getByRole('row').filter({ hasText: 'ORDER-272' });
+    const cells = partial.getByRole('cell');
+    await expect(cells.nth(1)).toContainText('부분 매칭');
+    await expect(cells.nth(2)).toContainText('매칭 0.3');
+    await expect(cells.nth(5)).toContainText('+₩28,785');
+    if (narrow) {
+      const status = await cells.nth(1).boundingBox();
+      const quantity = await cells.nth(2).boundingBox();
+      const profit = await cells.nth(5).boundingBox();
+      expect(profit!.y).toBe(status!.y);
+      expect(profit!.y).toBeLessThan(quantity!.y);
+    }
+    if (width === 375 || width === 1440) {
+      await pnl.screenshot({ path: testInfo.outputPath('demo-realized-pnl.png') });
+    }
+
+    await matchingStatus.selectOption('UNMATCHED');
+    const unmatched = pnl.getByRole('row').filter({ hasText: 'ORDER-275' });
+    await expect(unmatched.getByRole('cell').nth(1)).toContainText('매칭 불가');
+    await expect(unmatched.getByRole('cell').nth(5)).toContainText('—');
+    await expect(unmatched.getByRole('cell').nth(5)).toContainText('원가 미입증');
+  });
+}
 
 for (const width of [375, 900, 1024, 1440]) {
   test(`demo orders and individual fills keep amounts and fees in view at ${width}px`, async ({

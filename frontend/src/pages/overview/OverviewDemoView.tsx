@@ -309,8 +309,8 @@ export default function OverviewDemoView() {
         }
       >
         {topPositions.length ? (
-          <div className="table-scroll">
-            <table className="data-table">
+          <div className="table-scroll record-table-scroll">
+            <table className="data-table record-table" role="table" aria-label="보유 자산">
               <thead>
                 <tr>
                   <th>자산</th>
@@ -320,27 +320,35 @@ export default function OverviewDemoView() {
                   <th className="numeric">계좌 비중</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {topPositions.map((position) => (
-                  <tr key={position.id}>
-                    <td>
+                  <tr key={position.id} role="row">
+                    <td className="record-primary record-wide" role="cell">
                       <CoinIdentity
                         symbol={position.asset}
                         name={position.name}
                         market={position.market}
                       />
                     </td>
-                    <td className="numeric">
+                    <td className="numeric" role="cell">
+                      <MobileRecordLabel>보유 수량</MobileRecordLabel>
                       {quantity(position.quantity)}{' '}
                       <span className="text-muted small">{position.asset}</span>
                     </td>
-                    <td className="numeric">{krw(position.valueKrw)}</td>
-                    <td className="numeric">
+                    <td className="numeric record-priority" role="cell">
+                      <MobileRecordLabel>평가금액</MobileRecordLabel>
+                      {krw(position.valueKrw)}
+                    </td>
+                    <td className="numeric record-priority" role="cell">
+                      <MobileRecordLabel>평가손익</MobileRecordLabel>
                       <Change value={toNumber(position.unrealizedPnlKrw)}>
                         {krw(position.unrealizedPnlKrw, true)}
                       </Change>
                     </td>
-                    <td className="numeric">{percent(position.weightPercent)}</td>
+                    <td className="numeric" role="cell">
+                      <MobileRecordLabel>계좌 비중</MobileRecordLabel>
+                      {percent(position.weightPercent)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
