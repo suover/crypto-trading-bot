@@ -343,6 +343,72 @@ test('portfolio tabs, holdings pagination, execution provenance and partial NAV'
   await expect(page.locator('.donut-center strong')).toHaveText('4 / 5 coins');
 });
 
+for (const width of [375, 900, 1024, 1440]) {
+  test(`demo orders and individual fills keep amounts and fees in view at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/portfolio');
+    await page.getByRole('button', { name: /주문 · 체결/ }).click();
+    const orders = page.getByRole('table', { name: '주문·체결 이력' });
+    const detail = page.getByRole('button', { name: 'ORDER-277 체결 상세', exact: true });
+    const row = orders.getByRole('row').filter({ has: detail });
+    const status = row.getByText('실거래 체결 확인 (미체결 잔량 취소)', { exact: true });
+    const amount = row.getByRole('cell', { name: '₩143,600', exact: true });
+    const fee = row.getByRole('cell', { name: '₩72', exact: true });
+    const narrow = width === 375;
+    await expect(orders.getByRole('columnheader')).toHaveCount(9);
+    await expect(row).toHaveCSS('display', narrow ? 'grid' : 'table-row');
+    await row.scrollIntoViewIfNeeded();
+    for (const field of [status, amount, fee, detail]) {
+      await expect(field).toBeInViewport({ ratio: 1 });
+    }
+    const pending = orders.getByRole('row').filter({
+      has: page.getByRole('button', { name: 'ORDER-279 체결 상세', exact: true }),
+    });
+    await expect(pending.getByText('실거래 결과 미확정', { exact: true })).toBeVisible();
+    await expect(pending.getByRole('cell', { name: '—', exact: true })).toHaveCount(4);
+    if (narrow) {
+      await expect(detail).toContainText('상세 보기');
+      expect((await status.boundingBox())!.y).toBeLessThan((await amount.boundingBox())!.y);
+      expect((await amount.boundingBox())!.y).toBeLessThan((await fee.boundingBox())!.y);
+    }
+    function hasNoHorizontalScroll(table: Element) {
+      const scroll = table.parentElement!;
+      return scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0;
+    }
+    expect(await orders.evaluate(hasNoHorizontalScroll)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('demo-order-history.png') });
+
+    const search = page.getByRole('textbox', { name: '체결 마켓 검색' });
+    const direction = page.getByRole('combobox', { name: '체결 방향 필터' });
+    const sort = page.getByRole('combobox', { name: '체결 정렬' });
+    await search.fill('KRW-SOL');
+    await direction.selectOption('BUY');
+    await sort.selectOption('oldest');
+    await detail.click();
+    const drawer = page.getByRole('dialog', { name: 'KRW-SOL 체결 기록' });
+    const fills = drawer.getByRole('table', { name: '개별 체결 내역' });
+    const fill = fills.getByRole('row').filter({ hasText: 'FILL-277' });
+    await expect(fills.getByRole('columnheader')).toHaveCount(5);
+    await expect(fill).toHaveCSS('display', narrow ? 'grid' : 'table-row');
+    await fill.scrollIntoViewIfNeeded();
+    for (const value of ['143,600원', '71.8원', '0.8', '179,500원']) {
+      await expect(fill.getByRole('cell', { name: value, exact: true })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    expect(await fills.evaluate(hasNoHorizontalScroll)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('demo-order-fills.png') });
+    await drawer.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(drawer).toBeHidden();
+    await expect(search).toHaveValue('KRW-SOL');
+    await expect(direction).toHaveValue('BUY');
+    await expect(sort).toHaveValue('oldest');
+    await expect(detail).toBeVisible();
+  });
+}
+
 test('light theme remains readable across all routes', async ({ page }, testInfo) => {
   await page.goto('/overview');
   await page.getByRole('button', { name: '라이트 모드로 전환' }).click();

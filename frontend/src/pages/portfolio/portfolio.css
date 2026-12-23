@@ -135,6 +135,52 @@
     font-size: 11px;
     color: var(--text-muted);
   }
+
+  .demo-portfolio-order-market,
+  .demo-portfolio-order-side {
+    order: -4;
+  }
+
+  .demo-portfolio-order-status {
+    order: -3;
+    grid-column: 1 / -1;
+  }
+
+  .demo-portfolio-order-amount,
+  .demo-portfolio-order-detail {
+    order: -2;
+  }
+
+  .demo-portfolio-order-amount {
+    font-weight: 600;
+  }
+
+  .demo-portfolio-order-fee {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+
+  .demo-portfolio-order-detail {
+    justify-self: end;
+  }
+
+  .demo-portfolio-order-detail button {
+    width: auto;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .demo-portfolio-order-detail .portfolio-order-field-label {
+    margin: 0;
+    color: inherit;
+    font-size: 12px;
+  }
+}
+
+@container portfolio-order-history (48rem <= inline-size < 56rem) {
+  .data-table.demo-portfolio-order-table :is(th, td) {
+    padding-inline: 8px;
+  }
 }
 
 .portfolio-record-history {

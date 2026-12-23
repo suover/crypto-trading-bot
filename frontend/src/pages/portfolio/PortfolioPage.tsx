@@ -8,6 +8,7 @@ import {
   EmptyState,
   InfoTip,
   MetricCard,
+  MobileRecordLabel,
   Pagination,
   Panel,
   SectionHeading,
@@ -103,8 +104,9 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
       <div className="drawer-section">
         <h3>개별 체결 · {order.fills.length}건</h3>
         {order.fills.length ? (
-          <div className="table-scroll">
-            <table className="data-table compact-table">
+          <div className="table-scroll record-table-scroll">
+            <table className="data-table compact-table record-table" role="table">
+              <caption className="sr-only">개별 체결 내역</caption>
               <thead>
                 <tr>
                   <th>체결 시각 · KST</th>
@@ -114,17 +116,30 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
                   <th className="numeric">수수료</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {order.fills.map((fill) => (
-                  <tr key={fill.id}>
-                    <td>
+                  <tr key={fill.id} role="row">
+                    <td role="cell" className="record-primary record-wide">
+                      <MobileRecordLabel>체결 시각 · KST</MobileRecordLabel>
                       {dateTime(fill.filledAt)}
                       <div className="table-subtext mono">{fill.id}</div>
                     </td>
-                    <td className="numeric">{decimalText(fill.quantity)}</td>
-                    <td className="numeric">{moneyText(fill.priceKrw)}</td>
-                    <td className="numeric">{moneyText(fill.fundsKrw)}</td>
-                    <td className="numeric">{moneyText(fill.feeKrw)}</td>
+                    <td role="cell" className="numeric">
+                      <MobileRecordLabel>체결 수량</MobileRecordLabel>
+                      {decimalText(fill.quantity)}
+                    </td>
+                    <td role="cell" className="numeric">
+                      <MobileRecordLabel>체결가</MobileRecordLabel>
+                      {moneyText(fill.priceKrw)}
+                    </td>
+                    <td role="cell" className="numeric record-primary">
+                      <MobileRecordLabel>체결 금액</MobileRecordLabel>
+                      {moneyText(fill.fundsKrw)}
+                    </td>
+                    <td role="cell" className="numeric record-primary">
+                      <MobileRecordLabel>수수료</MobileRecordLabel>
+                      {moneyText(fill.feeKrw)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -500,7 +515,11 @@ function PortfolioDemoView() {
           </section>
         )}
         {tab === 'orders' && (
-          <section id="portfolio-orders" aria-label="주문 및 체결">
+          <section
+            id="portfolio-orders"
+            className="portfolio-order-history"
+            aria-label="주문 및 체결"
+          >
             <div className="toolbar">
               <label className="search-field">
                 <Search size={16} aria-hidden="true" />
@@ -542,8 +561,12 @@ function PortfolioDemoView() {
               </select>
             </div>
             {visibleOrders.length ? (
-              <div className="table-scroll">
-                <table className="data-table">
+              <div className="table-scroll portfolio-order-scroll">
+                <table
+                  className="data-table portfolio-order-table demo-portfolio-order-table"
+                  role="table"
+                >
+                  <caption className="sr-only">주문·체결 이력</caption>
                   <thead>
                     <tr>
                       <th>주문 시각 · KST</th>
@@ -559,14 +582,17 @@ function PortfolioDemoView() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {visibleOrders.map((order) => (
-                      <tr key={order.id}>
-                        <td>
+                      <tr key={order.id} role="row">
+                        <td role="cell">
+                          <span className="portfolio-order-field-label" aria-hidden="true">
+                            주문 시각 · KST
+                          </span>
                           {dateTime(order.createdAt)}
                           <div className="table-subtext mono">{order.id}</div>
                         </td>
-                        <td className="mono">
+                        <td role="cell" className="mono demo-portfolio-order-market">
                           <button
                             type="button"
                             className="text-button"
@@ -576,30 +602,56 @@ function PortfolioDemoView() {
                             {order.market}
                           </button>
                         </td>
-                        <td>
+                        <td role="cell" className="demo-portfolio-order-side">
                           <StatusBadge
                             status={order.side}
                             label={analysisDetailLabel('orderSide', order.side)}
                           />
                         </td>
-                        <td className="numeric">{quantity(order.executedQuantity)}</td>
-                        <td className="numeric">{krw(order.averagePriceKrw)}</td>
-                        <td className="numeric">{krw(order.executedFundsKrw)}</td>
-                        <td className="numeric">{krw(order.feeKrw)}</td>
-                        <td>
+                        <td role="cell" className="numeric">
+                          <span className="portfolio-order-field-label" aria-hidden="true">
+                            체결 수량
+                          </span>
+                          {quantity(order.executedQuantity)}
+                        </td>
+                        <td role="cell" className="numeric">
+                          <span className="portfolio-order-field-label" aria-hidden="true">
+                            평균 체결가
+                          </span>
+                          {krw(order.averagePriceKrw)}
+                        </td>
+                        <td role="cell" className="numeric demo-portfolio-order-amount">
+                          <span className="portfolio-order-field-label" aria-hidden="true">
+                            체결 금액
+                          </span>
+                          {krw(order.executedFundsKrw)}
+                        </td>
+                        <td role="cell" className="numeric demo-portfolio-order-fee">
+                          <span className="portfolio-order-field-label" aria-hidden="true">
+                            수수료
+                          </span>
+                          {krw(order.feeKrw)}
+                        </td>
+                        <td role="cell" className="demo-portfolio-order-status">
+                          <span className="portfolio-order-field-label" aria-hidden="true">
+                            주문 상태
+                          </span>
                           <StatusBadge
                             status={order.status}
                             label={analysisDetailLabel('order', order.status)}
                           />
                         </td>
-                        <td>
+                        <td role="cell" className="demo-portfolio-order-detail">
                           <Button
                             variant="ghost"
                             size="icon"
                             aria-label={`${order.id} 체결 상세`}
                             onClick={() => openOrder(order.id)}
                           >
-                            <Eye size={16} />
+                            <Eye size={16} aria-hidden="true" />
+                            <span className="portfolio-order-field-label" aria-hidden="true">
+                              상세 보기
+                            </span>
                           </Button>
                         </td>
                       </tr>
