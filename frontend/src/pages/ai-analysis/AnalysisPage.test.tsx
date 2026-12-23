@@ -79,7 +79,13 @@ describe('analysis interactions', () => {
         'HOLD는 정상적인 관망 판단입니다. 승인 요청이나 주문을 생성하지 않습니다.',
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('다중 시간봉 분석')).toBeInTheDocument();
+    expect(within(dialog).getByText('다중 시간봉 분석').closest('details')).not.toHaveAttribute(
+      'open',
+    );
+    expect(within(dialog).getByText('당시 후보 보기').closest('details')).not.toHaveAttribute(
+      'open',
+    );
+    expect(within(dialog).queryByRole('link', { name: '주문 상세 보기' })).not.toBeInTheDocument();
     expect(
       within(dialog).queryByRole('button', { name: /승인|주문 실행/ }),
     ).not.toBeInTheDocument();

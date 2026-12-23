@@ -110,7 +110,9 @@ test('chart range changes actual point count and Demo scenario switching', async
 });
 
 for (const width of [375, 1440]) {
-  test(`public home opens the trade and research examples at ${width}px`, async ({ page }) => {
+  test(`public home opens the trade and research examples at ${width}px`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 812 });
     await page.goto('/');
     const examples = page.getByRole('navigation', { name: '데모 예시' });
@@ -121,17 +123,54 @@ for (const width of [375, 1440]) {
 
     await tradeLink.click();
     const recommendation = page.getByRole('dialog');
+    const orderLink = recommendation.getByRole('link', { name: '주문 상세 보기', exact: true });
+    const timeframes = recommendation.getByRole('table', {
+      name: '선택 마켓의 시간봉별 지표와 데이터 품질',
+    });
+    const candidates = recommendation.getByRole('table', { name: '이번 분석의 후보' });
     await expect(recommendation).toContainText('RUN-1270');
     expect((await recommendation.innerText()).match(/데모|\b(?:DEMO|Mock)\b(?!-)/gi)).toEqual([
       'DEMO',
     ]);
-    await recommendation.getByRole('link', { name: '주문 상세 보기' }).click();
+    for (const label of ['AI 판단 사유', '추천 → 승인 → 체결']) {
+      await expect(recommendation.getByRole('heading', { name: label })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    await expect(recommendation.getByText('승인됨', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(recommendation.getByText('실거래 체결 완료', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(orderLink).toBeInViewport({ ratio: 1 });
+    await expect(timeframes).toBeHidden();
+    await expect(candidates).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath('demo-recommendation-priority.png') });
+    const timeframesToggle = recommendation.getByText('다중 시간봉 분석', { exact: true });
+    const candidatesToggle = recommendation.getByText('당시 후보 보기', { exact: true });
+    await timeframesToggle.press('Enter');
+    await expect(timeframes).toBeVisible();
+    await expect(candidates).toBeHidden();
+    await timeframesToggle.press('Enter');
+    await expect(timeframes).toBeHidden();
+    await candidatesToggle.click();
+    await expect(candidates).toBeVisible();
+    await expect(timeframes).toBeHidden();
+    await candidatesToggle.click();
+    await expect(candidates).toBeHidden();
+    await orderLink.click();
     const order = page.getByRole('dialog', { name: 'KRW-BTC 체결 기록' });
     await expect(order).toContainText('ORDER-270');
     expect((await order.innerText()).match(/데모|\b(?:DEMO|Mock)\b(?!-)/gi)).toEqual(['DEMO']);
     await expect(order.getByRole('heading', { name: '개별 체결 · 1건' })).toBeVisible();
     await page.goBack();
     await expect(recommendation).toContainText('RUN-1270');
+    await expect(orderLink).toBeInViewport({ ratio: 1 });
+    await orderLink.click();
+    await expect(order).toContainText('ORDER-270');
+    await order.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(recommendation).toContainText('RUN-1270');
+    await expect(timeframes).toBeHidden();
+    await expect(candidates).toBeHidden();
     await page.goBack();
     await expect(page).toHaveURL(/\/overview$/);
 

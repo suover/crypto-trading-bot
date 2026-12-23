@@ -47,44 +47,6 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
 
   return (
     <div className="stack">
-      <div className="notice">
-        <ShieldCheck size={17} aria-hidden="true" />
-        <span>BUY/SELL 추천과 Telegram 승인, 주문 체결은 서로 다른 단계입니다.</span>
-      </div>
-      <div className="detail-grid">
-        <div>
-          <span className="stat-label">분석 ID</span>
-          <strong className="stat-value mono">{analysis.id}</strong>
-        </div>
-        <div>
-          <span className="stat-label">분석 시각 · KST</span>
-          <strong className="stat-value">{dateTime(analysis.startedAt)}</strong>
-        </div>
-        <div>
-          <span className="stat-label">AI 모델</span>
-          <strong className="stat-value">{recommendation.model}</strong>
-        </div>
-        <div>
-          <span className="stat-label">Market Universe</span>
-          <strong className="stat-value">
-            {analysis.universeMode} · {analysis.candidates.length}개 후보
-          </strong>
-        </div>
-        <div>
-          <span className="stat-label">선택 마켓 · 행동</span>
-          <strong className="stat-value">
-            {recommendation.market} <StatusBadge status={recommendation.action} />
-          </strong>
-        </div>
-        <div>
-          <span className="stat-label">거래 비율</span>
-          <strong className="stat-value">{ratio(recommendation.tradeRatio)}</strong>
-        </div>
-      </div>
-      <div className="drawer-section">
-        <h3>Pipeline identity</h3>
-        <p className="mono text-muted break-all">{analysis.pipelineRunId}</p>
-      </div>
       <div className="drawer-section">
         <div className="section-inline">
           <h3>AI 판단 사유</h3>
@@ -97,100 +59,6 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
           모델 신뢰도는 모델이 보고한 수치이며 검증된 성공 확률이 아닙니다. 정확한 주문 금액·수량은
           애플리케이션이 별도로 계산합니다.
         </p>
-      </div>
-      {candidate ? (
-        <div className="drawer-section">
-          <div className="section-inline">
-            <h3>다중 시간봉 분석</h3>
-            <span className="text-muted small">
-              {candidate.market} · 현재가 {krw(candidate.currentPriceKrw)}
-            </span>
-          </div>
-          <div className="table-scroll">
-            <table className="data-table compact-table">
-              <caption className="sr-only">선택 마켓의 시간봉별 지표와 데이터 품질</caption>
-              <thead>
-                <tr>
-                  <th>시간봉</th>
-                  <th>추세 / 품질</th>
-                  <th className="numeric">SMA 5 / 20</th>
-                  <th className="numeric">EMA 5 / 20</th>
-                  <th className="numeric">RSI 14</th>
-                  <th className="numeric">MACD</th>
-                  <th className="numeric">ATR 14</th>
-                  <th className="numeric">변동성</th>
-                  <th className="numeric">거래량 비율</th>
-                </tr>
-              </thead>
-              <tbody>
-                {candidate.timeframes.map((timeframe) => (
-                  <tr key={timeframe.timeframe}>
-                    <td className="mono">{timeframe.timeframe}</td>
-                    <td>
-                      <StatusBadge status={timeframe.trend} />
-                      <div className="table-subtext">{timeframe.quality}</div>
-                    </td>
-                    <td className="numeric">
-                      {krw(timeframe.sma5)}
-                      <div className="table-subtext">{krw(timeframe.sma20)}</div>
-                    </td>
-                    <td className="numeric">
-                      {krw(timeframe.ema5)}
-                      <div className="table-subtext">{krw(timeframe.ema20)}</div>
-                    </td>
-                    <td className="numeric">{quantity(timeframe.rsi14)}</td>
-                    <td className="numeric">{quantity(timeframe.macd)}</td>
-                    <td className="numeric">{krw(timeframe.atr14)}</td>
-                    <td className="numeric">{percent(timeframe.volatilityPercent)}</td>
-                    <td className="numeric">
-                      {timeframe.volumeRatio === null ? '—' : `${quantity(timeframe.volumeRatio)}×`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-muted small">
-            24시간 KRW 거래대금 {krw(candidate.quoteTradeValue24hKrw)} · 없는 원본 지표는 —로
-            표시합니다.
-          </p>
-        </div>
-      ) : (
-        <EmptyState
-          title="시장 지표가 없습니다"
-          description="해당 분석에 저장된 마켓 지표가 없어 추정하지 않습니다."
-        />
-      )}
-      <div className="drawer-section">
-        <h3>이번 분석의 후보</h3>
-        <div className="table-scroll">
-          <table className="data-table compact-table">
-            <thead>
-              <tr>
-                <th>마켓</th>
-                <th>선정 출처</th>
-                <th className="numeric">Rank / Score</th>
-                <th>BUY 가능</th>
-                <th>SELL 가능</th>
-              </tr>
-            </thead>
-            <tbody>
-              {analysis.candidates.map((item) => (
-                <tr key={item.id}>
-                  <td className="mono">{item.market}</td>
-                  <td>
-                    <StatusBadge status={item.selectionSource} />
-                  </td>
-                  <td className="numeric">
-                    {item.rank ?? '—'} / {quantity(item.score)}
-                  </td>
-                  <td>{item.buyEligible ? '가능' : '불가'}</td>
-                  <td>{item.sellEligible ? '가능' : '불가'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
       <div className="drawer-section">
         <h3>추천 → 승인 → 체결</h3>
@@ -254,6 +122,141 @@ function AnalysisDetail({ analysis, data }: { analysis: AnalysisRun; data: Dashb
           </p>
         )}
       </div>
+      <div className="notice">
+        <ShieldCheck size={17} aria-hidden="true" />
+        <span>BUY/SELL 추천과 Telegram 승인, 주문 체결은 서로 다른 단계입니다.</span>
+      </div>
+      <div className="detail-grid">
+        <div>
+          <span className="stat-label">분석 ID</span>
+          <strong className="stat-value mono">{analysis.id}</strong>
+        </div>
+        <div>
+          <span className="stat-label">분석 시각 · KST</span>
+          <strong className="stat-value">{dateTime(analysis.startedAt)}</strong>
+        </div>
+        <div>
+          <span className="stat-label">AI 모델</span>
+          <strong className="stat-value">{recommendation.model}</strong>
+        </div>
+        <div>
+          <span className="stat-label">Market Universe</span>
+          <strong className="stat-value">
+            {analysis.universeMode} · {analysis.candidates.length}개 후보
+          </strong>
+        </div>
+        <div>
+          <span className="stat-label">선택 마켓 · 행동</span>
+          <strong className="stat-value">
+            {recommendation.market} <StatusBadge status={recommendation.action} />
+          </strong>
+        </div>
+        <div>
+          <span className="stat-label">거래 비율</span>
+          <strong className="stat-value">{ratio(recommendation.tradeRatio)}</strong>
+        </div>
+      </div>
+      <div className="drawer-section">
+        <h3>Pipeline identity</h3>
+        <p className="mono text-muted break-all">{analysis.pipelineRunId}</p>
+      </div>
+      {candidate ? (
+        <details className="analysis-evidence">
+          <summary>다중 시간봉 분석</summary>
+          <div className="drawer-section">
+            <p className="text-muted small">
+              {candidate.market} · 현재가 {krw(candidate.currentPriceKrw)}
+            </p>
+            <div className="table-scroll">
+              <table className="data-table compact-table">
+                <caption className="sr-only">선택 마켓의 시간봉별 지표와 데이터 품질</caption>
+                <thead>
+                  <tr>
+                    <th>시간봉</th>
+                    <th>추세 / 품질</th>
+                    <th className="numeric">SMA 5 / 20</th>
+                    <th className="numeric">EMA 5 / 20</th>
+                    <th className="numeric">RSI 14</th>
+                    <th className="numeric">MACD</th>
+                    <th className="numeric">ATR 14</th>
+                    <th className="numeric">변동성</th>
+                    <th className="numeric">거래량 비율</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {candidate.timeframes.map((timeframe) => (
+                    <tr key={timeframe.timeframe}>
+                      <td className="mono">{timeframe.timeframe}</td>
+                      <td>
+                        <StatusBadge status={timeframe.trend} />
+                        <div className="table-subtext">{timeframe.quality}</div>
+                      </td>
+                      <td className="numeric">
+                        {krw(timeframe.sma5)}
+                        <div className="table-subtext">{krw(timeframe.sma20)}</div>
+                      </td>
+                      <td className="numeric">
+                        {krw(timeframe.ema5)}
+                        <div className="table-subtext">{krw(timeframe.ema20)}</div>
+                      </td>
+                      <td className="numeric">{quantity(timeframe.rsi14)}</td>
+                      <td className="numeric">{quantity(timeframe.macd)}</td>
+                      <td className="numeric">{krw(timeframe.atr14)}</td>
+                      <td className="numeric">{percent(timeframe.volatilityPercent)}</td>
+                      <td className="numeric">
+                        {timeframe.volumeRatio === null
+                          ? '—'
+                          : `${quantity(timeframe.volumeRatio)}×`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-muted small">
+              24시간 KRW 거래대금 {krw(candidate.quoteTradeValue24hKrw)} · 없는 원본 지표는 —로
+              표시합니다.
+            </p>
+          </div>
+        </details>
+      ) : (
+        <EmptyState
+          title="시장 지표가 없습니다"
+          description="해당 분석에 저장된 마켓 지표가 없어 추정하지 않습니다."
+        />
+      )}
+      <details className="analysis-evidence">
+        <summary>당시 후보 보기</summary>
+        <div className="table-scroll">
+          <table className="data-table compact-table">
+            <caption className="sr-only">이번 분석의 후보</caption>
+            <thead>
+              <tr>
+                <th>마켓</th>
+                <th>선정 출처</th>
+                <th className="numeric">Rank / Score</th>
+                <th>BUY 가능</th>
+                <th>SELL 가능</th>
+              </tr>
+            </thead>
+            <tbody>
+              {analysis.candidates.map((item) => (
+                <tr key={item.id}>
+                  <td className="mono">{item.market}</td>
+                  <td>
+                    <StatusBadge status={item.selectionSource} />
+                  </td>
+                  <td className="numeric">
+                    {item.rank ?? '—'} / {quantity(item.score)}
+                  </td>
+                  <td>{item.buyEligible ? '가능' : '불가'}</td>
+                  <td>{item.sellEligible ? '가능' : '불가'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
@@ -579,7 +582,7 @@ export default function AnalysisDemoView() {
         }
       >
         {selected ? (
-          <AnalysisDetail analysis={selected} data={data} />
+          <AnalysisDetail key={selected.id} analysis={selected} data={data} />
         ) : (
           <EmptyState title="분석 기록 없음" description="목록에서 다른 분석을 선택해 주세요." />
         )}
