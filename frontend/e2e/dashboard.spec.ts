@@ -800,7 +800,7 @@ test('research Gate evidence and operations filters remain read only', async ({
   ).toHaveCount(0);
 });
 
-test('mobile Forward detail keeps weights in view and scrolls only the evidence table', async ({
+test('mobile Forward keeps weights in view and missing performance distinct from zero', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -820,11 +820,67 @@ test('mobile Forward detail keeps weights in view and scrolls only the evidence 
       Math.max(...els.map((el) => el.getBoundingClientRect().right)),
     );
     expect(rightEdge).toBeLessThanOrEqual(width);
-    expect(
-      await dialog.locator('.research-evidence-table').evaluate((table) => {
-        const scroller = table.closest('.table-scroll')!;
-        return scroller.scrollWidth > scroller.clientWidth;
-      }),
-    ).toBe(true);
+    const evidence = dialog.getByRole('table', { name: '기간별 Forward 연구 성과' });
+    await expectRecordTableLayout(evidence, true);
+    const first = evidence.getByRole('row').filter({ hasText: '1시간' });
+    const cells = first.getByRole('cell');
+    for (const index of [0, 1, 2, 3, 4]) await expect(cells.nth(index)).toHaveText(/—$/);
+    await expect(cells.nth(5)).toContainText('8');
+    await expect(cells.nth(6)).toContainText('부족');
   }
 });
+
+for (const width of [320, 375, 768, 1024, 1440]) {
+  test(`demo Forward evidence prioritizes the verdict in both panels at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/research?demoCandidate=RPC-104');
+    const dialog = page.getByRole('dialog', { name: 'Momentum Balanced' });
+    await dialog.getByRole('tab', { name: 'Forward', exact: true }).click();
+
+    for (const area of ['detail', 'main'] as const) {
+      const scope = area === 'detail' ? dialog : page.getByRole('main');
+      const table = scope.getByRole('table', { name: '기간별 Forward 연구 성과' });
+      const narrow = width < 768 || (area === 'main' && width === 768);
+      await expectRecordTableLayout(table, narrow);
+      await expect(table.getByRole('columnheader')).toHaveCount(8);
+      if (!narrow) {
+        expect(await table.evaluate((el) => el.parentElement!.scrollWidth)).toBe(
+          await table.evaluate((el) => el.parentElement!.clientWidth),
+        );
+      }
+
+      const expectedRows = [
+        ['1시간', '0.48%', '0.42%', '-0.08%', '89', 'FAIL'],
+        ['4시간', '0.61%', '0.73%', '+0.06%', '89', 'PASS'],
+        ['24시간', '0.82%', '0.94%', '+0.03%', '76', 'FAIL'],
+      ];
+      for (const [horizon, baseline, candidate, difference, samples, verdict] of expectedRows) {
+        const row = table.getByRole('row').filter({
+          has: page.getByRole('rowheader', { name: horizon, exact: true }),
+        });
+        const cells = row.getByRole('cell');
+        await expect(cells.nth(0)).toContainText(baseline);
+        await expect(cells.nth(1)).toContainText(candidate);
+        await expect(cells.nth(3)).toContainText(difference);
+        await expect(cells.nth(5)).toContainText(samples);
+        await expect(cells.nth(6)).toContainText(verdict);
+        if (narrow) {
+          const positions = await row.evaluate((el) =>
+            Array.from((el as HTMLTableRowElement).cells, (cell) => cell.getBoundingClientRect().y),
+          );
+          expect(positions[0]).toBe(positions[7]);
+          expect(positions[4]).toBe(positions[6]);
+          expect(positions[0]).toBeLessThan(positions[4]);
+          expect(positions[4]).toBeLessThan(positions[1]);
+        }
+      }
+      if (width === 375 || width === 1440) {
+        await table.screenshot({ path: testInfo.outputPath(`demo-forward-${area}.png`) });
+      }
+      if (area === 'detail')
+        await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    }
+  });
+}

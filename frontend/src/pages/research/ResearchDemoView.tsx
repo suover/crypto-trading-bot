@@ -278,8 +278,8 @@ function ForwardEvidence({
         />
       )}
       {showTable && (
-        <div className="table-scroll">
-          <table className="data-table research-evidence-table">
+        <div className="table-scroll record-table-scroll">
+          <table className="data-table record-table" role="table">
             <caption className="sr-only">기간별 Forward 연구 성과</caption>
             <thead>
               <tr>
@@ -293,31 +293,46 @@ function ForwardEvidence({
                 <th scope="col">Gate</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.map((row) => (
-                <tr key={row.horizonMinutes}>
-                  <th scope="row">{row.label}</th>
-                  <td>{percent(row.baselineMeanReturnPercent)}</td>
-                  <td>{percent(row.candidateMeanReturnPercent)}</td>
+                <tr key={row.horizonMinutes} role="row">
+                  <th scope="row" role="rowheader" className="record-primary">
+                    {row.label}
+                  </th>
+                  <td role="cell">
+                    <MobileRecordLabel>기준 정책 수익률</MobileRecordLabel>
+                    {percent(row.baselineMeanReturnPercent)}
+                  </td>
+                  <td role="cell">
+                    <MobileRecordLabel>후보 수익률</MobileRecordLabel>
+                    {percent(row.candidateMeanReturnPercent)}
+                  </td>
                   <td
+                    role="cell"
                     className={
                       row.meanDeltaPercent !== null && row.meanDeltaPercent >= 0 ? 'positive' : ''
                     }
                   >
+                    <MobileRecordLabel>비용 반영 전 차이</MobileRecordLabel>
                     {percent(row.meanDeltaPercent, true)}
                   </td>
                   <td
-                    className={
-                      row.costAdjustedDeltaPercent !== null && row.costAdjustedDeltaPercent < 0
-                        ? 'negative'
-                        : ''
-                    }
+                    role="cell"
+                    className={`record-priority${row.costAdjustedDeltaPercent !== null && row.costAdjustedDeltaPercent < 0 ? ' negative' : ''}`}
                   >
+                    <MobileRecordLabel>비용 반영 차이</MobileRecordLabel>
                     {percent(row.costAdjustedDeltaPercent, true)}
                   </td>
-                  <td>{percent(row.winRatePercent)}</td>
-                  <td>{row.sampleCount}</td>
-                  <td>
+                  <td role="cell">
+                    <MobileRecordLabel>비용 반영 승률</MobileRecordLabel>
+                    {percent(row.winRatePercent)}
+                  </td>
+                  <td role="cell" className="record-priority">
+                    <MobileRecordLabel>표본 수</MobileRecordLabel>
+                    {row.sampleCount}
+                  </td>
+                  <td role="cell" className="record-primary">
+                    <MobileRecordLabel>검증 결과</MobileRecordLabel>
                     <StatusBadge status={row.gateStatus} />
                   </td>
                 </tr>

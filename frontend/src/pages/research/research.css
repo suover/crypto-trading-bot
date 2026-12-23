@@ -517,11 +517,6 @@
   font-size: 11px;
 }
 
-.research-evidence-table th,
-.research-evidence-table td {
-  white-space: nowrap;
-}
-
 .research-forward-chart {
   width: 100%;
   min-width: 0;
