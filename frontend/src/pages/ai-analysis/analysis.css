@@ -75,7 +75,7 @@
   word-break: keep-all;
 }
 
-@container record-table (42rem <= inline-size < 45rem) {
+@container record-table (inline-size >= 42rem) {
   .data-table.demo-timeframe-table :is(th, td) {
     padding-inline: 10px;
   }
