@@ -183,6 +183,22 @@
   }
 }
 
+.demo-order-detail {
+  container: demo-order-detail / inline-size;
+}
+
+@container demo-order-detail (inline-size < 28rem) {
+  .demo-order-detail-status {
+    grid-column: 1 / -1;
+  }
+
+  .demo-order-detail-status .status-badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .portfolio-record-history {
   container: portfolio-record-history / inline-size;
 }

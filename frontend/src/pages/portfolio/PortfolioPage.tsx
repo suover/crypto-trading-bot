@@ -45,7 +45,7 @@ const PortfolioApiView = lazy(() => import('./PortfolioApiView'));
 
 function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysisId?: string }) {
   return (
-    <div className="stack">
+    <div className="stack demo-order-detail">
       <div className="notice">
         <ShieldCheck size={17} aria-hidden="true" />
         <span>이 화면은 주문 생성·취소·재시도를 지원하지 않습니다.</span>
@@ -70,7 +70,7 @@ function ExecutionDetail({ order, analysisId }: { order: OrderExecution; analysi
           <span className="stat-label">주문 시각 · KST</span>
           <strong className="stat-value">{dateTime(order.createdAt)}</strong>
         </div>
-        <div>
+        <div className="demo-order-detail-status">
           <span className="stat-label">처리 상태</span>
           <StatusBadge status={order.status} label={analysisDetailLabel('order', order.status)} />
         </div>

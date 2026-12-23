@@ -409,6 +409,42 @@ for (const width of [375, 900, 1024, 1440]) {
   });
 }
 
+for (const width of [320, 375, 1440]) {
+  test(`demo order status leaves quantity and average price readable at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/portfolio?tab=orders&order=ORDER-277');
+    const drawer = page.getByRole('dialog', { name: 'KRW-SOL 체결 기록' });
+    const grid = drawer.locator('.detail-grid');
+    const status = grid.getByText('처리 상태', { exact: true }).locator('..');
+    const badge = status.getByText('실거래 체결 확인 (미체결 잔량 취소)', { exact: true });
+    const quantity = grid.getByText('총 체결 수량', { exact: true }).locator('..');
+    const average = grid.getByText('평균 체결가', { exact: true }).locator('..');
+    await expect(badge).toBeInViewport({ ratio: 1 });
+    await expect(quantity.getByText('0.8', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(average.getByText('179,500원', { exact: true })).toBeInViewport({ ratio: 1 });
+
+    const gridBox = (await grid.boundingBox())!;
+    const statusBox = (await status.boundingBox())!;
+    const badgeBox = (await badge.boundingBox())!;
+    const quantityBox = (await quantity.boundingBox())!;
+    const averageBox = (await average.boundingBox())!;
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(statusBox.x + statusBox.width + 1);
+    if (width < 400) {
+      expect(statusBox.width).toBeCloseTo(gridBox.width);
+      expect(quantityBox.y).toBeGreaterThan(badgeBox.y + badgeBox.height);
+      expect(averageBox.y).toBeCloseTo(quantityBox.y);
+      expect(averageBox.x).toBeGreaterThanOrEqual(quantityBox.x + quantityBox.width);
+    } else {
+      expect(statusBox.width).toBeLessThan(gridBox.width);
+      expect(quantityBox.y).toBeCloseTo(statusBox.y);
+      expect(quantityBox.x).toBeGreaterThanOrEqual(statusBox.x + statusBox.width);
+    }
+    await page.screenshot({ path: testInfo.outputPath('demo-order-summary.png') });
+  });
+}
+
 test('light theme remains readable across all routes', async ({ page }, testInfo) => {
   await page.goto('/overview');
   await page.getByRole('button', { name: '라이트 모드로 전환' }).click();
