@@ -533,6 +533,86 @@
   background: color-mix(in srgb, var(--primary) 6%, var(--surface));
 }
 
+.demo-research-candidates {
+  container: demo-research-candidates / inline-size;
+}
+
+@container demo-research-candidates (inline-size < 50rem) {
+  .demo-research-candidate-table,
+  .demo-research-candidate-table tbody {
+    display: block;
+  }
+
+  .demo-research-candidate-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .demo-research-candidate-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table.demo-research-candidate-table tbody tr > :is(th, td) {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .demo-research-candidate-name {
+    grid-column: 1 / -1;
+    order: -2;
+  }
+
+  .demo-research-candidate-name .text-button {
+    white-space: normal;
+    text-align: start;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .demo-research-candidate-result,
+  .demo-research-candidate-detail {
+    order: -1;
+  }
+
+  .demo-research-candidate-detail {
+    justify-self: end;
+  }
+
+  .demo-research-candidate-table .mobile-record-label {
+    display: block;
+  }
+
+  .demo-research-candidate-detail button {
+    width: auto;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .demo-research-candidate-detail .mobile-record-label {
+    margin: 0;
+    color: inherit;
+    font-size: 12px;
+  }
+}
+
+@container demo-research-candidates (50rem <= inline-size < 58rem) {
+  .data-table.demo-research-candidate-table :is(th, td) {
+    padding-inline: 8px;
+  }
+}
+
 .research-scenario-select {
   max-width: 100%;
   min-width: 0;

@@ -16,6 +16,7 @@ import {
   DetailDrawer,
   EmptyState,
   MetricCard,
+  MobileRecordLabel,
   Panel,
   SectionHeading,
   StatusBadge,
@@ -659,6 +660,7 @@ export default function ResearchDemoView() {
       )}
 
       <Panel
+        className="demo-research-candidates"
         title="Ranking 정책 후보"
         description="후보 등록과 운영 정책 활성화는 별개입니다."
         action={<span className="text-muted text-xs">{filtered.length}개 후보</span>}
@@ -708,7 +710,7 @@ export default function ResearchDemoView() {
           />
         ) : (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table demo-research-candidate-table" role="table">
               <caption className="sr-only">등록된 Ranking 정책과 Gate, Shadow, 활성화 상태</caption>
               <thead>
                 <tr>
@@ -724,13 +726,14 @@ export default function ResearchDemoView() {
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {filtered.map((candidate) => (
                   <tr
                     key={candidate.id}
+                    role="row"
                     className={candidate.id === selected?.id ? 'research-selected-row' : ''}
                   >
-                    <th scope="row">
+                    <th scope="row" role="rowheader" className="demo-research-candidate-name">
                       <button
                         type="button"
                         className="text-button"
@@ -740,36 +743,47 @@ export default function ResearchDemoView() {
                       </button>
                       <div className="text-muted mono text-xs">{candidate.id}</div>
                     </th>
-                    <td className="text-muted">{dateTime(candidate.registeredAt)}</td>
-                    <td>{candidate.baseline}</td>
-                    <td>
+                    <td role="cell" className="text-muted">
+                      <MobileRecordLabel>등록 시각 · KST</MobileRecordLabel>
+                      {dateTime(candidate.registeredAt)}
+                    </td>
+                    <td role="cell">
+                      <MobileRecordLabel>기준 Ranking</MobileRecordLabel>
+                      {candidate.baseline}
+                    </td>
+                    <td role="cell">
+                      <MobileRecordLabel>Forward</MobileRecordLabel>
                       <StatusBadge status={candidate.forward.status} />
                     </td>
-                    <td>
+                    <td role="cell" className="demo-research-candidate-result">
+                      <MobileRecordLabel>검증 결과</MobileRecordLabel>
                       <StatusBadge status={candidate.gate.status} />
                     </td>
-                    <td>
+                    <td role="cell">
+                      <MobileRecordLabel>Shadow</MobileRecordLabel>
                       {candidate.shadowEnrollment ? (
                         <StatusBadge status="ENROLLED" />
                       ) : (
                         <span className="text-muted">미등록</span>
                       )}
                     </td>
-                    <td>
+                    <td role="cell">
+                      <MobileRecordLabel>활성화</MobileRecordLabel>
                       {candidate.activationStatus === 'FULL_LIVE' ? (
                         <StatusBadge status="FULL_LIVE" />
                       ) : (
                         <span className="text-muted">비활성</span>
                       )}
                     </td>
-                    <td>
+                    <td role="cell" className="demo-research-candidate-detail">
                       <Button
                         variant="ghost"
                         size="icon"
                         aria-label={`${candidate.name} 상세보기`}
                         onClick={() => showCandidate(candidate)}
                       >
-                        <ChevronRight size={16} />
+                        <MobileRecordLabel>상세 보기</MobileRecordLabel>
+                        <ChevronRight size={16} aria-hidden="true" />
                       </Button>
                     </td>
                   </tr>

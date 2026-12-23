@@ -458,6 +458,64 @@ for (const width of [375, 1440]) {
   });
 }
 
+for (const width of [375, 900, 1024, 1440]) {
+  test(`demo research candidates keep their Gate result and detail visible at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/research');
+    const table = page.getByRole('table', {
+      name: '등록된 Ranking 정책과 Gate, Shadow, 활성화 상태',
+    });
+    const name = page.getByRole('button', { name: 'Momentum Balanced', exact: true });
+    const row = table.getByRole('row').filter({ has: name });
+    const result = row.getByText('기준 미충족', { exact: true });
+    const forward = row.getByText('정상 완료', { exact: true });
+    const detail = row.getByRole('button', { name: 'Momentum Balanced 상세보기', exact: true });
+    const narrow = width <= 900;
+    await expect(table.getByRole('columnheader')).toHaveCount(8);
+    await expect(row).toHaveCSS('display', narrow ? 'grid' : 'table-row');
+    await row.scrollIntoViewIfNeeded();
+    for (const field of [name, result, forward, detail]) {
+      await expect(field).toBeInViewport({ ratio: 1 });
+    }
+    if (narrow) {
+      await expect(row.getByText('검증 결과', { exact: true })).toBeVisible();
+      await expect(row.getByText('Forward', { exact: true })).toBeVisible();
+      await expect(detail).toContainText('상세 보기');
+      expect((await name.boundingBox())!.y).toBeLessThan((await result.boundingBox())!.y);
+      expect((await result.boundingBox())!.y).toBeLessThan((await forward.boundingBox())!.y);
+      expect((await detail.boundingBox())!.y).toBeLessThan((await forward.boundingBox())!.y);
+    }
+    expect(
+      await table.evaluate((element) => {
+        const scroll = element.parentElement!;
+        return scroll.scrollWidth <= scroll.clientWidth && scroll.scrollLeft === 0;
+      }),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('demo-research-candidates.png') });
+
+    const search = page.getByRole('textbox', { name: '연구 후보 검색' });
+    const gate = page.getByRole('combobox', { name: 'Promotion Gate 상태 필터' });
+    const sort = page.getByRole('combobox', { name: '연구 후보 정렬' });
+    await sort.selectOption('oldest');
+    await expect(table.getByRole('rowheader').first()).toContainText('Liquidity Defensive');
+    await search.fill('Momentum');
+    await gate.selectOption('NOT_ELIGIBLE');
+    await expect(table.getByRole('rowheader')).toHaveCount(1);
+    await detail.click();
+    const dialog = page.getByRole('dialog', { name: 'Momentum Balanced' });
+    await expect(dialog.getByRole('tab', { name: 'Forward' })).toBeVisible();
+    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(search).toHaveValue('Momentum');
+    await expect(gate).toHaveValue('NOT_ELIGIBLE');
+    await expect(sort).toHaveValue('oldest');
+    await expect(table.getByRole('rowheader')).toHaveCount(1);
+    await expect(detail).toBeVisible();
+  });
+}
+
 test('research Gate evidence and operations filters remain read only', async ({
   page,
 }, testInfo) => {
