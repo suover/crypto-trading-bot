@@ -541,6 +541,77 @@ for (const width of [375, 1440]) {
   );
 }
 
+for (const width of [375, 830, 1024, 1280, 1440]) {
+  test(`candidate result and detail stay in view with a long policy at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    const policyName = 'auto_v1_trend_alignment_to_liquidity_volume_confirmation_adjustment_p0.05';
+    await page.route('**/api/v1/research/candidates?*', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: fixtureResponse(new URL(route.request().url())).replace(
+          '"API Policy"',
+          JSON.stringify(policyName),
+        ),
+      }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/research');
+
+    const candidates = page.getByRole('table', { name: 'API 연구 후보 목록' });
+    const policy = candidates.getByRole('button', { name: policyName, exact: true });
+    const row = candidates.getByRole('row').filter({
+      has: page.getByRole('button', { name: policyName, exact: true }),
+    });
+    const verdict = row.getByText('Shadow 검토 기준 충족', { exact: true });
+    const gateTime = row.getByRole('cell').filter({ hasText: 'Shadow 등록 당시' }).locator('time');
+    const detail = row.getByRole('button', { name: policyName + ' API 상세보기', exact: true });
+    await expect(gateTime).toHaveText('2026.01.01 09:00 KST');
+    await expect(row).toHaveCSS('display', width === 375 ? 'grid' : 'table-row');
+    await expect
+      .poll(() =>
+        row.evaluate((element) => {
+          const scroll = element.closest('.table-scroll')!;
+          const area = scroll.getBoundingClientRect();
+          const fits = (target: Element) => {
+            const bounds = target.getBoundingClientRect();
+            return bounds.left >= area.left && bounds.right <= area.right;
+          };
+          const [, detailButton] = element.querySelectorAll('button');
+          return (
+            scroll.scrollWidth <= scroll.clientWidth &&
+            scroll.scrollLeft === 0 &&
+            fits(detailButton)
+          );
+        }),
+      )
+      .toBe(true);
+    if (width === 830 || width === 1024) {
+      const policyLines = await policy.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return text.getClientRects().length;
+      });
+      expect(policyLines).toBeGreaterThan(1);
+      await expect(gateTime).toHaveCSS('white-space', 'normal');
+    }
+    await row.scrollIntoViewIfNeeded();
+    await expect(verdict).toBeInViewport({ ratio: 1 });
+    await expect(detail).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath('candidate-list.png') });
+
+    await detail.click();
+    const dialog = page.getByRole('dialog', { name: '연구 후보 상세' });
+    await expect(dialog.getByText('0.123456789123456789', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(detail).toBeFocused();
+    expect(await detail.evaluate((element) => element.closest('.table-scroll')?.scrollLeft)).toBe(
+      0,
+    );
+  });
+}
+
 for (const width of [375, 1440]) {
   test('API ' + width + 'px themes, no overflow or runtime errors', async ({ page }, testInfo) => {
     const errors: string[] = [];

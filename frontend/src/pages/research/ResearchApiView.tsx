@@ -255,7 +255,7 @@ function Candidates() {
               <EmptyState title="조회된 후보가 없습니다" />
             ) : (
               <div className="table-scroll record-table-scroll">
-                <table className="data-table record-table" role="table">
+                <table className="data-table record-table research-candidate-list" role="table">
                   <caption className="sr-only">API 연구 후보 목록</caption>
                   <thead>
                     <tr>
@@ -282,7 +282,7 @@ function Candidates() {
                         <th scope="row" role="rowheader" className="record-primary record-wide">
                           <button
                             type="button"
-                            className="text-button"
+                            className="text-button research-candidate-policy"
                             onClick={(e) => showCandidate(c.id, e.currentTarget)}
                           >
                             {c.policyName}
@@ -292,7 +292,7 @@ function Candidates() {
                           <MobileRecordLabel>후보 ID</MobileRecordLabel>
                           <span>{c.id}</span>
                         </td>
-                        <td role="cell">
+                        <td role="cell" className="research-candidate-time">
                           <MobileRecordLabel>등록 시각 · KST</MobileRecordLabel>
                           <Time value={c.registeredAt} />
                         </td>
@@ -308,7 +308,7 @@ function Candidates() {
                           <MobileRecordLabel>Top N</MobileRecordLabel>
                           <span>{c.effectiveTopN}</span>
                         </td>
-                        <td role="cell" className="record-priority">
+                        <td role="cell" className="record-priority research-candidate-gate">
                           <MobileRecordLabel>검증 결과</MobileRecordLabel>
                           {c.gateStatus && c.gateEvaluatedAt ? (
                             <>

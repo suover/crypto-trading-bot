@@ -574,3 +574,30 @@
     gap: 8px;
   }
 }
+@container record-table (inline-size >= 42rem) {
+  .research-candidate-list .record-primary {
+    min-width: 7rem;
+  }
+
+  .research-candidate-list .research-candidate-policy,
+  .research-candidate-list .research-candidate-time,
+  .research-candidate-list .research-candidate-gate {
+    white-space: normal;
+  }
+
+  .research-candidate-list .research-candidate-gate {
+    word-break: keep-all;
+  }
+
+  .research-candidate-list .research-candidate-policy {
+    display: inline-block;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+}
+
+@container record-table (42rem <= inline-size < 64rem) {
+  .data-table.research-candidate-list :is(th, td) {
+    padding-inline: 8px;
+  }
+}
