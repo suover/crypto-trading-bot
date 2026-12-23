@@ -94,6 +94,10 @@ describe('Research workspace', () => {
     renderResearch();
     await user.click(screen.getByRole('button', { name: 'Liquidity Defensive 상세보기' }));
     const dialog = screen.getByRole('dialog', { name: 'Liquidity Defensive' });
+    const checks = within(dialog).getByRole('region', { name: 'Promotion Gate 검증 항목' });
+    expect(within(checks).getByText(/기준 미충족이 없습니다/)).toBeVisible();
+    expect(within(checks).getByText('충족 항목 4개 보기')).toBeVisible();
+    expect(within(checks).getByText('FORWARD_GROSS_SAMPLE_COUNT')).not.toBeVisible();
     await user.click(within(dialog).getByRole('tab', { name: 'Shadow' }));
     expect(within(dialog).getByText('SE-12')).toBeInTheDocument();
     expect(within(dialog).getByText('데이터 부족')).toBeInTheDocument();
@@ -109,5 +113,11 @@ describe('Research workspace', () => {
     expect(
       screen.queryByText(/표시된 검증 항목에서 기준 미충족이 없습니다/),
     ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Volume Selective 상세보기' }));
+    const checks = within(screen.getByRole('dialog')).getByRole('region', {
+      name: 'Promotion Gate 검증 항목',
+    });
+    expect(within(checks).getByText(/제공된 검증 항목이 없습니다/)).toBeVisible();
+    expect(within(checks).queryByText(/충족 항목 \d+개 보기/)).not.toBeInTheDocument();
   });
 });

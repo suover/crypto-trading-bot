@@ -185,9 +185,27 @@ for (const width of [375, 1440]) {
       'aria-selected',
       'true',
     );
-    await expect(candidate.getByText('FORWARD_COST_WIN_RATE', { exact: true })).toBeVisible();
+    const checks = candidate.getByRole('region', { name: 'Promotion Gate 검증 항목' });
+    await expect(
+      checks.getByText('관측값 35.96% / 기준 >= 55.00%', { exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(checks.getByText('관측값 -0.08% / 기준 > 0.00%', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    const passedToggle = checks.getByText('충족 항목 2개 보기', { exact: true });
+    const passedCheck = checks.getByText('FORWARD_GROSS_SAMPLE_COUNT', { exact: true });
+    await expect(passedCheck).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath('demo-candidate-gate-priority.png') });
+    await passedToggle.press('Enter');
+    await expect(passedCheck).toBeVisible();
+    await expect(checks.getByText('관측값 89개 / 기준 >= 21개', { exact: true })).toBeVisible();
+    await passedToggle.press('Enter');
+    await expect(passedCheck).toBeHidden();
+    await expect(candidate.getByRole('heading', { name: 'Ranking 가중치' })).toBeVisible();
+    await expect(candidate.getByRole('table', { name: '기간별 Forward 연구 성과' })).toBeVisible();
     await page.reload();
     await expect(candidate).toBeVisible();
+    await expect(passedCheck).toBeHidden();
     await candidate.getByRole('button', { name: '닫기', exact: true }).click();
     await expect(candidate).not.toBeVisible();
     await expect(page).toHaveURL(/\/research$/);
@@ -784,6 +802,7 @@ test('research Gate evidence and operations filters remain read only', async ({
   await expect(page.getByRole('dialog')).toContainText('FORWARD_COST_WIN_RATE');
   await page.getByRole('tab', { name: 'Shadow' }).click();
   await expect(page.getByRole('dialog')).toContainText('승인');
+  await expect(page.getByRole('dialog').getByText('FORWARD_COST_WIN_RATE')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('research-detail.png') });
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: '운영 모니터링', exact: true }).click();

@@ -169,20 +169,33 @@ function GateChecks({
       </p>
     );
   }
-  const visibleChecks = compact
-    ? checks.filter((check) => check.status !== 'PASS').slice(0, 3)
-    : checks;
-  if (visibleChecks.length === 0) {
-    return (
-      <p className="research-context-note">
-        <ShieldCheck size={16} aria-hidden="true" />
-        표시된 검증 항목에서 기준 미충족이 없습니다. 검토 가능 상태는 미래 수익을 보장하지 않습니다.
-      </p>
-    );
-  }
+  const issues = checks.filter((check) => check.status !== 'PASS');
+  const passed = compact ? [] : checks.filter((check) => check.status === 'PASS');
+  return (
+    <>
+      {issues.length > 0 ? (
+        <GateCheckList checks={compact ? issues.slice(0, 3) : issues} />
+      ) : (
+        <p className="research-context-note">
+          <ShieldCheck size={16} aria-hidden="true" />
+          표시된 검증 항목에서 기준 미충족이 없습니다. 검토 가능 상태는 미래 수익을 보장하지
+          않습니다.
+        </p>
+      )}
+      {passed.length > 0 && (
+        <details className="candidate-gate-passed">
+          <summary>충족 항목 {passed.length}개 보기</summary>
+          <GateCheckList checks={passed} />
+        </details>
+      )}
+    </>
+  );
+}
+
+function GateCheckList({ checks }: { checks: PromotionGateCheck[] }) {
   return (
     <div className="research-check-list">
-      {visibleChecks.map((check) => (
+      {checks.map((check) => (
         <div className="research-check-item" key={`${check.id}-${check.window}`}>
           <div>
             <strong>
@@ -405,6 +418,10 @@ function CandidateDetail({
         <StatusBadge status={candidate.gate.status} />
         <p>{candidate.gate.reason}</p>
       </div>
+      <section className="research-drawer-section" aria-labelledby="demo-candidate-gate-checks">
+        <h3 id="demo-candidate-gate-checks">Promotion Gate 검증 항목</h3>
+        <GateChecks checks={candidate.gate.checks} />
+      </section>
       <dl className="research-provenance">
         <div>
           <dt>Candidate ID</dt>
@@ -489,8 +506,6 @@ function CandidateDetail({
           <>
             <EvidenceSummary evidence={candidate.forward} title="등록 이후 Forward evidence" />
             <ForwardEvidence candidate={candidate} />
-            <h3>Promotion Gate 검증 항목</h3>
-            <GateChecks checks={candidate.gate.checks} />
           </>
         )}
         {tab === 'shadow' &&
