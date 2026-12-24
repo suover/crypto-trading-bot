@@ -1,6 +1,6 @@
 # Crypto Trading Bot Dashboard
 
-Python trading/research engine의 주요 개념을 살펴볼 수 있는 React 기반 **조회 전용 대시보드**입니다. 기본 DEMO는 계좌 가치, AI 판단, 체결, 연구 정책과 운영 상태를 다섯 화면으로 제공합니다. 배포용 빌드에서는 비로그인은 DEMO, 로그인 후에는 연결된 거래 사용자의 Research, Overview, AI Analysis, Portfolio 데이터로 자동 전환합니다. 개발 서버에서도 API 플래그를 켜면 같은 흐름을 확인할 수 있습니다.
+Python trading/research engine의 주요 개념을 살펴볼 수 있는 React 기반 **조회 전용 대시보드**입니다. 대시보드, AI 매매 분석, 자산 및 거래, 전략 연구, 운영 모니터링을 제공합니다. 배포용 빌드에서 비로그인 방문자는 DEMO를 보고, 로그인하면 연결된 거래 사용자의 저장 데이터로 전환됩니다. 로그아웃하면 DEMO로 돌아갑니다. 개발 서버에서는 API 플래그를 켜서 같은 흐름을 확인할 수 있습니다.
 
 DEMO의 모든 금액·상태·시각은 합성 데이터입니다. 개발 서버에서 API 플래그를 모두 끄면 백엔드 없이 데모를 볼 수 있습니다. API 연결 환경에서는 진입 시 서버 세션을 확인하고, 비로그인 상태에서는 업무 API를 호출하지 않습니다. 업무 데이터는 Spring Boot의 세션 인증 GET API만 조회합니다. 브라우저가 PostgreSQL, Upbit, OpenAI, Telegram을 직접 호출하지 않습니다.
 
@@ -43,15 +43,13 @@ npm run build
 npm run preview
 ```
 
-[미리보기](http://127.0.0.1:4173/overview)에서 비로그인 → DEMO, 로그인 → 사용자 데이터, 로그아웃 → DEMO 전환을 확인합니다. `build`는 `dist/`를 생성하며 별도의 `VITE_ENABLE_*_API` 값 없이 Overview, Research, AI Analysis, Portfolio를 활성화합니다. `preview`는 그 산출물을 제공하고 같은 주소의 허용된 `/api` 요청을 로컬 Spring Boot로 전달합니다. 세션을 확인할 수 없으면 오류를 표시합니다. 백엔드를 다른 로컬 포트에서 실행할 때만 `DASHBOARD_PREVIEW_BACKEND_PORT`를 지정합니다.
+[미리보기](http://127.0.0.1:4173/overview)에서 비로그인 → DEMO, 로그인 → 사용자 데이터, 로그아웃 → DEMO 전환을 확인합니다. `npm run build`는 `dist/`를 생성합니다. 배포용 빌드에는 다섯 화면의 API 연결이 기본 포함되며 `VITE_ENABLE_*_API`는 개발 서버에서 사용합니다. `npm run preview`는 빌드 결과를 제공하고 같은 주소의 허용된 `/api` 요청을 로컬 Spring Boot로 전달합니다. 세션을 확인할 수 없으면 오류를 표시합니다. 백엔드를 다른 로컬 포트에서 실행할 때만 `DASHBOARD_PREVIEW_BACKEND_PORT`를 지정합니다.
 
 ### 배포 시 동일 출처 구성
 
-프론트·백엔드 컨테이너를 함께 배포하는 기본 절차는 [Web Deployment](../docs/WEB_DEPLOYMENT.md)입니다. 웹 전용 Compose와 수동 Deploy Web을 사용하고, 격리 DB를 통한 실제 HTTPS 로그인 검증을 제공합니다. 아래 설정은 Spring을 같은 호스트에서 직접 실행할 때의 별도 예시입니다.
+프런트엔드와 백엔드는 웹 전용 Compose와 GitHub Actions의 수동 **Deploy Web**으로 함께 배포합니다. Nginx가 `npm run build` 결과를 제공하고 같은 HTTPS 주소의 `/api/`를 Spring Boot로 전달합니다. 거래 엔진은 별도로 배포합니다. 서버 준비, DB 조회 권한, TLS, 배포 후 검증은 [웹 배포 문서](../docs/WEB_DEPLOYMENT.md)를 따릅니다. `VITE_*`, 번들, URL, localStorage/sessionStorage에 비밀값을 넣지 마세요.
 
-`dist/`의 **내용**을 같은 호스트의 HTTPS 웹 서버에 제공합니다. [Nginx 설정 예시](deploy/dashboard.locations.conf)는 HTTPS `server` 블록에 포함하는 설정으로, 정적 파일과 화면 경로를 제공하고 `/api/`를 loopback Spring Boot에 전달합니다. 예시의 정적 파일 위치는 `/var/www/crypto-trading-dashboard`입니다. HTTPS 서버 이름과 인증서는 배포 환경에서 설정합니다.
-
-백엔드와 PostgreSQL에는 브라우저가 직접 접근하지 않도록 하고, 백엔드는 DB 읽기 역할과 기본 `Secure` 세션 쿠키를 사용합니다. `/api/`는 공유 캐시에서 제외하고 Spring Security가 세션·CSRF·조회 경로를 검증합니다. 예시 프록시는 클라이언트가 보낸 전달 헤더를 제거합니다. 현재 백엔드 로그인 제한은 연결 주소 기준이므로 이 구성에서는 프록시 주소에 합산됩니다. 공개 배포 전에는 대상 환경의 로그인 제한과 TLS 구성도 확인합니다. 웹 서버는 기존 거래 엔진 배포와 별도로 준비합니다.
+Spring Boot를 같은 호스트에서 직접 실행하는 구성은 [별도 Nginx 설정 예시](deploy/dashboard.locations.conf)를 참고하세요. 이 예시는 HTTPS `server` 블록에서 정적 파일을 제공하고 `/api/`를 loopback Spring Boot에 전달합니다.
 
 ## 다섯 화면
 
@@ -143,7 +141,7 @@ ResearchPage → ResearchApiView → useResearch* Query
 
 ## LOCAL API 실행과 인증
 
-세 화면을 함께 확인하려면 로컬 Backend를 실행한 뒤 repository root의 PowerShell에서 다음을 실행합니다. 파일이나 운영 설정을 변경하지 않습니다.
+다섯 화면을 함께 확인하려면 로컬 Backend를 실행한 뒤 repository root의 PowerShell에서 세 API 플래그를 켭니다.
 
 ```powershell
 cd frontend
@@ -183,7 +181,7 @@ try { npm run dev } finally { Remove-Item Env:VITE_ENABLE_RESEARCH_API }
 
 주소의 `localhost`와 `127.0.0.1`을 혼용하지 마세요. 로컬 UI/API는 `127.0.0.1:5173`의 같은 origin으로 사용합니다. 서버 세션 만료는 다음 인증/조회 요청에서 확인됩니다. 다른 탭에서 로그아웃한 경우 현재 탭은 다음 요청 전까지 이미 표시된 데이터를 가지고 있을 수 있습니다.
 
-로컬 Vite 프록시는 활성화된 화면의 GET 요청만 고정 loopback 주소로 전달합니다. `dev`에서는 개발 플래그로 화면을 선택하고 `preview`에서는 연결된 세 화면을 모두 사용할 수 있습니다. 업무 API의 쓰기 메서드와 허용 목록에 없는 `/api/` 경로는 403으로 거부합니다. API가 하나 이상 켜져 있을 때만 인증용 GET `/api/v1/auth/csrf`, `/api/v1/auth/me` 및 POST `/api/v1/auth/login`, `/api/v1/auth/logout`을 추가 허용합니다. Client는 redirect를 오류로 처리하고 프록시도 redirect를 따라가지 않습니다. 401/403 자동 재시도·자동 polling은 하지 않습니다.
+로컬 Vite 프록시는 활성화된 화면의 GET 요청만 고정 loopback 주소로 전달합니다. `dev`에서는 개발 플래그로 API를 선택하고 `preview`에서는 다섯 화면의 API를 모두 사용할 수 있습니다. 업무 API의 쓰기 메서드와 허용 목록에 없는 `/api/` 경로는 403으로 거부합니다. API가 하나 이상 켜져 있을 때만 인증용 GET `/api/v1/auth/csrf`, `/api/v1/auth/me` 및 POST `/api/v1/auth/login`, `/api/v1/auth/logout`을 추가 허용합니다. Client는 redirect를 오류로 처리하고 프록시도 redirect를 따라가지 않습니다. 401/403 자동 재시도·자동 polling은 하지 않습니다.
 
 ## Research API와 화면 계약
 
@@ -260,7 +258,7 @@ Vitest/Mock E2E 외에 별도 폐기 가능한 PostgreSQL 17에 기존 Alembic �
 
 ## AI Analysis LOCAL API v1
 
-기본 DEMO를 유지하며 `AnalysisDemoView`와 실제 조회용 DTO/parser/client/Query/view를 분리합니다. [Backend API 계약](../backend/docs/AI_TRADE_ANALYSIS_READ_API_V1.md)의 GET 3개만 사용합니다. 로컬 Backend의 SELECT 전용 계정에는 [최소 컬럼 권한](../backend/README.md)이 필요하며, 권한이나 운영 DB를 Frontend가 변경하지 않습니다.
+비로그인 상태에서는 DEMO를 표시합니다. 로그인한 사용자의 추천 목록, 상세, 당시 후보와 시장 변화는 [AI 매매 분석 API 계약](../backend/docs/AI_TRADE_ANALYSIS_READ_API_V1.md)의 조회 API를 사용합니다. 실행 기록은 운영 모니터링, 주문과 체결은 자산 및 거래의 조회 경로를 재사용합니다. 로컬 백엔드의 읽기 계정에는 [DB 조회 권한](../backend/README.md#db-역할과-권한-설정)이 필요합니다.
 
 Repository root에서 파일 수정 없이 실행:
 
@@ -275,13 +273,15 @@ Unix에서는 `cd frontend` 후 `VITE_ENABLE_AI_ANALYSIS_API=true npm run dev`�
 - 목록: 추천 생성 시각의 KST 기간, 정확한 market, BUY/SELL/HOLD, 서버 pagination. 최신순 고정이며 승인 상태 필터·전체 행동별 집계는 제공하지 않습니다. 목록 행마다 상세를 호출하지 않습니다.
 - 상세 주소는 `?recommendation=<추천 ID>`입니다. DEMO의 `?analysis=<분석 ID>`와 다릅니다. 직접 주소 입력·reload 시 유효한 세션이 있으면 실제 상세를 읽습니다. 비로그인이면 DEMO에 실제 추천 링크 안내를 표시하고 로그인 후 원래 상세로 돌아옵니다. Overview의 실제 추천 상세 링크는 AI Analysis API를 사용할 수 있을 때 표시됩니다.
 - 추천과 분석 실행 ID, 최종 판단 사유, 추천 sizing, 당시 후보, 승인 기록, MOCK/LIVE 시도와 체결 요약을 구분합니다. 최종 판단 사유는 애플리케이션 안전 규칙 반영 후 기록이며 원본 AI 응답이 아닙니다.
-- 연결된 주문의 **개별 체결 내역 보기**를 펼치면 자산 및 거래 화면과 같은 표에서 원장 기록 시각(KST), 체결 수량·가격·금액을 조회합니다. 연결된 주문이 없으면 펼치기 항목이 없고, 주문은 있지만 개별 기록이 없으면 주문 요약과 함께 빈 상태를 표시합니다.
+- **추천 이후 시장 변화**에서 **1·4·24시간**별 평가 상태와 시장 변화율을 확인합니다. 시장 변화율은 체결 여부와 별개로 추천 기준 가격과 각 시점의 가격을 비교한 값입니다. **평가 완료**, **평가 기준 시각 전**, **평가 미기록**, **평가 불가**를 구분합니다. 평가 불가에는 확인된 사유를 표시하고, 표시할 수 있는 사유가 없으면 **사유 미기록**을 표시합니다. 실제 0% 변화와 결과 없음을 구분합니다. 평가 기준은 [시장 변화 API 계약](../backend/docs/AI_TRADE_ANALYSIS_READ_API_V1.md#추천-이후-시장-변화)에 설명되어 있습니다.
+- **분석 실행 상세 보기**를 누르면 [운영 모니터링](#운영-모니터링)에서 해당 추천을 만든 실행을 엽니다. 최신 20회 밖의 실행도 열 수 있으며, 추천을 만든 시도를 표시합니다. 연결이 없으면 **연결된 분석 실행 기록이 없습니다**로 안내합니다.
+- **주문 상세 보기**는 연결된 주문의 [자산 및 거래](#자산-및-거래) 상세로 이동합니다. 추천 상세에서 **개별 체결 내역 보기**를 펼치면 같은 표로 원장 기록 시각(KST), 체결 수량·가격·금액을 확인할 수 있습니다. **검증된 주문 기록 없음**과 주문은 있지만 개별 체결이 저장되지 않은 경우를 구분합니다. 실행 또는 주문 상세를 닫거나 뒤로 가면 같은 추천으로 돌아옵니다. 로컬 개발 서버에서 주문과 실행 상세 링크까지 확인하려면 `VITE_ENABLE_OVERVIEW_API=true`도 설정합니다.
 - Universe의 VERIFIED / NO_REFERENCE / INVALID_REFERENCE를 구분하고, VERIFIED일 때만 후보 페이지를 조회합니다. 상세·후보 응답의 사용자 범위와 Universe 실행/선택 후보 ID를 대조합니다. 불일치하면 해당 영역을 차단하고 다른 분석으로 대체하지 않습니다. 별도 HTTP 요청이 하나의 DB snapshot이라는 보장은 없습니다.
 - 금액·수량·ID는 문자열, 큰 count는 lossless JSON/BigInt로 유지합니다. 지표는 원본 단위이며 저장 당시 가격을 현재가로 표현하지 않습니다. 없는 지표는 미기록, 데이터 품질과 파싱 품질은 별도로 표시합니다. 후보 eligibility는 분석 당시 값입니다.
 - HOLD는 정상적인 관망 판단, LIVE_UNKNOWN은 미확정, LIVE_EXECUTED_CANCELLED는 **실거래 체결 확인 (미체결 잔량 취소)**로 표시합니다. 미기록 체결을 0으로 채우거나 추천값으로 보충하지 않습니다. 검증된 관련 기록 부재는 실제 주문 부재의 증명이 아닙니다.
 - 401 세션 만료는 캐시를 제거하고 DEMO로 전환합니다. 그 외 API 실패는 DEMO로 대체하지 않습니다. 새 요청 중/갱신 실패에는 이전 성공값을 현재 정상값처럼 표시하지 않습니다. 화면·상세·출처 전환 시 요청을 취소하고 미사용 cache를 제거합니다. 자동 polling/자동 오류 retry는 없습니다.
 
-사용자 조작은 조회·필터·페이지 이동·새로고침뿐입니다. 승인/거절/주문/취소/reconciliation 기능, FIFO·성과 재계산, Runtime 정책·worker 상태, Production 인증·배포는 포함하지 않습니다.
+이 화면은 저장된 추천·승인·실행·체결 기록을 조회합니다.
 
 ## 운영 모니터링
 
@@ -341,11 +341,9 @@ Remove-Item Env:PLAYWRIGHT_CHANNEL
 
 ## 이번 단계에 포함하지 않은 기능
 
-회원가입·JWT, 직접 PostgreSQL 연결, Upbit 실시간 계좌 조회, 거래·승인/거절, 정책 등록/승인/활성화/종료, worker 시작/중지, 알림 해결 API와 Production 배포는 포함하지 않습니다. Python Trading Engine, root Compose와 LIVE 안전장치는 유지합니다. Backend의 인증만 Spring Security 세션으로 전환합니다.
+회원가입·JWT, 직접 PostgreSQL 연결, Upbit 실시간 계좌 조회, 거래·승인/거절, 정책 등록/승인/활성화/종료, worker 시작/중지, 알림 해결 API는 포함하지 않습니다. 계정 인증은 Spring Security 세션을 사용합니다.
 
 로그인 후 **자산 및 거래 → 봇 실현손익**에서 저장된 매도별 FIFO 매칭 상태와 인식 손익을 확인할 수 있습니다. 대시보드의 손익 요약에서 직접 이동할 수 있고, 매도별 상세에는 매칭분 금액과 원본 주문·체결을 표시합니다. 원가를 확인할 수 없는 미매칭 손익은 `미확인`으로 표시합니다.
-
-Production 공개 전 TLS reverse proxy, 관리자 인증/세션 설계, 권한·CSRF 정책, 최소 DB 권한, 접근 로그의 민감정보 처리, 보안 header와 origin 경계를 별도로 검토해야 합니다. 세션 인증이 구현되어도 Vite 개발 proxy는 Production 배포용이 아닙니다. 운영 API 모드를 자동으로 켜지 않습니다. `VITE_*`, bundle, URL, localStorage/sessionStorage에 secret을 넣지 마세요.
 
 ## 참고한 공식 가이드
 
