@@ -61,9 +61,11 @@ npm run preview
 | `/ai-analysis` | AI 매매 분석  | 마켓·액션·날짜·승인 상태 검색/필터, 정렬/페이지네이션, Multi-Timeframe 지표와 추천/실행 상세          |
 | `/portfolio`   | 자산 및 거래  | 자산 추이·구성, 보유 자산 검색/정렬, 체결 내역, FIFO 매칭과 Bot Trading PnL                           |
 | `/research`    | 전략 연구     | Runtime 정책, 11단계 lifecycle, 후보 목록, 가중치 비교, Historical/Forward/Shadow evidence, Gate 상세 |
-| `/operations`  | 운영 모니터링 | 모의 worker 상태, 분석 일정, Research Lifecycle 처리 현황, 이벤트와 경고                              |
+| `/operations`  | 운영 모니터링 | 정기 AI 분석, 운영 경고, 서비스 현황, Research Lifecycle 처리 현황                                    |
 
 위 표는 DEMO 화면입니다. `/`는 `/overview`로 이동합니다. 없는 경로에는 404 화면을 제공합니다. 공통 레이아웃은 현재 화면의 출처에 따라 **DEMO** 또는 **API · READ ONLY**를 표시합니다. 다섯 화면은 세션 상태에 따라 출처를 전환합니다. 로그인 후 API flag가 꺼진 화면에는 **실제 데이터 미연동** 안내를 표시합니다. 해당 화면의 데모는 로그아웃 상태에서 볼 수 있습니다. API 모드에는 Mock 데이터 기준 시각과 시나리오 선택을 표시하지 않습니다.
+
+로그인 후 분석 실행 이력과 실패 알림을 조회하는 방법은 [운영 모니터링](#운영-모니터링)을 참고하세요.
 
 Sidebar는 데스크톱에서 접을 수 있고 모바일에서는 Drawer로 열립니다. 모바일 메뉴를 선택하면 Drawer가 닫힙니다. 다크 테마가 기본이며 라이트 테마로 전환할 수 있습니다. 선택한 테마만 브라우저 localStorage에 저장합니다.
 
@@ -191,7 +193,7 @@ try { npm run dev } finally { Remove-Item Env:VITE_ENABLE_RESEARCH_API }
 | -------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `/summary`                             | 서버 user/exchange/quote scope, 후보·Shadow·Snapshot 수, 최근 관측 시각과 응답 생성 시각 |
 | `/candidates`                          | 정책명, 등록기간, Shadow 여부, 허용 정렬, page/size에 따른 서버 목록                     |
-| `/candidates/{id}`                     | 등록 기준 snapshot/watermark/signature, 원본 weights, 등록 당시 Shadow/Gate 기록         |
+| `/candidates/{id}`                     | 등록 기준 스냅샷·워터마크·서명, 원본 가중치, Shadow 등록 정보, `gateEvidence`            |
 | `/snapshots`                           | 관측 시각·ID 내림차순 서버 페이지, 저장 시각과 후보 수                                   |
 | `/automation-status`                   | user/exchange/quote/schema/signature/Top N 복합 context의 전체 저장 체크포인트           |
 
@@ -201,7 +203,9 @@ try { npm run dev } finally { Remove-Item Env:VITE_ENABLE_RESEARCH_API }
 
 로딩, 0건, 400 입력 오류, 401 인증 필요, 403 접근 거부, 404 후보 없음, 500 서버 오류, 네트워크 실패, 잘못된 JSON/스키마를 구분합니다. 오류 body/credential을 화면이나 console에 출력하지 않습니다. 실패를 DEMO나 0으로 대체하지 않고 null은 미기록으로 표시합니다. 갱신 실패 시 이전 정상 값을 현재 정상 결과처럼 표시하지 않습니다.
 
-현재 Gate, Historical/Forward 성과, 사람 승인, Full LIVE activation, Runtime 정책, Worker 실행 상태는 현재 API에 없습니다. 화면에 **현재 API 미제공**으로 명시하며 과거 `storedGateStatus`를 현재 적격 판정으로 사용하지 않습니다. Automation row 없음은 미관찰이며 장애나 신규 적격 데이터 0건으로 추정하지 않습니다.
+실제 전략 연구의 후보 상세에서 **후보 검증 근거**를 확인할 수 있습니다. Shadow에 등록된 후보는 **Shadow 등록 당시 평가**, 미등록 후보는 **마지막 저장 평가**를 표시합니다. 평가 결과와 시각(KST), 항목별 관측값과 통과 기준을 보여줍니다. 미충족 등 추가 확인이 필요한 항목을 먼저 보여주고 충족 항목은 접어둡니다. 평가 기록이 없으면 **저장된 검증 근거가 없습니다**, 평가에 항목이 없으면 **저장된 검증 항목이 없습니다**로 구분합니다.
+
+`gateEvidence`와 `storedGateStatus`는 저장된 평가를 나타냅니다. 현재 적격 여부는 따로 판정하지 않습니다. Historical/Forward/Shadow 전체 성과, 사람 승인, Full LIVE activation, Runtime 정책, Worker 실행 상태는 이 API에서 별도로 제공하지 않습니다. Automation row 없음은 미관찰이며 장애나 신규 적격 데이터 0건으로 추정하지 않습니다.
 
 ## Overview LOCAL API v1
 
@@ -279,6 +283,21 @@ Unix에서는 `cd frontend` 후 `VITE_ENABLE_AI_ANALYSIS_API=true npm run dev`�
 
 사용자 조작은 조회·필터·페이지 이동·새로고침뿐입니다. 승인/거절/주문/취소/reconciliation 기능, FIFO·성과 재계산, Runtime 정책·worker 상태, Production 인증·배포는 포함하지 않습니다.
 
+## 운영 모니터링
+
+비로그인 상태에서는 DEMO를 표시합니다. 로그인하면 **AI 분석 실행 이력**과 **운영 알림**에서 내 계정의 저장 기록을 조회합니다. 로컬 개발에서는 `VITE_ENABLE_OVERVIEW_API=true`를 사용합니다.
+
+### AI 분석 실행 이력
+
+- `GET /api/v1/operations/analysis-runs`에서 첫 단계 시작 시각이 가장 최근인 실행 20회를 기본으로 조회합니다. **이전 실행**으로 더 오래된 기록을 보고 **더 최근 실행**으로 돌아옵니다.
+- **시작일 · KST**, **종료일 · KST**를 지정하고 **기간 적용**을 누르면 첫 단계가 해당 기간에 시작된 실행을 조회합니다. 지정한 시작일과 종료일을 모두 포함합니다. **초기화**를 누르면 기간 조건이 해제되고 최신 20회로 돌아갑니다.
+- 실행을 펼치면 계좌 잔고 수집, 시장 후보 선정, 포트폴리오 평가, AI 추천 생성의 시도별 상태·시작·종료·소요 시간을 확인할 수 있습니다. 같은 단계의 재시도는 해당 실행에 함께 표시합니다. 시작만 기록된 경우는 **시작 기록 · 종료 미확인**, 단계 기록이 없는 경우는 **기록 없음**으로 표시합니다.
+- **AI 추천 생성**에는 해당 시도에서 만든 추천의 마켓과 판단을 표시합니다. **추천 상세 보기**로 해당 추천을 열고, 조회할 추천이 없으면 **연결된 추천 없음**으로 표시합니다.
+
+### 운영 알림과 실패 실행 상세
+
+`GET /api/v1/operations/alerts`에서 발생 시각, 유형, 심각도, 메시지, Telegram 전송 상태와 문제 해소 시각을 조회합니다. 분석 실패 알림은 목록에 실패 단계와 원인을 요약해 표시합니다. **실행 상세 보기**로 기본 최신 20회 밖의 실행도 열 수 있습니다. 상세에서 같은 실행의 단계별 기록과 실패 사유를 확인하고 **알림 메시지 전체 보기**를 펼칠 수 있습니다. 연결된 분석 실행 기록이 없으면 상세에 별도로 표시합니다.
+
 ## 개발 검증
 
 모든 명령은 `frontend/`에서 실행합니다.
@@ -323,14 +342,6 @@ Remove-Item Env:PLAYWRIGHT_CHANNEL
 ## 이번 단계에 포함하지 않은 기능
 
 회원가입·JWT, 직접 PostgreSQL 연결, Upbit 실시간 계좌 조회, 거래·승인/거절, 정책 등록/승인/활성화/종료, worker 시작/중지, 알림 해결 API와 Production 배포는 포함하지 않습니다. Python Trading Engine, root Compose와 LIVE 안전장치는 유지합니다. Backend의 인증만 Spring Security 세션으로 전환합니다.
-
-후속 Backend 확장에서는 현재 Gate와 immutable 평가 evidence, Historical/Forward/Shadow 성과, 승인·activation·Runtime 상태를 구분한 read API가 필요합니다. 제공되기 전에는 Mock을 실제 데이터로 승격하지 않습니다.
-
-운영 모니터링은 비로그인에서 DEMO를 표시하고, 로그인하면 `GET /api/v1/operations/alerts`로 내 계정의 저장된 알림을 조회합니다. 알림 발생 시각, 유형, 심각도, 저장 메시지, Telegram 전송 상태와 문제 해소 시각을 표시합니다. 분석 실패 알림의 `실행 상세 보기`에서는 최근 20회 밖의 실행도 열 수 있고, 연결된 기록이 없으면 별도로 표시합니다. 로컬 개발에서는 `VITE_ENABLE_OVERVIEW_API=true`를 사용합니다.
-
-같은 화면에서 최근 AI 분석 실행을 펼치면 계좌 잔고 수집, 시장 후보 선정, 포트폴리오 평가, 추천 생성의 기록을 확인할 수 있습니다. 첫 기록이 최근인 실행 20회를 표시하며 같은 단계의 재시도도 함께 보여줍니다. 종료 시각이 없는 시작 기록은 종료 미확인으로, 해당 단계 행이 없으면 기록 없음으로 표시합니다. Telegram 전송과 주문 체결 여부는 이 단계 목록에서 판정하지 않습니다.
-
-**AI 추천 생성** 행에는 해당 시도에서 만든 내 추천의 마켓과 판단이 표시됩니다. **추천 상세 보기**를 누르면 기존 AI 추천 상세로 이동합니다. 시도 기록은 있지만 조회할 추천이 없으면 **연결된 추천 없음**으로 표시합니다.
 
 로그인 후 **자산 및 거래 → 봇 실현손익**에서 저장된 매도별 FIFO 매칭 상태와 인식 손익을 확인할 수 있습니다. 대시보드의 손익 요약에서 직접 이동할 수 있고, 매도별 상세에는 매칭분 금액과 원본 주문·체결을 표시합니다. 원가를 확인할 수 없는 미매칭 손익은 `미확인`으로 표시합니다.
 
