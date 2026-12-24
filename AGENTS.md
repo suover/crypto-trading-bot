@@ -3,8 +3,8 @@
 ## Project
 Repository applications:
 - `trading-engine/`: Python 3.14 trading/research engine using PostgreSQL, Upbit, OpenAI, and Telegram.
-- `backend/`: Java 21 / Spring Boot Research Read API; read-only JPA/QueryDSL against the Alembic-owned PostgreSQL schema.
-- `frontend/`: React/TypeScript dashboard with mock read data; backend integration is a separate phase.
+- `backend/`: Java 21 / Spring Boot read APIs for the dashboard overview, AI trade analysis, portfolio and orders, strategy research, and operations monitoring. Spring Security sessions scope access to the linked trading user. JPA/QueryDSL reads from the Alembic-managed PostgreSQL schema.
+- `frontend/`: React/TypeScript dashboard integrated with the backend. The production build shows demo data when signed out and the linked trading user's stored data after sign-in. Local development enables API access through Vite flags.
 
 Docker Compose, operational shell scripts, documentation, and environment/secret files remain at the repository root.
 
