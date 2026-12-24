@@ -218,9 +218,10 @@ Spring Security 기본 로그인 필터가 인증·세션 ID 교체·SecurityCon
 | URL | 역할 |
 | --- | --- |
 | `/api/v1/research/summary` | scoped count, 최신 snapshot |
-| `/api/v1/research/candidates` | 정책명/등록기간/Shadow 여부 검색, 페이지 |
-| `/api/v1/research/candidates/{id}` | 후보·등록 당시 기준·과거 Gate 상태 |
-| `/api/v1/research/snapshots` | capturedAt/ID 정렬 페이지 |
+| `/api/v1/research/candidates` | 정책명·등록기간·Shadow 여부로 검색, 저장된 검증 결과와 평가 시각을 포함한 목록 |
+| `/api/v1/research/candidates/{id}` | 후보의 등록 기준, Shadow 등록 정보, 저장된 검증 근거 `gateEvidence` |
+| `/api/v1/research/snapshots` | 관측 시각·ID 내림차순 목록, 저장 시각과 정책 서명 |
+| `/api/v1/research/snapshots/{id}` | Replay의 당시 순위 정책과 가중치, 적용·미적용·확인 불가 상태 |
 | `/api/v1/research/automation-status` | 복합키별 저장 체크포인트 전체 |
 | `/api/v1/overview/summary` | 최신 계좌 평가, 같은 snapshot의 성과, 독립 Bot PnL |
 | `/api/v1/overview/positions` | 최신 계좌 snapshot에 속한 보유 자산 |

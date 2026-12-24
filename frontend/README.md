@@ -190,9 +190,10 @@ try { npm run dev } finally { Remove-Item Env:VITE_ENABLE_RESEARCH_API }
 | GET endpoint (`/api/v1/research` 기준) | 화면 / 데이터                                                                            |
 | -------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `/summary`                             | 서버 user/exchange/quote scope, 후보·Shadow·Snapshot 수, 최근 관측 시각과 응답 생성 시각 |
-| `/candidates`                          | 정책명, 등록기간, Shadow 여부, 허용 정렬, page/size에 따른 서버 목록                     |
+| `/candidates`                          | 정책명·등록기간·Shadow 여부 검색, 저장된 검증 결과와 평가 시각을 포함한 목록             |
 | `/candidates/{id}`                     | 등록 기준 스냅샷·워터마크·서명, 원본 가중치, Shadow 등록 정보, `gateEvidence`            |
-| `/snapshots`                           | 관측 시각·ID 내림차순 서버 페이지, 저장 시각과 후보 수                                   |
+| `/snapshots`                           | 관측 시각·ID 내림차순 서버 페이지, 저장 시각·정책 서명·후보 수                           |
+| `/snapshots/{id}`                      | Replay의 당시 순위 정책과 가중치, 적용·미적용·확인 불가 상태                             |
 | `/automation-status`                   | user/exchange/quote/schema/signature/Top N 복합 context의 전체 저장 체크포인트           |
 
 후보 검색 날짜는 KST 입력을 UTC로 변환합니다. 목록 크기·검색·정렬 변경 시 page는 0으로 초기화하며 `totalElements/totalPages`는 서버 값을 사용합니다. Query key는 API 출처, endpoint, 전체 filter 또는 ID를 포함합니다. 사용하지 않는 요청은 AbortSignal로 취소하며 API Query는 persistence 없이 memory에만 존재합니다. 출처를 DEMO로 바꾸면 API Query 캐시를 해제합니다. 새 요청 중에는 이전 결과를 현재 결과로 표시하지 않습니다.
