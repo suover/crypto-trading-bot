@@ -819,6 +819,56 @@ test('research Gate evidence and operations filters remain read only', async ({
   ).toHaveCount(0);
 });
 
+for (const width of [320, 375, 900, 1024, 1440]) {
+  test(`demo schedule and alerts precede the service list at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/operations');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+      '정기 AI 분석',
+      '운영 경고',
+      '서비스 현황',
+      'Research Lifecycle',
+      '최근 활동',
+    ]);
+
+    const panel = (name: string) =>
+      main.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    const schedule = panel('정기 AI 분석');
+    const alerts = panel('운영 경고');
+    const services = panel('서비스 현황');
+    const scheduleBox = (await schedule.boundingBox())!;
+    const alertsBox = (await alerts.boundingBox())!;
+    const servicesBox = (await services.boundingBox())!;
+    expect(servicesBox.y).toBeGreaterThan(alertsBox.y + alertsBox.height);
+    if (width <= 900) {
+      expect(alertsBox.x).toBe(scheduleBox.x);
+      expect(alertsBox.y).toBeGreaterThan(scheduleBox.y + scheduleBox.height);
+    } else {
+      expect(alertsBox.y).toBe(scheduleBox.y);
+      expect(alertsBox.x).toBeGreaterThan(scheduleBox.x + scheduleBox.width);
+    }
+    expect(await main.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    await expect(schedule.getByRole('link', { name: /RUN-1280/ })).toHaveAttribute(
+      'href',
+      '/ai-analysis?analysis=RUN-1280',
+    );
+    await expect(alerts.getByRole('article')).toHaveCount(3);
+    await expect(services.getByRole('article')).toHaveCount(12);
+    if (width === 375 || width === 1440) {
+      await schedule.locator('..').screenshot({ path: testInfo.outputPath('demo-operations.png') });
+    }
+    await alerts.getByLabel('경고 심각도 필터').selectOption('ERROR');
+    await expect(alerts.getByRole('article')).toHaveCount(1);
+    await expect(alerts.getByRole('heading', { name: '주문 조회 응답 지연' })).toBeVisible();
+    await services.getByLabel('서비스 상태 필터').selectOption('ERROR');
+    await expect(services.getByRole('article')).toHaveCount(1);
+  });
+}
+
 test('mobile Forward keeps weights in view and missing performance distinct from zero', async ({
   page,
 }) => {

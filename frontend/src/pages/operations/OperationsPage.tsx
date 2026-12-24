@@ -80,6 +80,79 @@ function OperationsDemoView() {
           있습니다.
         </span>
       </div>
+      <div className="grid-two items-start">
+        <Panel
+          title="정기 AI 분석"
+          description="최근 실행 및 다음 예정 · KST"
+          action={workers.length ? <StatusBadge status={schedule.status} /> : undefined}
+        >
+          {workers.length ? (
+            <>
+              <div className="schedule-grid">
+                <div>
+                  <span className="stat-label">최근 분석</span>
+                  <Link
+                    className="stat-value text-button mono"
+                    to={`/ai-analysis?analysis=${schedule.lastRunId}`}
+                    state={{ analysisDetailFromApp: true }}
+                  >
+                    {schedule.lastRunId} →
+                  </Link>
+                </div>
+                <div>
+                  <span className="stat-label">다음 실행 예정</span>
+                  <strong className="stat-value">{dateTime(schedule.nextRunAt)}</strong>
+                </div>
+                <div>
+                  <span className="stat-label">시작</span>
+                  <strong className="stat-value">{dateTime(schedule.startedAt)}</strong>
+                </div>
+                <div>
+                  <span className="stat-label">완료</span>
+                  <strong className="stat-value">{dateTime(schedule.finishedAt)}</strong>
+                </div>
+              </div>
+              {schedule.error && <p className="notice">{schedule.error}</p>}
+            </>
+          ) : (
+            <EmptyState title="분석 일정 데이터가 없습니다" />
+          )}
+        </Panel>
+        <Panel
+          title="운영 경고"
+          description="저장된 경고와 해결 상태"
+          action={
+            <select
+              className="field"
+              aria-label="경고 심각도 필터"
+              value={alertFilter}
+              onChange={(event) => setAlertFilter(event.target.value)}
+            >
+              <option value="ALL">모든 수준</option>
+              <option value="ERROR">Error</option>
+              <option value="WARNING">Warning</option>
+              <option value="INFO">Info</option>
+            </select>
+          }
+        >
+          <div className="panel-body stack">
+            {filteredAlerts.map((alert) => (
+              <article className="card worker-card" key={alert.id}>
+                <div className="section-inline">
+                  <StatusBadge status={alert.severity} />
+                  <StatusBadge status={alert.status} />
+                </div>
+                <h3>{alert.title}</h3>
+                <p>{alert.description}</p>
+                <div className="small text-muted">
+                  {dateTime(alert.occurredAt)} · {alert.service}
+                </div>
+              </article>
+            ))}
+            {!filteredAlerts.length && <EmptyState title="해당 수준의 경고가 없습니다" />}
+          </div>
+        </Panel>
+      </div>
       <Panel
         title="서비스 현황"
         description="서비스 상태 · 최근 실행 · 비밀값을 제외한 설정"
@@ -150,44 +223,7 @@ function OperationsDemoView() {
           )}
         </div>
       </Panel>
-      <div className="grid-two">
-        <Panel
-          title="정기 AI 분석"
-          description="최근 실행 및 다음 예정 · KST"
-          action={workers.length ? <StatusBadge status={schedule.status} /> : undefined}
-        >
-          {workers.length ? (
-            <>
-              <div className="schedule-grid">
-                <div>
-                  <span className="stat-label">최근 분석</span>
-                  <Link
-                    className="stat-value text-button mono"
-                    to={`/ai-analysis?analysis=${schedule.lastRunId}`}
-                    state={{ analysisDetailFromApp: true }}
-                  >
-                    {schedule.lastRunId} →
-                  </Link>
-                </div>
-                <div>
-                  <span className="stat-label">다음 실행 예정</span>
-                  <strong className="stat-value">{dateTime(schedule.nextRunAt)}</strong>
-                </div>
-                <div>
-                  <span className="stat-label">시작</span>
-                  <strong className="stat-value">{dateTime(schedule.startedAt)}</strong>
-                </div>
-                <div>
-                  <span className="stat-label">완료</span>
-                  <strong className="stat-value">{dateTime(schedule.finishedAt)}</strong>
-                </div>
-              </div>
-              {schedule.error && <p className="notice">{schedule.error}</p>}
-            </>
-          ) : (
-            <EmptyState title="분석 일정 데이터가 없습니다" />
-          )}
-        </Panel>
+      <div className="grid-two items-start">
         <Panel
           title="Research Lifecycle"
           description="Phase 1 · Gate 검증 → 조건부 Shadow 등록"
@@ -230,8 +266,6 @@ function OperationsDemoView() {
             자동 생성·사람 승인·LIVE 활성화는 수행하지 않습니다.
           </p>
         </Panel>
-      </div>
-      <div className="grid-two">
         <Panel
           title="최근 활동"
           description="분석·주문·연구 이벤트 타임라인"
@@ -282,40 +316,6 @@ function OperationsDemoView() {
           ) : (
             <EmptyState title="해당 유형의 활동이 없습니다" />
           )}
-        </Panel>
-        <Panel
-          title="운영 경고"
-          description="저장된 경고와 해결 상태"
-          action={
-            <select
-              className="field"
-              aria-label="경고 심각도 필터"
-              value={alertFilter}
-              onChange={(event) => setAlertFilter(event.target.value)}
-            >
-              <option value="ALL">모든 수준</option>
-              <option value="ERROR">Error</option>
-              <option value="WARNING">Warning</option>
-              <option value="INFO">Info</option>
-            </select>
-          }
-        >
-          <div className="panel-body stack">
-            {filteredAlerts.map((alert) => (
-              <article className="card worker-card" key={alert.id}>
-                <div className="section-inline">
-                  <StatusBadge status={alert.severity} />
-                  <StatusBadge status={alert.status} />
-                </div>
-                <h3>{alert.title}</h3>
-                <p>{alert.description}</p>
-                <div className="small text-muted">
-                  {dateTime(alert.occurredAt)} · {alert.service}
-                </div>
-              </article>
-            ))}
-            {!filteredAlerts.length && <EmptyState title="해당 수준의 경고가 없습니다" />}
-          </div>
         </Panel>
       </div>
     </div>
