@@ -179,7 +179,7 @@ Ranking은 candidate 수를 줄이는 heuristic이며 수익성을 보장하지 
 
 ### AI Recommendation
 
-기본 모델은 설정의 `gpt-5.6-sol`, reasoning effort는 `medium`입니다. Context에는 account, position, candidate provenance, liquidity, orderbook, Multi-Timeframe feature, CoinGecko global data와 sentiment가 포함될 수 있습니다. CoinGecko identity가 명시되지 않은 asset을 symbol만 보고 추측하지 않습니다.
+기본 모델은 설정의 `gpt-6.2-sol`, reasoning effort는 `medium`입니다. Context에는 account, position, candidate provenance, liquidity, orderbook, Multi-Timeframe feature, CoinGecko global data와 sentiment가 포함될 수 있습니다. CoinGecko identity가 명시되지 않은 asset을 symbol만 보고 추측하지 않습니다.
 
 모델은 candidate 밖 market을 선택할 수 없고 `BUY`는 `buy_eligible=true`, `SELL`은 실제 holding이면서 `sell_eligible=true`인 candidate만 가능합니다. 반환값은 `trade_ratio`이며 exact order amount/quantity는 애플리케이션 책임입니다.
 

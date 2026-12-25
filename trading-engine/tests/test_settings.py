@@ -72,7 +72,7 @@ def test_openai_trade_defaults() -> None:
         database_url="postgresql://test:test@localhost:5432/test",
     )
 
-    assert settings.openai_trade_model == "gpt-5.6-sol"
+    assert settings.openai_trade_model == "gpt-6.2-sol"
     assert settings.trading_user_id is None
     assert settings.openai_reasoning_effort == "medium"
     assert settings.market_universe_mode == "STATIC"

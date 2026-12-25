@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # OpenAI
     openai_api_key: str = Field(default="", repr=False)
     openai_api_key_file: str = ""
-    openai_trade_model: str = "gpt-5.6-sol"
+    openai_trade_model: str = "gpt-6.2-sol"
     openai_reasoning_effort: Literal["", "none", "low", "medium", "high", "xhigh"] = (
         "medium"
     )

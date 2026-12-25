@@ -51,7 +51,7 @@ def test_advisor_uses_default_settings_and_preserves_structured_output() -> None
     advice = advisor.create_advice({"candidates": []})
 
     request = client.responses.create.call_args.kwargs
-    assert request["model"] == "gpt-5.6-sol"
+    assert request["model"] == "gpt-6.2-sol"
     assert request["reasoning"] == {"effort": "medium"}
     assert request["text"]["format"] == {
         "type": "json_schema",
